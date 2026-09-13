@@ -81,6 +81,33 @@ continuam la -- `stash`/`checkout --` revertem o rastreado e ignoram o resto.
 Resgate: `git stash list`, exportar para patch (`git stash show -p --binary stash@{0} > resgate.patch`)
 ANTES de qualquer outra coisa, depois `git stash apply` (nunca `pop`: mantem o seguro).
 
+### REGRA DURA: recurso que depende de permissao TEM que se declarar na home (2026-09-13)
+
+O card de protecao da home (`features/protection/diagnostics.ts` +
+`ProtectionStatusCard`) e uma **afirmacao**: "Protecao completa -- tudo que a familia precisa
+esta ativo neste aparelho". Se ele mente, o usuario conclui que o app nao funciona -- e conclui
+certo.
+
+Aconteceu em 2026-09-13: o antifurto passou a usar a acessibilidade para travar a tela num
+aparelho ADULTO, mas a checagem de acessibilidade vivia dentro de `if (modoCrianca)`. A home
+mostrou o card VERDE enquanto o alarme disparava sem travar nada. O diagnostico nao estava ruim
+-- o recurso novo criou uma dependencia e nao se declarou.
+
+**Ao adicionar qualquer recurso que dependa de permissao do sistema** (acessibilidade, acesso de
+uso, sobreposicao, isencao de bateria, localizacao em segundo plano, alarmes exatos, push,
+Device Admin):
+1. Acrescente o caso em `diagnosticar()`, com o portao certo -- se vale para adulto, NAO esconda
+   atras de `modoCrianca`.
+2. Escreva texto proprio para aquele contexto, nos 4 idiomas. Reaproveitar o texto de outro
+   recurso confunde (quem arma o Modo Guarda pode nem ter criancas).
+3. Escolha a severidade pelo que acontece DE FATO no aparelho, nao pela teoria: `critica`
+   derruba a funcao inteira, `degrada` deixa funcionar pior.
+4. Prefira medir RESULTADO a medir pre-requisito quando der (ver `tripDelivery`).
+
+Vale tambem para o log: **logue o resultado, nao a intencao.** No mesmo dia, o servico do
+antifurto logava "travando a tela" ignorando o retorno de `lockNow()`, que devolve false sempre
+que a acessibilidade esta desligada -- exatamente o caso que estavamos diagnosticando.
+
 ### Autorizacao duravel: commit e push por conta propria (2026-09-09)
 
 O fundador autorizou **commitar e dar push conforme julgar necessario**, sem pedir a cada vez, e manter
