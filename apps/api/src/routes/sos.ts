@@ -79,12 +79,35 @@ async function hasReminderBeenSent(sosId: string, triggeredByUserId: string, sin
   return rows.some((r) => (r.MetadataJson as { sosId?: string } | null)?.sosId === sosId);
 }
 
+// A varredura e GLOBAL (nao por usuario), entao qualquer chamada serve para
+// todo mundo -- e por isso ela nao precisa rodar a cada request. Este piso
+// existe porque ela esta ancorada tambem em GET /profile/me, batida na
+// abertura do app: sem o piso, cada abertura pagaria uma varredura da tabela
+// inteira mais uma consulta de auditoria por candidato. O estado e por
+// processo e se perde no cold start (min-replicas 0), o que e inofensivo --
+// perder o piso so faz uma varredura extra acontecer.
+let lastSweepAt = 0;
+const SWEEP_MIN_INTERVAL_MS = 60_000;
+
 /**
  * Lazy SOS expiration — see classifySosForLazySweep for the TTL rationale.
- * Called on every SOS read/mutation route (mirrors closeOverdueTravelGroups
- * in routes/trips.ts). Never touches an acknowledged SOS.
+ * Mirrors closeOverdueTravelGroups in routes/trips.ts. Never touches an
+ * acknowledged SOS.
+ *
+ * Ancorada nas rotas de SOS E em GET /profile/me. So nas de SOS nao bastava:
+ * useActiveSos (o unico consumidor no app) vive na aba de SOS, entao a
+ * varredura so acontecia se alguem abrisse justamente aquela tela. O alerta
+ * de 87h que motivou tudo isto sobreviveu por causa disso -- e, pior, o
+ * LEMBRETE de 3h tambem depende da varredura: quem nunca abre a aba de SOS
+ * nunca seria lembrado do proprio alerta esquecido. Pendurar em /profile/me
+ * faz qualquer familiar abrindo o app, em qualquer tela, cobrir o caso.
  */
-async function expireOverdueSos(): Promise<void> {
+export async function expireOverdueSos(opts: { throttle?: boolean } = {}): Promise<void> {
+  if (opts.throttle) {
+    const agora = Date.now();
+    if (agora - lastSweepAt < SWEEP_MIN_INTERVAL_MS) return;
+    lastSweepAt = agora;
+  }
   const candidates = await prisma.sos_events.findMany({
     where: { Status: SOS_ACTIVE, AcknowledgedAt: null },
     select: { Id: true, TriggeredByUserId: true, FamilyId: true, TriggeredAt: true },
