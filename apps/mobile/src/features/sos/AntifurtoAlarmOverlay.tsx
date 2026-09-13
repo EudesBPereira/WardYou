@@ -74,6 +74,8 @@ export function AntifurtoAlarmOverlay({ visible, soundEnabled, onDismiss, onTrig
   const sosFiredRef = useRef(false);
   const lockTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const graceTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  /** Janela de arrependimento no iOS (no Android ela mora no nativo). */
+  const sirenTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   // O alarme ja disparou nesta abertura? O efeito B depende de soundEnabled,
   // entao sem esta trava alternar aquele toggle com o alarme tocando
   // reiniciaria a sirene e reagendaria a trava de tela.
@@ -115,6 +117,10 @@ export function AntifurtoAlarmOverlay({ visible, soundEnabled, onDismiss, onTrig
       if (graceTimerRef.current) {
         clearInterval(graceTimerRef.current);
         graceTimerRef.current = null;
+      }
+      if (sirenTimerRef.current) {
+        clearTimeout(sirenTimerRef.current);
+        sirenTimerRef.current = null;
       }
       if (Platform.OS === "android") {
         AppBlock.stopSiren();
@@ -175,7 +181,14 @@ export function AntifurtoAlarmOverlay({ visible, soundEnabled, onDismiss, onTrig
         }).catch(() => {});
         player.loop = true;
         player.volume = 1;
-        player.play();
+        // Mesma janela de arrependimento do Android, so que em JS. Aqui isso e
+        // seguro: lockOnActivate (a trava de tela) e exclusivo do Android,
+        // entao no iOS o app continua em primeiro plano e este timer nao
+        // corre o risco de ser congelado. Cancelar limpa o timer na saida,
+        // entao a sirene nem chega a comecar.
+        sirenTimerRef.current = setTimeout(() => {
+          player.play();
+        }, GRACE_SECONDS * 1_000);
       }
     }
     if (lockOnActivate && Platform.OS === "android") {

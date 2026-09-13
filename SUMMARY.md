@@ -15,7 +15,99 @@
 > **Todo o código acionável foi entregue** — o que resta é validação em aparelho (usuário) + ações externas
 > (Google OAuth público, LGPD, pagamentos, Play Store) — ver seções abaixo.
 
-## 🚦 ESTADO PARA RETOMAR (fim de 2026-09-11 / madrugada de 12-09) — LEIA ISTO PRIMEIRO
+## 🚦 ESTADO PARA RETOMAR (2026-09-13) — LEIA ISTO PRIMEIRO
+
+Rodada de time (arquiteto + backend + QA em aparelho + enforcement nativo), 9 commits.
+Os dois aparelhos seguem conectados: `1166437c` Redmi Note 10 = **criança/enforcement**,
+`eb2b48c0` = **responsável**. APK instalado nos dois com sha1 conferido **lendo de dentro do
+telefone**, não pela mensagem de sucesso do script.
+
+### 🅿️ PARQUEADO POR DECISÃO DO FUNDADOR — bloqueio de apps e de sites fica POR ÚLTIMO
+Não é abandono: é ordem de prioridade. O foco agora é fechar **SOS** e **antifurto**.
+O que já está apurado e não precisa ser redescoberto:
+
+1. **A lógica de domínio está PROVADA correta.** Teste negativo *bracketed* no Redmi:
+   `naog1.com.br` não bloqueou, ladeado por bloqueios positivos confirmados a menos de 20s
+   antes e depois, na mesma sessão de Chrome aquecido. Não mexer em `AppBlockWebsiteRules.kt`.
+2. **🔴 Bloquear um site que REDIRECIONA não protege — e isso é o buraco de verdade.**
+   `g1.com.br` responde **301 → `g1.globo.com`**. A regra não acompanha o redirecionamento,
+   então o responsável bloqueia pelo nome que conhece e a criança lê o site inteiro. Provado
+   por logcat (`read=ok matched=false` repetido) + `curl`. O conserto é de produto: ao
+   adicionar uma regra, o servidor segue o redirecionamento e ou bloqueia o destino junto, ou
+   pergunta. **Sem isso, o recurso promete o que não entrega.**
+3. **O debounce foi corrigido** (commit `056f3ec`): ele era carimbado ANTES das três
+   desistências, então uma olhada que não lia nada queimava os mesmos 300ms de uma
+   bem-sucedida. Agora só quem lê um host paga o prazo cheio; leitura vazia tenta em 60ms.
+   Efeito colateral instrutivo: a taxa aparente de bloqueio CAIU (de 38% para 1/7) porque
+   passamos a ler de forma confiável o host **pós-redirect**, que corretamente não casa.
+   O número piorou porque a leitura melhorou.
+4. **Instrumentação existe agora**: `adb logcat -s wardyou-a11y` mostra
+   `website read=ok|fail`, `matched=`, `website BLOCK`. Nunca loga host nem URL (dado
+   pessoal), só `barLen` e `matched`. Antes não havia **um** `Log.*` nos três arquivos nativos.
+5. Pendências menores: navegador nativo Xiaomi **não está instalado** neste aparelho (item não
+   aplicável aqui) e aba anônima não foi possível forçar por intent.
+6. O Chrome foi **liberado permanentemente** na política da criança (via UI do responsável,
+   13/09 16:29Z) para que o teste fosse válido — o modelo é firewall/default-deny, então um app
+   não precisa de `IsBlocked=true` para ser barrado, basta não estar na whitelist.
+
+### ✅ SOS — fechado em código, PROVADO em ambiente real
+- **TTL de 6h** para alerta não reconhecido + lembrete na metade do prazo. Varredura preguiçosa
+  (não há scheduler: `min-replicas 0`). **Deployado e provado**: o alerta que estava aberto há
+  **87 horas** foi expirado às 17:26:53Z com `Status=4` e `ClosedByUserId` nulo, auditoria
+  `SosExpired` motivo `unacknowledged-ttl`. Status 4 separa "abandonado" de "fechado por gente".
+- **A varredura só era alcançável pela aba de SOS** (`useActiveSos` é o único consumidor) — ou
+  seja, teria falhado pelo mesmo motivo do bug original, e o lembrete de 3h nunca chegaria a
+  quem não abre aquela tela. Ancorada também em `GET /profile/me`, com piso de 1x/min.
+- **Guardas de estado terminal** em `acknowledge`/`close`: sem elas, reconhecer um SOS
+  recém-expirado ressuscitaria um alerta encerrado como vivo para sempre (a varredura só olha
+  `SOS_ACTIVE`).
+- **O SOS é SILENCIOSO.** Antes, com `soundEnabled` (padrão `true`) e biometria disponível,
+  acionar o SOS abria o overlay do antifurto e disparava a **sirene no volume máximo, que só
+  se desliga com biometria** — num sequestro, denunciava a vítima e ela não conseguia calar o
+  próprio telefone. Sem sirene e sem haptics (o vibrador é audível em superfície dura). O
+  barulho sai no telefone dos tutores: canal `wardyou_sos_v2`, importância MAX, vibração longa,
+  bypass do não-perturbe.
+- **A posição vai SEMPRE e nunca segura o alerta.** Era um toggle, e o envio esperava o fix
+  ANTES de postar, com `getCurrentPositionAsync` sem timeout e sem `try/catch`: GPS lento
+  atrasava indefinidamente e GPS falho **abortava** o alerta. O fix ganha 2,5s de vantagem, o
+  alerta sai com o que houver, e uma posição atrasada é enviada em seguida.
+- Removida a frase "Selecione os contatos e segure o botão": pedia um passo que não existe.
+
+### ✅ ANTIFURTO — fechado em código
+- **Janela de arrependimento de 5s** antes da sirene. O gatilho é acelerômetro: derrubar o
+  telefone produz o mesmo pico que um arranque.
+- **A tela tranca no instante da detecção** e a contagem corre bloqueada (decisão do fundador):
+  tela aberta daria ao ladrão, que está com o aparelho na mão, a janela para fechar o app.
+- **🔴 O prazo mora no NATIVO, não em JS** (`AppBlockSirenPlayer.startDelayed`). Travar a tela
+  manda a Activity para segundo plano e o Android **pode pausar os timers do JS** — que é a
+  razão original de a sirene ter ido para o nativo. Uma contagem em `setInterval` poderia
+  congelar com o telefone sendo levado e **a sirene nunca tocaria**. A contagem na tela é
+  COSMÉTICA. Quem decide se o cancelamento foi dentro da janela é o **relógio de parede**.
+- **O SOS sai na hora, não no fim da janela** — adiá-lo dependeria do mesmo timer que congela.
+  Para compensar, cancelar dentro da janela **fecha o SOS** que saiu.
+- Cancelar dentro da janela **não pede biometria**: a tela foi trancada na detecção, então quem
+  vê o overlay já se autenticou. Dois prompts gastariam metade dos 5s.
+- **A sirene agora FALA**: arquivo único substituindo a sirene (sirene 4s → frase → loop), PCM
+  mono 22050 16-bit, 13,28s. Voz ElevenLabs (Adam, "Dominant, Firm", multilingual v2),
+  normalizada acima do pico da sirene senão o recado some no berro.
+  > "Atenção! Este aparelho pode estar sendo roubado. O dono já foi avisado e a localização
+  > está sendo rastreada. Ligue para a polícia."
+- iOS tem a mesma janela, em JS (lá é seguro: a trava de tela é só Android, o app fica em
+  primeiro plano).
+
+### ⬜ O QUE FALTA EM SOS/ANTIFURTO
+- **Validação em aparelho, com o fundador presente** — é o único item que sobrou, e nenhum
+  agente consegue fazer: o app **pede biometria para abrir**. Roteiro: (1) sacudir o aparelho
+  armado → tela tranca na hora? contagem dá tempo de cancelar? frase sai depois da sirene?
+  (2) segurar o SOS → silêncio no próprio bolso, vibração no outro telefone, posição junto?
+- **🔴 Ninguém chama `acknowledge`** (decisão de produto). O endpoint existe e está autenticado,
+  mas nenhum cliente o invoca. Consequências: (a) `AcknowledgedAt` é sempre nulo, então a trava
+  "nunca expirar um SOS reconhecido" é decorativa e todo SOS expira em 6h; (b) **o responsável
+  não tem como dizer "vi, estou indo"** — recebe o alerta e a única ação é fechar.
+- **Limiar do antifurto (2.2G) segue sem calibração.**
+
+
+## 🗄️ (historico) Estado de 2026-09-11 / madrugada de 12-09
 
 34 commits num dia. Esta seção é o ponto de partida de qualquer conversa nova.
 
