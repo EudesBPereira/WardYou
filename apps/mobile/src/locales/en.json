@@ -297,20 +297,16 @@
     "title": "SOS",
     "subtitle": "Hold to send an emergency alert.",
     "emergencyAlert": "Emergency SOS alert",
-    "holdInstruction": "Select contacts and hold the button to send the alert.",
     "holdButton": "Hold for SOS",
     "holdingButton": "Keep holding…",
     "sentButton": "Sent",
     "holdHint": "Hold to prevent accidental triggers.",
-    "sentConfirm": "Emergency alert sent to your family.",
     "sendError": "Couldn't send the alert. Please try again.",
     "activeTitle": "SOS active",
     "activeBody": "Your family has been notified. Cancel once you're safe.",
     "cancelActive": "Cancel SOS",
     "cancelConfirm": "Cancel the active emergency alert?",
     "config": {
-      "title": "SOS settings",
-      "sendLocation": "Send location with the alert",
       "soundMode": "Sound alarm mode"
     }
   },

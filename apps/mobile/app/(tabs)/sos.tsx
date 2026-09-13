@@ -12,24 +12,28 @@ import {
   Button,
   HoldButton,
 } from "@/components/ui";
-import { useMocks } from "@/lib/env";
 import * as AppBlock from "@modules/app-block";
 import { getBiometricSupport } from "@/services/auth/biometrics";
 import { confirmSensitive } from "@/services/auth/confirmSensitive";
-import { getCurrentPosition } from "@/services/location/locationService";
-import { useMyFamilies } from "@/features/family/queries";
+import { getPositionSafe } from "@/services/location/locationService";
+import { useMyFamilies, useReportLocation } from "@/features/family/queries";
 import { useActiveSos, useTriggerSos, useCloseSos } from "@/features/sos/queries";
 import { useAntifurtoStore } from "@/stores/antifurto";
 import { useRushDetection } from "@/features/sos/useRushDetection";
 import { AntifurtoAlarmOverlay } from "@/features/sos/AntifurtoAlarmOverlay";
 
+// Quanto o alerta espera pelo GPS antes de sair sem ele. Curto de proposito:
+// a posicao e um enriquecimento, o alerta e que e a obrigacao. Se o fix chegar
+// depois, fireSos o envia em seguida.
+const LOCATION_HEADSTART_MS = 2500;
+
 export default function SosScreen() {
   const { t } = useTranslation();
-  const [sendLocation, setSendLocation] = useState(true);
   const { data: families = [] } = useMyFamilies();
   const { data: activeSos = [] } = useActiveSos();
   const trigger = useTriggerSos();
   const close = useCloseSos();
+  const reportLocation = useReportLocation();
 
   const { armed, soundEnabled, hydrated, setArmed, setSoundEnabled } = useAntifurtoStore();
   const [alarmActive, setAlarmActive] = useState(false);
@@ -65,28 +69,52 @@ export default function SosScreen() {
   const active = activeSos[0];
 
   async function fireSos() {
-    let coords: { latitude: number; longitude: number } | null = null;
-    if (sendLocation) {
-      coords = await getCurrentPosition();
-    }
+    // O alerta tem que SAIR, aconteca o que acontecer com o GPS. Antes, isto
+    // esperava um fix ANTES de postar: getCurrentPositionAsync nao tem timeout
+    // e rejeita com a localizacao desligada, entao uma falha de GPS abortava o
+    // alerta inteiro (o catch mostrava "nao foi possivel enviar") e um fix
+    // lento o atrasava indefinidamente. Um sequestro acontece dentro de um
+    // carro, em movimento, sem ceu aberto -- exatamente onde o fix demora mais.
+    // Entao: comeca o fix, da a ele uma pequena vantagem, envia com o que
+    // chegou, e se nao chegou nada manda a posicao DEPOIS, assim que o aparelho
+    // conseguir uma -- os tutores continuam recebendo ONDE.
+    const fix = getPositionSafe();
+    const quick = await Promise.race([
+      fix,
+      new Promise<null>((resolve) => setTimeout(() => resolve(null), LOCATION_HEADSTART_MS)),
+    ]);
     await trigger.mutateAsync({
       familyId: families[0]?.id,
-      latitude: coords?.latitude,
-      longitude: coords?.longitude,
-      sendLocation: sendLocation && !!coords,
+      latitude: quick?.latitude,
+      longitude: quick?.longitude,
+      sendLocation: !!quick,
     });
+    if (quick) return;
+    // Fix atrasado: o alerta ja saiu; anexa a posicao quando ela vier.
+    void fix
+      .then((late) => {
+        if (!late) return;
+        reportLocation.mutate({
+          latitude: late.latitude,
+          longitude: late.longitude,
+          accuracyMeters: late.accuracy,
+        });
+      })
+      .catch(() => {});
   }
 
+  // O SOS e SILENCIOSO, de proposito. Antes, acionar o SOS abria o overlay do
+  // antifurto -- que dispara a sirene nativa no volume maximo do STREAM_ALARM,
+  // reafirmado a cada 300ms, e que so se desliga com biometria. Num sequestro
+  // isso denuncia a vitima e ela nem consegue calar o proprio aparelho. Quem
+  // aciona um alerta de coacao precisa que NADA aconteca no bolso dele; o
+  // barulho tem que sair no telefone dos tutores (push de alta prioridade no
+  // canal wardyou_sos_v2, com vibracao longa e bypass do nao-perturbe).
+  // A sirene continua no caminho do Modo Guarda (useRushDetection), onde o
+  // aparelho foi arrancado e o barulho e justamente o ponto.
   async function handleActivate() {
     try {
       await fireSos();
-      // Abre o alarme so se houver como desliga-lo (autenticacao do aparelho).
-      if (soundEnabled && biometricAvailable) {
-        setAlarmShouldFireSos(false);
-        setAlarmActive(true);
-      } else if (!useMocks) {
-        Alert.alert(t("sos.title"), t("sos.sentConfirm"));
-      }
     } catch {
       Alert.alert(t("sos.title"), t("sos.sendError"));
     }
@@ -141,13 +169,11 @@ export default function SosScreen() {
 
   return (
     <ScreenContainer tone="night">
-      {/* No "SOS" heading — the tab bar + giant red button already say it. */}
-      <View className="py-3">
-        <Text variant="body" color="inverse" className="opacity-80">
-          {t("sos.holdInstruction")}
-        </Text>
-      </View>
-
+      {/* No "SOS" heading — the tab bar + giant red button already say it.
+          No instruction line either: it told the user to "select the contacts"
+          and there are no contacts to select — the alert goes to the whole
+          family. A screen that asks for a step that does not exist is worse
+          than silence, especially this screen. */}
       {/* Active SOS banner */}
       {active ? (
         <Card className="mb-2 gap-3 border border-danger-500/40">
@@ -178,27 +204,11 @@ export default function SosScreen() {
           holdingLabel={t("sos.holdingButton")}
           activatedLabel={t("sos.sentButton")}
           hint={t("sos.holdHint")}
+          // Sem vibracao: o vibrador e audivel em superficie dura e num
+          // sequestro qualquer ruido denuncia. Ver handleActivate.
+          silent
         />
       </View>
-
-      <Text variant="label" color="inverse" className="mb-2 opacity-70">
-        {t("sos.config.title")}
-      </Text>
-      <Card padded={false} className="px-4">
-        <ListItem
-          title={t("sos.config.sendLocation")}
-          icon="location"
-          iconTone="brand"
-          trailing={<Toggle value={sendLocation} onValueChange={setSendLocation} />}
-        />
-        <View className="h-px bg-border" />
-        <ListItem
-          title={t("sos.config.soundMode")}
-          icon="volume-high"
-          iconTone="warning"
-          trailing={<Toggle value={soundEnabled} onValueChange={setSoundEnabled} />}
-        />
-      </Card>
 
       {/* Antifurto Fase 1 — see docs/antifurto.md. A deterrent (alarm + siren),
           not a real device lock; Platform.OS check just skips the toggle on
@@ -215,6 +225,17 @@ export default function SosScreen() {
               icon="shield-half"
               iconTone="danger"
               trailing={<Toggle value={armed && hydrated} onValueChange={handleArmToggle} disabled={!hydrated} />}
+            />
+            <View className="h-px bg-border" />
+            {/* Este toggle sempre foi da SIRENE DO ANTIFURTO, nunca do SOS --
+                mas vivia sob o titulo "Configuracao de SOS", o que dava a
+                entender que o SOS apita. Agora que o SOS e silencioso, deixa-lo
+                la seria pior ainda. */}
+            <ListItem
+              title={t("sos.config.soundMode")}
+              icon="volume-high"
+              iconTone="warning"
+              trailing={<Toggle value={soundEnabled} onValueChange={setSoundEnabled} />}
             />
           </Card>
 

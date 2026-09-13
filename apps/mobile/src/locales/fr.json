@@ -297,20 +297,16 @@
     "title": "SOS",
     "subtitle": "Maintenez pour envoyer une alerte d'urgence.",
     "emergencyAlert": "Alerte d'urgence SOS",
-    "holdInstruction": "Sélectionnez des contacts et maintenez le bouton pour envoyer l'alerte.",
     "holdButton": "Maintenir pour SOS",
     "holdingButton": "Continuez à maintenir…",
     "sentButton": "Envoyé",
     "holdHint": "Maintenez pour éviter les déclenchements accidentels.",
-    "sentConfirm": "Alerte d'urgence envoyée à votre famille.",
     "sendError": "Impossible d'envoyer l'alerte. Réessayez.",
     "activeTitle": "SOS actif",
     "activeBody": "Votre famille a été prévenue. Annulez une fois en sécurité.",
     "cancelActive": "Annuler le SOS",
     "cancelConfirm": "Annuler l'alerte d'urgence active ?",
     "config": {
-      "title": "Réglages SOS",
-      "sendLocation": "Envoyer la position avec l'alerte",
       "soundMode": "Mode alarme sonore"
     }
   },

@@ -57,6 +57,31 @@ export async function getCurrentPosition(): Promise<Coords | null> {
 }
 
 /**
+ * Position for an EMERGENCY alert: never throws. `getCurrentPosition` above
+ * can, and does — `Location.getCurrentPositionAsync({})` rejects when location
+ * services are off or no fix can be obtained, and carries no timeout of its
+ * own, so it can also wait a very long time for a satellite lock.
+ *
+ * On a map screen either is survivable. On the SOS path it was not: awaiting
+ * it BEFORE posting meant a GPS failure aborted the whole alert (the caller's
+ * catch showed "could not send") and a slow fix delayed it indefinitely. A
+ * duress situation happens indoors or inside a moving car — precisely where a
+ * fix is slowest and least likely. The alert must leave regardless; the
+ * coordinates enrich it, they are not a precondition for it.
+ *
+ * Returns null instead of raising. Deliberately has NO timeout: the caller
+ * races it against its own head-start window and keeps this promise around to
+ * attach a late fix once the device finally manages one.
+ */
+export async function getPositionSafe(): Promise<Coords | null> {
+  try {
+    return await getCurrentPosition();
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Device battery percentage (0-100), or null when unavailable/on web. The
  * family screens' "Bateria" column was always "—" because nothing ever read
  * it — expo-battery was installed but unused.

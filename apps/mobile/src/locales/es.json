@@ -297,20 +297,16 @@
     "title": "SOS",
     "subtitle": "Mantén pulsado para enviar una alerta de emergencia.",
     "emergencyAlert": "Alerta de Emergencia SOS",
-    "holdInstruction": "Selecciona los contactos y mantén pulsado el botón para enviar la alerta.",
     "holdButton": "Mantén para SOS",
     "holdingButton": "Sigue manteniendo…",
     "sentButton": "Enviado",
     "holdHint": "Mantén pulsado para evitar activaciones accidentales.",
-    "sentConfirm": "Alerta de emergencia enviada a tu familia.",
     "sendError": "No se pudo enviar la alerta. Inténtalo de nuevo.",
     "activeTitle": "SOS activo",
     "activeBody": "Tu familia ha sido avisada. Cancela cuando estés a salvo.",
     "cancelActive": "Cancelar SOS",
     "cancelConfirm": "¿Cancelar la alerta de emergencia activa?",
     "config": {
-      "title": "Configuración de SOS",
-      "sendLocation": "Enviar ubicación en la alerta",
       "soundMode": "Modo de alarma sonora"
     }
   },

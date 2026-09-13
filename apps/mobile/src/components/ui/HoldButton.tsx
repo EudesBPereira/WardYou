@@ -24,8 +24,8 @@ const STROKE = 12;
 const R = (SIZE - STROKE) / 2;
 const CIRC = 2 * Math.PI * R;
 
-function haptic(kind: "start" | "success") {
-  if (Platform.OS === "web") return;
+function haptic(kind: "start" | "success", silent: boolean) {
+  if (silent || Platform.OS === "web") return;
   // Lazily required so web never bundles a native-only call path.
   const Haptics = require("expo-haptics");
   if (kind === "start") {
@@ -43,6 +43,11 @@ export interface HoldButtonProps {
   activatedLabel: string;
   hint?: string;
   activated?: boolean;
+  /** Suppress the press/success haptics. The SOS button passes this: on
+   *  Android expo-haptics drives the vibrator, which is audible against a hard
+   *  surface, and a duress alert must not announce itself on the victim's own
+   *  phone. Every other HoldButton keeps the feedback. */
+  silent?: boolean;
 }
 
 export function HoldButton({
@@ -53,6 +58,7 @@ export function HoldButton({
   activatedLabel,
   hint,
   activated = false,
+  silent = false,
 }: HoldButtonProps) {
   const reduced = useReducedMotion();
   const progress = useSharedValue(0);
@@ -61,13 +67,13 @@ export function HoldButton({
 
   const finish = useCallback(() => {
     setHolding(false);
-    haptic("success");
+    haptic("success", silent);
     onActivate();
-  }, [onActivate]);
+  }, [onActivate, silent]);
 
   const onPressIn = useCallback(() => {
     setHolding(true);
-    haptic("start");
+    haptic("start", silent);
     if (!reduced) {
       pulse.value = withRepeat(
         withSequence(
@@ -85,7 +91,7 @@ export function HoldButton({
         if (done) runOnJS(finish)();
       },
     );
-  }, [finish, holdMs, pulse, progress, reduced]);
+  }, [finish, holdMs, pulse, progress, reduced, silent]);
 
   const onPressOut = useCallback(() => {
     setHolding(false);
