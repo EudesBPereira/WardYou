@@ -87,7 +87,20 @@ class AppBlockAntifurtoService : Service(), SensorEventListener {
 
     // Same value as the retired JS detector (useRushDetection.ts) — see the
     // CALIBRATION note above. Do not change this without real-device data.
-    private const val THRESHOLD_G = 2.2f
+    // Subido de 2.2 para 2.8 em 13/09. 2.2 vinha de um palpite de quando a
+    // deteccao so rodava em primeiro plano; com o detector nativo 24h,
+    // manuseio comum (pousar na mesa, guardar no bolso) passava desse valor o
+    // tempo todo. Sacudidas deliberadas medidas no aparelho deram 2.30G a
+    // 6.79G, entao 2.8 continua bem abaixo de um arranque de verdade.
+    private const val THRESHOLD_G = 2.8f
+
+    /** Quantas leituras acima do limiar confirmam um arranque. */
+    private const val CONFIRM_SAMPLES = 3
+
+    /** Janela em que essas leituras precisam cair. A ~16Hz (SENSOR_DELAY_UI)
+     *  cabem ~8 amostras aqui -- exigir 3 pede aceleracao SUSTENTADA, nao um
+     *  esbarrao. */
+    private const val CONFIRM_WINDOW_MS = 500L
 
     // Minimum time between the detector's OWN triggers — separate from the
     // 5s "janela de arrependimento" the siren itself runs (AppBlockSirenPlayer
@@ -136,6 +149,10 @@ class AppBlockAntifurtoService : Service(), SensorEventListener {
 
   private val lockHandler = Handler(Looper.getMainLooper())
   private var sensorManager: SensorManager? = null
+  /** Carimbos das ultimas leituras acima do limiar (anel), para exigir
+   *  confirmacao antes de disparar. Ver onSensorChanged. */
+  private val spikeTimes = LongArray(CONFIRM_SAMPLES)
+  private var spikeIndex = 0
   private var lastTriggerAt = 0L
   private var lastLogAt = 0L
 
@@ -205,7 +222,36 @@ class AppBlockAntifurtoService : Service(), SensorEventListener {
 
     if (magnitude < THRESHOLD_G) return
     if (now - lastTriggerAt < COOLDOWN_MS) return
+
+    // CONFIRMACAO, nao pico isolado.
+    //
+    // So o limiar nao basta, e o fundador provou isso em uso real ("qualquer
+    // coisa aciona"): pousar o telefone na mesa, guarda-lo no bolso ou pega-lo
+    // depressa produzem um pico unico de 2-3G. Ate 13/09 isso nunca aparecera
+    // porque a deteccao era em JS e so rodava com o app ABERTO na tela de SOS
+    // -- uma fracao minuscula do tempo, quase sempre com o aparelho parado na
+    // mao. O limiar nunca tinha sido exercitado de verdade; ao virar 24h
+    // nativo, virou alarme falso constante.
+    //
+    // A diferenca entre um esbarrao e um arranque nao esta na altura do pico,
+    // esta na DURACAO: um esbarrao e uma amostra, um arranque sao varias
+    // amostras seguidas de aceleracao alta enquanto o braco puxa o aparelho.
+    // Entao exigimos CONFIRM_SAMPLES leituras acima do limiar dentro de
+    // CONFIRM_WINDOW_MS. Pico solitario e descartado -- e LOGADO, para
+    // continuarmos calibrando com dado real em vez de palpite.
+    spikeTimes[spikeIndex] = now
+    spikeIndex = (spikeIndex + 1) % spikeTimes.size
+    val recentes = spikeTimes.count { it > 0L && now - it <= CONFIRM_WINDOW_MS }
+    if (recentes < CONFIRM_SAMPLES) {
+      Log.i(
+        LOG_TAG,
+        "pico " + String.format("%.2f", magnitude) + "G sem confirmacao (" +
+          recentes + "/" + CONFIRM_SAMPLES + " em " + CONFIRM_WINDOW_MS + "ms) -- ignorado",
+      )
+      return
+    }
     lastTriggerAt = now
+    spikeTimes.fill(0L)
     handleTrigger(now)
   }
 
