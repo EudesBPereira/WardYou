@@ -57,7 +57,8 @@
 - `capturedAt` real na tarefa nativa de viagem
 - Cutucada de retomada no `POST /location`
 - Painel de proteção re-medindo a cada 15s (era leitura congelada)
-- Bloqueio de SITES — **implementado 11/09, ZERO validação em aparelho**
+- ~~Bloqueio de SITES — implementado 11/09, ZERO validação~~ **VALIDADO 13/09** — ver item 2 abaixo:
+  a lógica de domínio está provada; o que falha é a confiabilidade do disparo.
 
 ### ❌ Em aberto / quebrado
 1. **Sirene do antifurto — código pronto, FALTA VALIDAR NO APARELHO.** Roteiro para o fundador:
@@ -67,22 +68,33 @@
    em menos de 1s; (4) repita com a tela **bloqueada**; (5) tente deslizar a notificação da
    sirene para fora — não deve sumir; (6) feche o app pelos Recentes — a sirene deve
    continuar; (7) para sair, desbloqueie com biometria/PIN do aparelho.
-2. **Bloqueio de sites — SEM VEREDITO. O teste está inválido enquanto o Chrome
-   estiver bloqueado como APP.** Desambiguado em 12/09 00:50 no Redmi, com três casos:
-   | URL | Resultado |
-   |---|---|
-   | `g1.com.br` (na lista) | bloqueado |
-   | `naog1.com.br` (não está) | bloqueado |
-   | `example.com` (controle, sem relação) | **bloqueado** |
-   O terceiro caso resolve: **é o Chrome que está bloqueado como aplicativo**, não a regra
-   de domínio. Tudo que abre no Chrome é barrado antes de a regra de site ser consultada.
-   A lógica em `websiteBlocking.ts` / `AppBlockWebsiteRules.kt` compara sufixo em fronteira
-   de ponto (`h === d || h.endsWith("." + d)`) e não casaria `naog1.com.br` — mas isso
-   continua **sem prova em aparelho**.
-   → **Passo 1 de amanhã:** Controle parental → Apps → **liberar o Chrome permanentemente**.
-   Só então repetir: `g1.com.br` e `www.` e subdomínio devem bloquear; `naog1.com.br` e
-   `example.com` **não** podem. Depois: navegador nativo Xiaomi (id da barra de endereço
-   não confirmado) e aba anônima (ninguém respondeu ainda). Para testar, o Chrome precisa estar LIBERADO como app — senão tudo bloqueia e o teste não significa nada. Casos: `g1.com.br`, `www.`, subdomínio, **`naog1.com.br` que NÃO pode bloquear**, navegador nativo Xiaomi, aba anônima, link dentro do Instagram (esperado não bloquear).
+2. **Bloqueio de sites — VEREDITO DE 13/09: a lógica está CERTA, o disparo é que falha.**
+   O teste de 12/09 era inválido porque o Chrome não estava na whitelist — e o modelo é
+   **firewall/default-deny**, então um app não precisa de `IsBlocked=true` para ser barrado,
+   basta não estar liberado. (A anotação anterior dizia "o Chrome está bloqueado como app";
+   estava certa no efeito, errada no remédio.) Chrome liberado pela UI do responsável em
+   13/09 16:29Z; matriz repetida no Redmi:
+   | URL | Esperado | Resultado |
+   |---|---|---|
+   | `g1.com.br` | bloqueia | bloqueou — **3 de 7 tentativas** |
+   | `www.g1.com.br` | bloqueia | bloqueou — **1 de 5 tentativas** |
+   | `teste.g1.com.br` | bloqueia | bloqueou (1/1) |
+   | `naog1.com.br` | **NÃO pode bloquear** | **não bloqueou** ✅ |
+   | `example.com` (controle) | **NÃO pode bloquear** | **não bloqueou** ✅ |
+   O teste negativo foi *bracketed* — ladeado por bloqueios positivos confirmados a menos de
+   20s antes e depois, na mesma sessão de Chrome aquecido. Isso elimina "o mecanismo estava
+   fora do ar" como explicação e **prova a fronteira de domínio**. Não mexer em
+   `AppBlockWebsiteRules.kt`.
+   → **O que sobra é confiabilidade: ~38% de disparo (5 de 13).** Causa-raiz localizada em
+   `AppBlockAccessibilityService.kt:312` — o debounce é carimbado **antes** das três
+   desistências (árvore não montada / barra não encontrada / texto que ainda não é URL), então
+   uma olhada infrutífera queima os mesmos 300ms que uma bem-sucedida e abre uma janela cega
+   justamente durante a transição da barra de endereço. Como a rajada de
+   `TYPE_WINDOW_CONTENT_CHANGED` se esgota quando a página assenta, o disparo perdido pode
+   nunca ter segunda chance.
+   → Pendente: navegador nativo Xiaomi (**não instalado neste aparelho** — item não aplicável
+   aqui) e aba anônima (não foi possível forçar por intent de forma confiável).
+
 3. **Rastreamento FORA de viagem não existe**. O mapa da família mostra a posição de quando a criança abriu o app pela última vez. Recomendação: reusar o `AppBlockShieldService` (já roda 24h) para reportar a cada 10-15min com precisão `Balanced`.
 
 ### 🧪 NUNCA TESTADO — prioridade para a próxima sessão
@@ -92,14 +104,16 @@
 - **Premium**: o card em Ajustes abre "Em breve" — não há pagamento no app. Esconder, virar lista de espera, ou integrar cobrança?
 - **Consentimento de viagem**: entrar numa viagem compartilha localização, bateria e SOS **sem nenhuma tela de aceite**.
 - **Consentimento familiar concedido em nome de outro membro não tem como ser revogado** — nem no app, nem na API.
-- **SOS não expira — PRIORIDADE, não mais "decisão de produto".** Em 12/09 ~01:00
-  encontrei um **SOS ATIVO no aparelho do fundador**, resíduo dos testes do dia:
-  "SOS ativo / Sua família foi avisada / ENVIADO". Ficou vivo por horas anunciando
-  emergência à família. Num app onde o SOS é o recurso mais sério, **um alerta que nunca
-  expira envenena o próximo**: quem recebe o terceiro alerta esquecido não corre no quarto.
-  Precisa de TTL, ou de lembrete ao acionador, ou das duas coisas. Já havia sido visto
-  antes na conta da criança (o testador cancelou manualmente) — então é reincidente, não
-  caso isolado.
+- ~~**SOS não expira**~~ **CORRIGIDO em 13/09 (commit `54d01f1`), ainda NÃO DEPLOYADO.**
+  O registro do QA seguia aberto há **86h** quando esta rodada começou. TTL de 6h para alerta não
+  reconhecido + lembrete ao acionador na metade do prazo; varredura preguiçosa (lazy-on-read), porque
+  `min-replicas 0` não deixa scheduler de pé. Status 4 separa "abandonado" de "fechado por gente".
+  ⚠️ **Enquanto o deploy do QA não sair, o SOS de 86h continua aberto** — o fix só existe em código.
+- 🔴 **NINGUÉM chama `acknowledge`.** Achado de 13/09: o endpoint existe e está autenticado, mas nenhum
+  cliente o invoca (varridos mobile e e2e). Duas consequências: (a) `AcknowledgedAt` é sempre nulo, então
+  a trava "nunca expirar um SOS reconhecido" é hoje decorativa e todo SOS expira em 6h sem exceção;
+  (b) **o responsável não tem como dizer "vi, estou indo"** — recebe o alerta e a única ação é fechar.
+  Decisão de produto.
 - **A criança pode desligar sozinha o compartilhamento da própria localização.**
 - **O responsável não vê o saldo de tempo extra** (só o limite base).
 - Rastreamento permanente fora de viagem (privacidade vs. promessa do produto).
@@ -126,6 +140,39 @@
 **O servidor estava certo e a TELA mentia** — ou pior, o app **fabricava** o dado. Casos: posição congelada republicada com carimbo novo (o app inventava frescor); painel acusando acessibilidade caída com ela funcionando; site "bloqueado" que nunca foi implementado; contador prometendo tempo já pago; painel de bloqueio interceptando toque sem desenhar nada.
 **Corolário de método:** um card que mede uma vez e lembra o resultado mente sem perceber — o estado muda FORA do app. Três correções de hoje foram exatamente isso.
 **Segundo corolário:** três correções feitas hoje introduziram os defeitos seguintes. Correção em caminho de autenticação ou de background **exige teste em aparelho**, não basta typecheck.
+
+## 🟡 RODADA DE 2026-09-13 — time de agentes, 1 P0 fechado e 2 achados novos
+
+Arquiteto supervisor + agentes de backend, QA em aparelho e enforcement nativo. Os dois aparelhos
+seguem conectados (`1166437c` Redmi/criança, `eb2b48c0` responsável).
+
+### Verdade de campo estabelecida antes de qualquer trabalho
+Os dois aparelhos rodam o **mesmo APK, sha1 `0779179e` idêntico ao build local** de 12/09 00:44 —
+com `AppBlockSirenPlayer`/`AppBlockSirenService` no `classes4.dex` e o `siren.wav` (176.444 bytes)
+nos recursos. Ou seja: **o aparelho tem o código mais recente e os testes de campo são válidos.**
+A acessibilidade do Redmi **voltou a ficar ligada** — era o que bloqueava a validação de sites.
+
+### ✅ SOS com TTL (P0) — commit `54d01f1`, falta deploy
+Ver a seção de decisões acima. Revisão do arquiteto pegou dois defeitos que o agente não viu:
+- **Guarda de estado terminal em `acknowledge`/`close`.** A expiração automática cria estados
+  terminais que antes não existiam. Sem guarda, reconhecer um SOS recém-expirado (um push velho na
+  bandeja é o caminho provável) reescreveria o status para ACKNOWLEDGED numa linha que já tem
+  `ClosedAt` — e como a varredura só olha `SOS_ACTIVE`, ela nunca mais veria aquela linha:
+  **o alerta ressuscitaria como vivo para sempre.**
+- `SosStatus` no mobile não conhecia `"expired"` — o tipo virou mentira no instante em que a API
+  passou a devolver esse valor.
+
+### 🔴 Achado novo: a política NÃO chega sozinha com o app em background
+Com o app da criança em background (processo vivo, serviços de enforcement rodando), 90s de logcat
+filtrado pelo PID: **zero** linhas de socket/realtime/push/policy. A liberação do Chrome só chegou ao
+Redmi **depois de o app ser trazido para a tela**. Num produto onde o responsável muda uma regra e
+espera efeito imediato no aparelho da criança, isso é grave — e contradiz a expectativa de
+"sync em segundos" registrada para o controle parental v2.
+
+### 🔴 Achado novo: zero logging no enforcement nativo
+Não existe **um** `Log.*` em `AppBlockAccessibilityService.kt`, `AppBlockWebsiteRules.kt` nem
+`AppBlockShieldService.kt`. O testador só conseguia observar "o Chrome foi chutado pro launcher ou
+não" e inferir o resto — o que tornou o diagnóstico de sites muito mais lento do que precisava.
 
 ## 🔴 RODADA DE VALIDAÇÃO TOTAL (2026-09-11) — 25 commits, 34 defeitos
 
