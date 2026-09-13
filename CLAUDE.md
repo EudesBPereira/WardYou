@@ -88,6 +88,11 @@ o repositorio atualizado ao longo do trabalho. Nao e preciso perguntar antes de 
 
 Continua valendo o bom senso:
 - **Commits pequenos e tematicos**, nao um despejo unico de tudo que mudou.
+- ⚠️ **`git add -A` com agente rodando varre o trabalho INACABADO dele.** Aconteceu em
+  2026-09-13: um commit sobre consentimento levou junto meio recurso nativo de antifurto que
+  um agente ainda estava escrevendo. Nada se perde, mas o historico passa a mentir sobre o que
+  cada commit fez. Com agente ativo, **adicione por caminho** (`git add <arquivo>...`), nunca
+  `-A`. E `git reset` para desfazer esta FORA DE COGITACAO nesse cenario -- corrija para frente.
 - **Nunca commitar segredo.** `apps/api/.env*`, `apps/mobile/.env` e `google-services.json` sao
   gitignored — conferir com `git check-ignore -q <arquivo>` antes, se houver duvida.
 - **Verificar antes de commitar**: typecheck (api + mobile) e `npm test` nos dois workspaces.
