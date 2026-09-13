@@ -321,6 +321,40 @@ export async function registerSosRoutes(app: FastifyInstance) {
     return sos.map(mapSos);
   });
 
+  // GET /api/v1/sos/incoming — SOS abertos DE OUTRAS PESSOAS das minhas
+  // familias. Nao existia: /active filtra por TriggeredByUserId = eu, entao o
+  // responsavel so descobria um SOS pelo push, e uma vez dispensada a
+  // notificacao nao havia mais nenhuma superficie. Sem esta rota nao ha onde
+  // pendurar o "estou indo" (acknowledge), que era um endpoint que nenhum
+  // cliente chamava.
+  app.get("/incoming", { preHandler: app.authenticate }, async (request) => {
+    await expireOverdueSos();
+    const userId = request.user.sub;
+    const minhasFamilias = await prisma.family_members.findMany({
+      where: { UserId: userId, Status: MEMBER_ACTIVE },
+      select: { FamilyId: true },
+    });
+    const familyIds = minhasFamilias.map((m) => m.FamilyId).filter((id): id is string => !!id);
+    if (familyIds.length === 0) return [];
+    const eventos = await prisma.sos_events.findMany({
+      where: {
+        FamilyId: { in: familyIds },
+        TriggeredByUserId: { not: userId },
+        Status: { in: [SOS_ACTIVE, SOS_ACKNOWLEDGED] },
+      },
+      orderBy: { TriggeredAt: "desc" },
+      include: {
+        location_events: { select: { Latitude: true, Longitude: true } },
+        users_sos_events_TriggeredByUserIdTousers: { select: { FullName: true } },
+      },
+    });
+    return eventos.map((e) => ({
+      ...mapSos(e),
+      triggeredByName: e.users_sos_events_TriggeredByUserIdTousers?.FullName ?? null,
+      acknowledgedAt: e.AcknowledgedAt?.toISOString() ?? null,
+    }));
+  });
+
   // GET /api/v1/sos/:sosId — detail of a single SOS event the user triggered.
   app.get<{ Params: { sosId: string } }>("/:sosId", { preHandler: app.authenticate }, async (request) => {
     await expireOverdueSos();
@@ -335,6 +369,7 @@ export async function registerSosRoutes(app: FastifyInstance) {
   // PUT /api/v1/sos/:sosId/acknowledge — mark an active SOS as acknowledged.
   app.put<{ Params: { sosId: string } }>("/:sosId/acknowledge", { preHandler: app.authenticate }, async (request) => {
     const sos = await loadSos(request.params.sosId);
+    await assertPodeAgirNoSos(sos, request.user.sub);
     // Terminal states are terminal. Without this, acknowledging an SOS that
     // already auto-expired (a stale push still sitting in someone's tray is
     // the likely path) would write Status back to ACKNOWLEDGED on a row that
@@ -350,6 +385,16 @@ export async function registerSosRoutes(app: FastifyInstance) {
     });
     emitToUser(updated.TriggeredByUserId, "SosUpdated", { id: updated.Id, status: "acknowledged" });
     if (updated.FamilyId) emitToFamily(updated.FamilyId, "SosUpdated", { id: updated.Id, status: "acknowledged" });
+    // Push, e nao so realtime: quem acionou um SOS pode estar com o app
+    // fechado, e saber que alguem esta vindo e justamente o que o recurso
+    // entrega. Sem isto o "estou indo" morreria no servidor.
+    const quemRespondeu = await prisma.users.findUnique({ where: { Id: request.user.sub }, select: { FullName: true } });
+    pushToUsers([updated.TriggeredByUserId], {
+      title: "Alguém viu seu SOS",
+      body: `${quemRespondeu?.FullName ?? "Um familiar"} confirmou que viu seu alerta e está a caminho.`,
+      data: { type: "sos", sosId: updated.Id, status: "acknowledged" },
+      highPriority: true,
+    });
     await writeAudit({ actorUserId: request.user.sub, action: "SosAcknowledged", sourceType: "Sos", targetUserId: updated.TriggeredByUserId, familyId: updated.FamilyId, metadata: { sosId: updated.Id } });
     return mapSos(updated);
   });
@@ -357,6 +402,7 @@ export async function registerSosRoutes(app: FastifyInstance) {
   // PUT /api/v1/sos/:sosId/close — close an SOS event.
   app.put<{ Params: { sosId: string } }>("/:sosId/close", { preHandler: app.authenticate }, async (request) => {
     const sos = await loadSos(request.params.sosId);
+    await assertPodeAgirNoSos(sos, request.user.sub);
     // Already finished (closed by a human, or auto-expired): report it as it
     // stands instead of overwriting ClosedAt/ClosedByUserId. Rewriting those
     // would erase who actually closed it, and would relabel an abandoned alert
@@ -403,6 +449,30 @@ async function loadSos(sosId: string) {
   });
   if (!sos) throw new AppError("SosNotFound", "Evento de SOS não encontrado.", 404);
   return sos;
+}
+
+/**
+ * Quem pode reconhecer/encerrar um SOS: quem o acionou, ou um membro ativo da
+ * familia a que ele pertence.
+ *
+ * Isto NAO existia. `loadSos` acima busca so pelo Id, entao qualquer usuario
+ * autenticado podia reconhecer ou encerrar o SOS de qualquer outra pessoa --
+ * so precisava do UUID. O id nunca tinha saido da conta do proprio acionador,
+ * o que mascarava o buraco; a rota /incoming, criada agora, passa a entregar
+ * esses ids a familia inteira, entao a falta de checagem deixaria de ser
+ * teorica. Responde 404, e nao 403, para nao confirmar a existencia de um id
+ * a quem nao tem nada com ele.
+ */
+async function assertPodeAgirNoSos(sos: { Id: string; TriggeredByUserId: string; FamilyId: string | null }, userId: string) {
+  if (sos.TriggeredByUserId === userId) return;
+  if (sos.FamilyId) {
+    const membro = await prisma.family_members.findFirst({
+      where: { FamilyId: sos.FamilyId, UserId: userId, Status: MEMBER_ACTIVE },
+      select: { Id: true },
+    });
+    if (membro) return;
+  }
+  throw new AppError("SosNotFound", "Evento de SOS não encontrado.", 404);
 }
 
 export interface FamilySosMember {

@@ -308,7 +308,12 @@
     "cancelConfirm": "Cancelar o alerta de emergência ativo?",
     "config": {
       "soundMode": "Modo de alerta sonoro"
-    }
+    },
+    "incomingTitle": "Alguém da família acionou o SOS",
+    "incomingTitleNamed": "{{name}} acionou o SOS",
+    "incomingBody": "Um familiar pediu ajuda. Confirme que você viu para avisá-lo de que está a caminho.",
+    "incomingAcknowledged": "Você confirmou que viu. Quem acionou já foi avisado.",
+    "onMyWay": "Estou indo"
   },
   "antifurto": {
     "title": "Modo antifurto",

@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMocks } from "@/lib/env";
 import { apiClient } from "@/services/api/client";
-import type { SosEventDto, TriggerSosRequest } from "@/services/api/types";
+import type { SosEventDto, IncomingSosDto, TriggerSosRequest } from "@/services/api/types";
 
 /** The user's currently active SOS events (for showing an "active" banner). */
 export function useActiveSos() {
@@ -28,6 +28,34 @@ export function useCloseSos() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (sosId: string) => apiClient.put<SosEventDto>(`/api/v1/sos/${sosId}/close`),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["sos"] });
+    },
+  });
+}
+
+/**
+ * SOS abertos DE OUTRAS PESSOAS das minhas famílias — o que o responsável
+ * precisa para poder dizer "estou indo". Antes disto o único sinal de um
+ * alerta na família era o push: dispensada a notificação, não havia mais
+ * nenhuma superfície no app, e o endpoint de acknowledge ficava sem chamador.
+ */
+export function useIncomingSos() {
+  return useQuery({
+    queryKey: ["sos", "incoming"],
+    enabled: !useMocks,
+    queryFn: () => apiClient.get<IncomingSosDto[]>("/api/v1/sos/incoming"),
+    // Um alerta de emergência não pode depender de o usuário puxar para
+    // atualizar. O realtime também invalida esta chave.
+    refetchInterval: 30_000,
+  });
+}
+
+/** "Estou indo": marca o alerta como visto e avisa quem acionou. */
+export function useAcknowledgeSos() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (sosId: string) => apiClient.put<SosEventDto>(`/api/v1/sos/${sosId}/acknowledge`),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["sos"] });
     },

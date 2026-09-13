@@ -188,6 +188,13 @@ export interface SosEventDto {
   longitude?: number | null;
 }
 
+/** Um SOS acionado por OUTRO membro da família — ver useIncomingSos. */
+export interface IncomingSosDto extends SosEventDto {
+  triggeredByName: string | null;
+  acknowledgedAt: string | null;
+}
+
+
 export interface TriggerSosRequest {
   familyId?: string;
   latitude?: number;

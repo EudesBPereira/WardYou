@@ -17,7 +17,7 @@ import { getBiometricSupport } from "@/services/auth/biometrics";
 import { confirmSensitive } from "@/services/auth/confirmSensitive";
 import { getPositionSafe } from "@/services/location/locationService";
 import { useMyFamilies, useReportLocation } from "@/features/family/queries";
-import { useActiveSos, useTriggerSos, useCloseSos } from "@/features/sos/queries";
+import { useActiveSos, useTriggerSos, useCloseSos, useIncomingSos, useAcknowledgeSos } from "@/features/sos/queries";
 import { useAntifurtoStore } from "@/stores/antifurto";
 import { useRushDetection } from "@/features/sos/useRushDetection";
 import { AntifurtoAlarmOverlay } from "@/features/sos/AntifurtoAlarmOverlay";
@@ -33,6 +33,8 @@ export default function SosScreen() {
   const { data: activeSos = [] } = useActiveSos();
   const trigger = useTriggerSos();
   const close = useCloseSos();
+  const { data: incomingSos = [] } = useIncomingSos();
+  const acknowledge = useAcknowledgeSos();
   const reportLocation = useReportLocation();
 
   const { armed, soundEnabled, hydrated, setArmed, setSoundEnabled } = useAntifurtoStore();
@@ -190,6 +192,35 @@ export default function SosScreen() {
           and there are no contacts to select — the alert goes to the whole
           family. A screen that asks for a step that does not exist is worse
           than silence, especially this screen. */}
+      {/* SOS de OUTRO membro da familia. Vem primeiro, antes do proprio:
+          alguem da familia pedindo socorro e mais urgente que qualquer coisa
+          desta tela. O push de SOS ja navega para ca, entao e aqui que o
+          responsavel cai ao tocar na notificacao. */}
+      {incomingSos.map((s) => (
+        <Card key={s.id} className="mb-2 gap-3 border border-danger-500/60">
+          <View className="flex-row items-center gap-2">
+            <View className="h-2.5 w-2.5 rounded-full bg-danger-500" />
+            <Text variant="title" color="danger">
+              {s.triggeredByName
+                ? t("sos.incomingTitleNamed", { name: s.triggeredByName })
+                : t("sos.incomingTitle")}
+            </Text>
+          </View>
+          <Text variant="caption" color="muted">
+            {s.acknowledgedAt ? t("sos.incomingAcknowledged") : t("sos.incomingBody")}
+          </Text>
+          {s.acknowledgedAt ? null : (
+            <Button
+              label={t("sos.onMyWay")}
+              variant="danger"
+              icon="walk-outline"
+              onPress={() => acknowledge.mutate(s.id)}
+              loading={acknowledge.isPending}
+            />
+          )}
+        </Card>
+      ))}
+
       {/* Active SOS banner */}
       {active ? (
         <Card className="mb-2 gap-3 border border-danger-500/40">

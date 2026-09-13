@@ -308,7 +308,12 @@
     "cancelConfirm": "Cancel the active emergency alert?",
     "config": {
       "soundMode": "Sound alarm mode"
-    }
+    },
+    "incomingTitle": "Someone in your family triggered an SOS",
+    "incomingTitleNamed": "{{name}} triggered an SOS",
+    "incomingBody": "A family member asked for help. Confirm you have seen it so they know you are on the way.",
+    "incomingAcknowledged": "You confirmed you saw it. They have been told.",
+    "onMyWay": "On my way"
   },
   "antifurto": {
     "title": "Anti-theft mode",

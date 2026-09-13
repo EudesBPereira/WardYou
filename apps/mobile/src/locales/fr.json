@@ -308,7 +308,12 @@
     "cancelConfirm": "Annuler l'alerte d'urgence active ?",
     "config": {
       "soundMode": "Mode alarme sonore"
-    }
+    },
+    "incomingTitle": "Un proche a déclenché un SOS",
+    "incomingTitleNamed": "{{name}} a déclenché un SOS",
+    "incomingBody": "Un proche demande de l’aide. Confirmez que vous l’avez vu pour lui indiquer que vous arrivez.",
+    "incomingAcknowledged": "Vous avez confirmé. La personne a été prévenue.",
+    "onMyWay": "J’arrive"
   },
   "antifurto": {
     "title": "Mode antivol",
