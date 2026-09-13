@@ -236,8 +236,18 @@ class AppBlockAntifurtoService : Service(), SensorEventListener {
     // usava: da tempo de o service da sirene subir e de a notificacao de
     // full-screen intent sair, ambos enquanto o app ainda conta como visivel.
     lockHandler.postDelayed({
-      Log.i(LOG_TAG, "travando a tela")
-      AppBlockLock.lockNow(context)
+      // Logar o RESULTADO, nao a intencao. Ate 13/09 esta linha dizia
+      // "travando a tela" sempre, mesmo quando lockNow() devolvia false --
+      // e ela devolve false toda vez que a acessibilidade esta desligada e
+      // nao ha Device Admin, que e exatamente o caso em que o fundador viu o
+      // alarme disparar sem a tela bloquear. Um log que afirma o que nao
+      // aconteceu custa uma rodada inteira de diagnostico.
+      val travou = AppBlockLock.lockNow(context)
+      if (travou) {
+        Log.i(LOG_TAG, "tela TRAVADA")
+      } else {
+        Log.w(LOG_TAG, "tela NAO travou -- acessibilidade desligada e sem Device Admin")
+      }
     }, LOCK_DELAY_MS)
   }
 

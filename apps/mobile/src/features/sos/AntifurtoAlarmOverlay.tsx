@@ -217,9 +217,27 @@ export function AntifurtoAlarmOverlay({
       // ficouVisivelRef acima), mas um alarme de seguranca nao deve depender de
       // um unico ponto: rearmar com o restante e barato, idempotente, e
       // sobrevive a qualquer outro caminho que venha a cancelar o agendamento.
-      const restante = Math.max(0, GRACE_SECONDS * 1_000 - (Date.now() - nativeArmedAtMs));
-      AppBlock.nativeLog("wardyou-antifurto", `overlay do nativo: reassegurando sirene em ${restante}ms`);
-      AppBlock.startSirenDelayed(restante);
+      const decorrido = Date.now() - nativeArmedAtMs;
+      const restante = GRACE_SECONDS * 1_000 - decorrido;
+      if (restante > 0) {
+        AppBlock.nativeLog("wardyou-antifurto", `overlay do nativo: reassegurando sirene em ${restante}ms`);
+        AppBlock.startSirenDelayed(restante);
+      } else {
+        // Carimbo VELHO -- nao rearmar. A partir do segundo disparo numa mesma
+        // sessao o app pode reaproveitar o `at` do disparo anterior (o deep
+        // link nao renavega quando a tela ja esta montada). Com um carimbo de
+        // um minuto atras o "restante" dava 0, e rearmar com 0 fazia a sirene
+        // tocar NA HORA -- destruindo justamente a janela de arrependimento
+        // que o detector nativo tinha acabado de armar corretamente com 5s.
+        //
+        // Medido no aparelho em 13/09: primeiro disparo "reassegurando em
+        // 4788ms" e som 5,2s depois (certo); segundo e terceiro
+        // "reassegurando em 0ms" e som imediato (errado).
+        //
+        // Quando o restante nao e positivo, quem manda e o nativo: ele sempre
+        // arma com os 5s cheios a cada TRIGGER, e nao precisa da nossa ajuda.
+        AppBlock.nativeLog("wardyou-antifurto", `overlay do nativo: carimbo velho (${decorrido}ms) -- nao rearmando, o nativo ja armou`);
+      }
     } else if (soundEnabled) {
       if (Platform.OS === "android") {
         // Arma a sirene para daqui a GRACE_SECONDS. O foreground service sobe
