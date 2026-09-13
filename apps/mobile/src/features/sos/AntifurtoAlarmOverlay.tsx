@@ -32,7 +32,11 @@ const GRACE_SECONDS = 5;
 export interface AntifurtoAlarmOverlayProps {
   visible: boolean;
   soundEnabled: boolean;
-  onDismiss: () => void;
+  /** @param canceladoNaJanela true quando o dono cancelou DENTRO da janela de
+   *  arrependimento, ou seja, foi alarme falso -- o chamador deve fechar o SOS
+   *  que ja saiu. Depois da janela vem false: o alarme tocou de verdade e o
+   *  SOS fica aberto para o dono decidir. */
+  onDismiss: (canceladoNaJanela: boolean) => void;
   /** Omit when the caller already triggered the SOS itself (manual hold
    *  button) — only rush-detection needs the overlay to fire it. */
   onTriggerSos?: () => void;
@@ -73,7 +77,10 @@ export function AntifurtoAlarmOverlay({ visible, soundEnabled, onDismiss, onTrig
   // O alarme ja disparou nesta abertura? O efeito B depende de soundEnabled,
   // entao sem esta trava alternar aquele toggle com o alarme tocando
   // reiniciaria a sirene e reagendaria a trava de tela.
-  const alarmFiredRef = useRef(false);
+  // Relogio de parede da abertura. A contagem na tela e cosmetica e pode
+  // congelar com a Activity em segundo plano; isto nao congela, entao e ele
+  // quem decide se um cancelamento aconteceu DENTRO da janela.
+  const openedAtRef = useRef(0);
   // Segundos restantes da janela de arrependimento. Enquanto for > 0 nada
   // disparou ainda: sem sirene, sem SOS e sem travar a tela.
   const [graceLeft, setGraceLeft] = useState(GRACE_SECONDS);
@@ -100,7 +107,6 @@ export function AntifurtoAlarmOverlay({ visible, soundEnabled, onDismiss, onTrig
   useEffect(() => {
     if (!visible) {
       sosFiredRef.current = false;
-      alarmFiredRef.current = false;
       setGraceLeft(GRACE_SECONDS);
       if (lockTimerRef.current) {
         clearTimeout(lockTimerRef.current);
@@ -119,45 +125,43 @@ export function AntifurtoAlarmOverlay({ visible, soundEnabled, onDismiss, onTrig
       }
       return undefined;
     }
-    // O aviso de "sem internet" aparece JA, durante a contagem: se o alerta
-    // nao vai conseguir sair, o dono precisa saber disso antes do barulho.
+    openedAtRef.current = Date.now();
+    // O aviso de "sem internet" aparece JA: se o alerta nao vai conseguir
+    // sair, o dono precisa saber disso antes do barulho.
     Network.getNetworkStateAsync()
       .then((state) => setOffline(!(state.isConnected && state.isInternetReachable)))
       .catch(() => setOffline(false));
+
+    // Contagem apenas COSMETICA. O prazo de verdade e o do nativo (ver
+    // startSirenDelayed): a tela e trancada ja, a Activity vai para segundo
+    // plano, e o Android pode congelar este setInterval. Se isso acontecer,
+    // o numero na tela para -- a sirene, nao.
     setGraceLeft(GRACE_SECONDS);
     graceTimerRef.current = setInterval(() => {
       setGraceLeft((left) => (left <= 1 ? 0 : left - 1));
     }, 1_000);
-    return () => {
-      if (graceTimerRef.current) {
-        clearInterval(graceTimerRef.current);
-        graceTimerRef.current = null;
-      }
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [visible]);
 
-  // Efeito B: a janela acabou e ninguem cancelou -- agora sim dispara tudo.
-  // Ate aqui o aparelho nao fez barulho, nao travou e nao avisou ninguem.
-  useEffect(() => {
-    if (!visible || graceLeft > 0 || alarmFiredRef.current) return;
-    alarmFiredRef.current = true;
-    if (graceTimerRef.current) {
-      clearInterval(graceTimerRef.current);
-      graceTimerRef.current = null;
-    }
+    // O SOS sai AGORA, nao no fim da janela. Ele e silencioso, entao nao
+    // denuncia ninguem, e adia-lo dependeria de um timer de JS que pode
+    // congelar com a tela trancada -- um roubo de verdade ficaria sem aviso.
+    // Alarme falso e recuperavel (cancelar dentro da janela fecha o SOS, e o
+    // TTL de 6h fecha o que escapar); roubo sem alerta, nao.
     if (!sosFiredRef.current && onTriggerSos) {
       sosFiredRef.current = true;
       onTriggerSos();
     }
+
     if (soundEnabled) {
       if (Platform.OS === "android") {
-        // Synchronous native call — by the time this returns, the siren is
-        // either genuinely playing (see AppBlockSirenPlayer.kt) or it
-        // definitively failed to start. Either way there is nothing left to
-        // race against the lock scheduled below.
-        const started = AppBlock.startSiren();
-        if (!started) AppBlock.nativeLog("wardyou-antifurto", "startSiren() failed");
+        // Arma a sirene para daqui a GRACE_SECONDS. O foreground service sobe
+        // imediatamente; so o audio espera. Um APK anterior a 2026-09-13 nao
+        // tem startSirenDelayed -- nesse caso toca na hora, sem janela, que e
+        // o comportamento antigo e ainda assim melhor que silencio.
+        const armed = AppBlock.startSirenDelayed(GRACE_SECONDS * 1_000);
+        if (!armed) {
+          AppBlock.nativeLog("wardyou-antifurto", "startSirenDelayed indisponivel; tocando sem janela");
+          AppBlock.startSiren();
+        }
       } else {
         // iOS: no native siren module yet — same expo-audio path as before.
         // Background-capable session BEFORE play, so the siren survives the
@@ -175,19 +179,28 @@ export function AntifurtoAlarmOverlay({ visible, soundEnabled, onDismiss, onTrig
       }
     }
     if (lockOnActivate && Platform.OS === "android") {
-      // A trava continua sendo parte do desenho -- so deixou de acontecer
-      // ANTES da janela de arrependimento. Travar durante a contagem gastaria
-      // justamente o tempo que a contagem existe para dar: o dono teria que
-      // desbloquear o aparelho para so entao cancelar, e os 5s viram 2.
-      // Depois da contagem o comportamento e o mesmo de antes, inclusive este
-      // atraso curto, que da ao pedido de SOS tempo de sair do aparelho antes
-      // de a tela travar.
+      // A tela tranca JA -- a contagem corre com o aparelho bloqueado.
+      // Deixar a tela aberta durante os 5s daria ao ladrao, que esta com o
+      // telefone na mao, exatamente a janela de que ele precisa para fechar o
+      // app ou desligar o aparelho antes de qualquer barulho. Com a tela
+      // trancada ele nao alcanca nem as Configuracoes.
+      // O dono cancela desbloqueando (biometria do proprio aparelho, ~1s) e
+      // tocando em cancelar -- por isso o botao nao pede biometria de novo
+      // durante a janela: quem chegou a ver esta tela ja se autenticou.
+      // O atraso curto continua existindo so para o pedido de SOS sair do
+      // aparelho antes de a tela travar.
       lockTimerRef.current = setTimeout(() => {
         AppBlock.lockScreen();
       }, LOCK_DELAY_MS);
     }
+    return () => {
+      if (graceTimerRef.current) {
+        clearInterval(graceTimerRef.current);
+        graceTimerRef.current = null;
+      }
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [visible, graceLeft, soundEnabled]);
+  }, [visible, soundEnabled]);
 
   // A autenticacao do aparelho e a UNICA forma de desligar: so o dono passa por
   // ela, e o SO ja cai para PIN/padrao do aparelho se a digital falhar. Nao ha
@@ -198,7 +211,16 @@ export function AntifurtoAlarmOverlay({ visible, soundEnabled, onDismiss, onTrig
   }, [visible]);
 
   async function unlockWithBiometric() {
-    if (await authenticateBiometric(t("antifurto.biometricPrompt"))) onDismiss();
+    // Dentro da janela, ver esta tela ja significa ter passado pelo desbloqueio
+    // do aparelho (ele foi trancado no instante da deteccao). Pedir biometria
+    // de novo gastaria metade dos 5s em prompts. Depois da janela -- alarme
+    // tocando -- volta a exigir, como antes.
+    const dentroDaJanela = Date.now() - openedAtRef.current < GRACE_SECONDS * 1_000;
+    if (dentroDaJanela) {
+      onDismiss(true);
+      return;
+    }
+    if (await authenticateBiometric(t("antifurto.biometricPrompt"))) onDismiss(false);
   }
 
   return (

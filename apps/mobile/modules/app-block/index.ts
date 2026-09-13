@@ -83,6 +83,11 @@ export function startSiren(): boolean {
   return false;
 }
 
+/** No native siren here either — see index.android.ts. */
+export function startSirenDelayed(_delayMs: number): boolean {
+  return false;
+}
+
 export function stopSiren(): void {
   // no-op
 }

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { View, Alert, AppState, Platform } from "react-native";
 import { useTranslation } from "react-i18next";
 import { Ionicons } from "@expo/vector-icons";
@@ -41,6 +41,9 @@ export default function SosScreen() {
   // rush-detection opened it (nothing has posted yet), false when the manual
   // hold button opened it (already posted — avoids a duplicate SOS event).
   const [alarmShouldFireSos, setAlarmShouldFireSos] = useState(false);
+  // Id do SOS que o alarme do antifurto disparou, para poder fecha-lo se o
+  // dono cancelar dentro da janela de arrependimento.
+  const alarmSosIdRef = useRef<string | null>(null);
 
   // O Modo Guarda depende da autenticacao do aparelho: so o dono desliga o
   // alarme. Nao ha PIN proprio do app (removido em 2026-09-09) — o SO ja cai
@@ -83,12 +86,13 @@ export default function SosScreen() {
       fix,
       new Promise<null>((resolve) => setTimeout(() => resolve(null), LOCATION_HEADSTART_MS)),
     ]);
-    await trigger.mutateAsync({
+    const criado = await trigger.mutateAsync({
       familyId: families[0]?.id,
       latitude: quick?.latitude,
       longitude: quick?.longitude,
       sendLocation: !!quick,
     });
+    alarmSosIdRef.current = criado?.id ?? null;
     if (quick) return;
     // Fix atrasado: o alerta ja saiu; anexa a posicao quando ela vier.
     void fix
@@ -157,6 +161,18 @@ export default function SosScreen() {
       { text: t("antifurto.lockPromptLater"), style: "cancel" },
       { text: t("antifurto.lockPromptEnable"), onPress: () => AppBlock.openAccessibilitySettings() },
     ]);
+  }
+
+  // O alarme do antifurto dispara o SOS na hora (ver AntifurtoAlarmOverlay:
+  // adia-lo dependeria de um timer de JS que pode congelar com a tela
+  // trancada). Entao, se o dono cancelar DENTRO da janela, era alarme falso e
+  // o SOS precisa ser desfeito -- senao todo telefone derrubado acorda a
+  // familia e o alerta so morreria pelo TTL de 6h.
+  function handleAlarmDismiss(canceladoNaJanela: boolean) {
+    setAlarmActive(false);
+    const id = alarmSosIdRef.current;
+    alarmSosIdRef.current = null;
+    if (canceladoNaJanela && id) close.mutate(id);
   }
 
   function handleCancel() {
@@ -266,7 +282,7 @@ export default function SosScreen() {
       <AntifurtoAlarmOverlay
         visible={alarmActive}
         soundEnabled={soundEnabled}
-        onDismiss={() => setAlarmActive(false)}
+        onDismiss={handleAlarmDismiss}
         onTriggerSos={alarmShouldFireSos ? fireSos : undefined}
         // Lock only on the theft path — never lock the owner out right after
         // they manually held the SOS button.

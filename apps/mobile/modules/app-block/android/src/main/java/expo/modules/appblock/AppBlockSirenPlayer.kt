@@ -87,6 +87,44 @@ object AppBlockSirenPlayer {
   @Volatile
   private var lastContext: Context? = null
 
+  /** Pending delayed start (see startDelayed), so stop() can cancel it. */
+  private var pendingStart: Runnable? = null
+
+  /**
+   * Arms the siren to start after `delayMs` — the anti-theft grace window
+   * ("false alarm? cancel") without which a dropped phone screams.
+   *
+   * The delay lives HERE, natively, and not in the JS component that draws
+   * the countdown, for the same reason the volume reassertion does: the
+   * screen is locked immediately when snatch detection fires, which
+   * backgrounds the Activity, and the OS can pause RN's JS timers (already
+   * confirmed on this project, 2026-09-12). A JS-owned countdown could
+   * therefore FREEZE while the phone is being carried away — the alarm would
+   * simply never fire. This Handler runs on the process main looper, which
+   * keeps ticking while the Activity is backgrounded.
+   *
+   * Returns true when the siren is ARMED (or already audible), not that it is
+   * playing — unlike start(). Cancel with stop().
+   */
+  @Synchronized
+  fun startDelayed(context: Context, delayMs: Long): Boolean {
+    val appContext = context.applicationContext
+    lastContext = appContext
+    if (mediaPlayer?.isPlaying == true) return true
+    cancelPendingStart()
+    if (delayMs <= 0L) return start(appContext)
+    val runnable = Runnable { start(appContext) }
+    pendingStart = runnable
+    handler.postDelayed(runnable, delayMs)
+    return true
+  }
+
+  @Synchronized
+  private fun cancelPendingStart() {
+    pendingStart?.let { handler.removeCallbacks(it) }
+    pendingStart = null
+  }
+
   /**
    * Prepares and starts the siren SYNCHRONOUSLY. Returns true only once
    * `MediaPlayer.start()` has actually been called — a caller that gets
@@ -147,6 +185,10 @@ object AppBlockSirenPlayer {
   }
 
   private fun stopInternal() {
+    // Cancela tambem um disparo AGENDADO que ainda nao aconteceu: cancelar o
+    // alarme durante a janela de arrependimento chega aqui, e sem isto a
+    // sirene tocaria assim mesmo quando o prazo vencesse.
+    cancelPendingStart()
     handler.removeCallbacks(reassertVolume)
     mediaPlayer?.let {
       try {

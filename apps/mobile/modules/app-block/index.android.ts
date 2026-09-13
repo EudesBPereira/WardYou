@@ -78,6 +78,8 @@ interface AppBlockNativeModule {
   lockScreen(): boolean;
   /** Added 2026-09-12; absent on an APK built before that — see startSiren(). */
   startSiren?(): boolean;
+  /** Added 2026-09-13 (janela de arrependimento do antifurto). */
+  startSirenDelayed?(delayMs: number): boolean;
   stopSiren?(): void;
   isSirenPlaying?(): boolean;
   canScheduleExactAlarms(): boolean;
@@ -296,6 +298,30 @@ export function startSiren(): boolean {
     return false;
   }
 }
+/**
+ * Arms the native siren to start after `delayMs` — the anti-theft grace
+ * window. The foreground service comes up immediately (keeping the process
+ * alive and out of the thief's reach while the screen is already locked);
+ * only the audio waits.
+ *
+ * The delay is NATIVE on purpose: snatch detection locks the screen at once,
+ * which backgrounds the Activity, and Android can pause RN's JS timers
+ * (confirmed on this project 2026-09-12). A countdown owned by the JS
+ * component could freeze mid-theft and the siren would never sound.
+ *
+ * Returns true when ARMED (or already sounding) — not "audible now", unlike
+ * startSiren(). Cancel with stopSiren(). False means the native module
+ * predates this function (stale APK); callers should fall back to
+ * startSiren() so an old build still screams, just without the grace window.
+ */
+export function startSirenDelayed(delayMs: number): boolean {
+  try {
+    return nativeModule?.startSirenDelayed?.(delayMs) ?? false;
+  } catch {
+    return false;
+  }
+}
+
 
 /** Stops the native siren and abandons its audio focus/foreground service.
  *  Safe to call even if the siren was never started. */

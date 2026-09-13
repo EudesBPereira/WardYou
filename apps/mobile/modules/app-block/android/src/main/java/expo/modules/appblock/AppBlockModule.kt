@@ -433,6 +433,20 @@ class AppBlockModule : Module() {
       AppBlockSirenPlayer.start(context)
     }
 
+    // Variante com a janela de arrependimento do antifurto. O foreground
+    // service sobe JA (mantem o processo vivo e o alarme fora do alcance do
+    // ladrao, que nesse momento esta com a tela trancada), mas o audio so
+    // comeca depois de `delayMs`. O atraso mora no nativo de proposito:
+    // a tela e trancada imediatamente, o que manda a Activity para segundo
+    // plano, e o Android pode pausar os timers do JS -- uma contagem escrita
+    // em JS poderia CONGELAR e a sirene nunca tocar. Ver AppBlockSirenPlayer.
+    // Retorna true = ARMADA (ou ja tocando), nao "audivel agora".
+    Function("startSirenDelayed") { delayMs: Int ->
+      val context = context() ?: return@Function false
+      AppBlockSirenService.start(context)
+      AppBlockSirenPlayer.startDelayed(context, delayMs.toLong())
+    }
+
     Function("stopSiren") {
       val context = appContext.reactContext
       AppBlockSirenPlayer.stop()
