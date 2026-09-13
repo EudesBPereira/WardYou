@@ -7,7 +7,22 @@ import { writeAudit } from "./auditService.js";
 
 const STATUS_DISABLED = 2;
 const LOCATION_SOURCE_FAMILY = 1;
-const ONLINE_WINDOW_MS = 5 * 60_000;
+/**
+ * Ha quanto tempo atras um sinal ainda conta como "online".
+ *
+ * ACOPLADO a cadencia do rastreamento de presenca (12 min, ver
+ * apps/mobile/src/services/location/presenceLocationTracking.native.ts).
+ * Precisa ser MAIOR que ela, senao o membro pisca: com a janela antiga de 5
+ * min e batidas a cada 12, qualquer pessoa apareceria "offline" por ~7 de cada
+ * 12 minutos -- inclusive parada em casa, com tudo funcionando. Num app cuja
+ * promessa e "ver a familia no mapa", um selo que mente a maior parte do tempo
+ * e pior que nao ter selo.
+ *
+ * 15 min = uma batida (12) mais folga. Uma batida perdida vira "offline", que
+ * e honesto: significa mesmo que faz tempo que nao ouvimos o aparelho.
+ * Mexeu num, mexa no outro.
+ */
+const ONLINE_WINDOW_MS = 15 * 60_000;
 const ALLOWED_PLATFORMS = ["Android", "iOS", "Windows", "MacCatalyst"];
 
 interface DeviceRow {

@@ -175,7 +175,7 @@
         "alert": "Needs attention"
       },
       "lastSeen": "seen {{time}}",
-      "locationStale": "May not be the current position — {{name}} hasn't opened the app since.",
+      "locationStale": "May not be {{name}}'s current position — the latest update may be delayed.",
       "locationTitle": "Last location",
       "noLocation": "No location shared yet.",
       "locationHidden": "This member's location is hidden — no active consent.",
@@ -194,6 +194,10 @@
       "elderBody": "Medications and follow-up",
       "changeRole": "Change role",
       "changeRoleBody": "Sets this member's app experience"
+    },
+    "presenceTracking": {
+      "notificationTitle": "Sharing location with family",
+      "notificationBody": "Your family can see your position on the map. Adjust it in Settings > Location sharing."
     },
     "roleSelect": {
       "title": "Who is {{name}} in the family?",

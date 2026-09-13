@@ -2,7 +2,7 @@
 //
 // Por que este arquivo existe (nao mexer sem ler):
 //
-// Ate 2026-09-11 o `main` do package.json era "expo-router/entry" e os dois
+// Ate 2026-09-11 o `main` do package.json era "expo-router/entry" e os
 // modulos de tarefa em segundo plano eram alcancados via `app/_layout.tsx`.
 // `_layout.tsx` e um modulo de ROTA: o Metro so o avalia quando o Expo Router
 // monta a arvore de navegacao, ou seja, dentro do primeiro render do React --
@@ -30,7 +30,7 @@
 // banco, com bateria isenta, `netpolicy` limpo e o throttling de localizacao
 // ja refutado pelo fonte do AOSP.
 //
-// Importar os dois modulos AQUI garante que "expo-task-manager" seja avaliado
+// Importar os modulos AQUI garante que "expo-task-manager" seja avaliado
 // no topo do bundle, antes de qualquer render e antes de `onReactContextInitialized`
 // -- que e quando o nativo tenta iniciar a tarefa headless.
 //
@@ -38,11 +38,13 @@
 // definitivo qualquer tarefa cujo nome nao esteja no mapa quando o evento chega
 // (`unregisterTaskAsync` no `else` do listener, em build/TaskManager.js). Com o
 // registro preso a um hook, um push podia chegar antes do `defineTask` do push
-// e matar a tarefa de vez. Registrar os dois juntos, no topo, fecha essa porta.
+// e matar a tarefa de vez. Registrar todos juntos, no topo, fecha essa porta --
+// vale para a tarefa de presenca (2026-09-13) pelo mesmo motivo da de viagem.
 //
 // Caminhos relativos de proposito: o alias `@/` depende do resolver do Metro,
 // e este arquivo e carregado cedo demais para se apoiar nisso.
 import "./src/services/location/tripLocationTracking";
+import "./src/services/location/presenceLocationTracking";
 import "./src/services/push/pushBackgroundTask";
 
 // Só depois o router assume e monta o app normalmente.

@@ -175,7 +175,7 @@
         "alert": "Attention requise"
       },
       "lastSeen": "vu {{time}}",
-      "locationStale": "Ce n'est peut-être pas la position actuelle — {{name}} n'a pas rouvert l'appli depuis.",
+      "locationStale": "Ce n'est peut-être pas la position actuelle de {{name}} — la dernière mise à jour peut être en retard.",
       "locationTitle": "Dernière position",
       "noLocation": "Aucune position partagée pour le moment.",
       "locationHidden": "La position de ce membre est masquée — pas de consentement actif.",
@@ -194,6 +194,10 @@
       "elderBody": "Médicaments et suivi",
       "changeRole": "Changer le rôle",
       "changeRoleBody": "Définit l'expérience de l'appli pour ce membre"
+    },
+    "presenceTracking": {
+      "notificationTitle": "Partage de position avec la famille",
+      "notificationBody": "Votre famille peut voir votre position sur la carte. Ajustez-le dans Paramètres > Partage de position."
     },
     "roleSelect": {
       "title": "Qui est {{name}} dans la famille ?",

@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMocks } from "@/lib/env";
 import { apiClient } from "@/services/api/client";
+import { useSession } from "@/stores/session";
 
 export type ConsentTypeName =
   | "LocationSharing"
@@ -42,7 +43,15 @@ async function fetchConsents(): Promise<ConsentDto[]> {
 }
 
 export function useConsents() {
-  return useQuery({ queryKey: ["consents"], queryFn: fetchConsents });
+  // Gated on auth, same pattern as useMyProfile/useTrips(enabled) — added
+  // 2026-09-13 when usePresenceLocationBroadcast started calling this from
+  // AuthGate (mounted unconditionally, incl. while on the (auth) screens);
+  // without the gate this fired an authenticated GET with no token yet and
+  // tripped the global ConnectionBanner on the login screen. Harmless no-op
+  // for the two pre-existing callers (consents.tsx, FamilyPermissions), which
+  // only ever render once already authenticated.
+  const status = useSession((s) => s.status);
+  return useQuery({ queryKey: ["consents"], queryFn: fetchConsents, enabled: status === "authenticated" });
 }
 
 export function useSetConsent() {

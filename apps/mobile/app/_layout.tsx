@@ -10,6 +10,7 @@ import "@/i18n";
 // o caso de alguem reapontar o `main` do package.json sem saber por que ele
 // mudou.
 import "@/services/location/tripLocationTracking";
+import "@/services/location/presenceLocationTracking";
 
 import { useEffect, useState } from "react";
 import { View } from "react-native";
@@ -37,6 +38,7 @@ import { useRealtimeSync } from "@/services/realtime/useRealtimeSync";
 import { useConsumePendingInvite } from "@/features/family/useConsumePendingInvite";
 import { useConsumePendingTripInvite } from "@/features/trips/useConsumePendingTripInvite";
 import { useTripLocationBroadcast } from "@/features/trips/useTripLocationBroadcast";
+import { usePresenceLocationBroadcast } from "@/features/family/usePresenceLocationBroadcast";
 import { usePushRegistration } from "@/services/push/usePushRegistration";
 import { useAppBlockRequests } from "@/features/parental/useAppBlockRequests";
 import { useMyProfile } from "@/features/profile/queries";
@@ -90,6 +92,7 @@ function AuthGate() {
   useConsumePendingInvite();
   useConsumePendingTripInvite();
   useTripLocationBroadcast();
+  usePresenceLocationBroadcast();
   usePushRegistration();
   useAppBlockRequests();
 

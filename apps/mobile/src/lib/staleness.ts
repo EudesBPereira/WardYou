@@ -1,13 +1,20 @@
 /**
  * "A posição mostrada pode não ser a de agora" — item pedido pelo fundador
  * (2026-09-11) depois de confirmar por código que o rastreamento de
- * localização SÓ existe: (a) durante uma viagem ativa, com a permissão de
+ * localização SÓ existia: (a) durante uma viagem ativa, com a permissão de
  * segundo plano concedida, ou (b) enquanto o app está aberto na Home da
  * criança (heartbeat de 60s via setInterval, morre no fechamento do app).
- * Fora dessas duas janelas, NADA reporta posição — nem um serviço de
- * segundo plano genérico existe para isso (confirmado: só duas
- * TaskManager.defineTask no projeto inteiro, viagem e push, nenhuma de
- * localização solta).
+ * Fora dessas duas janelas, NADA reportava posição.
+ *
+ * ATUALIZADO 2026-09-13: existe agora uma TERCEIRA janela — a tarefa de
+ * presença (`presenceLocationTracking.native.ts` + `usePresenceLocationBroadcast`),
+ * que reporta com o app fechado, fora de viagem, enquanto o próprio membro
+ * não desligar "Compartilhar localização". Isto reduz bastante os casos de
+ * posição velha, mas NÃO os elimina: a cadência é de ~12min (não instantânea
+ * como a de viagem), a tarefa fica pausada durante uma viagem ativa (a de
+ * viagem cobre nesse período) e exige a permissão "o tempo todo" — sem ela,
+ * ou com o consentimento desligado, a lacuna documentada aqui continua
+ * existindo exatamente como antes. Este aviso visual continua necessário.
  *
  * Consequência real: o responsável pode abrir o mapa e ver a posição de
  * ONTEM, ao lado de um selo "Online agora" vindo do heartbeat (presença) —
