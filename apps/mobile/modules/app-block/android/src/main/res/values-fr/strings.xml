@@ -17,4 +17,10 @@
   <string name="app_block_siren_channel">Alarme antivol</string>
   <string name="app_block_siren_title">Alarme antivol active</string>
   <string name="app_block_siren_body">Déverrouille l\'appareil pour éteindre l\'alarme.</string>
+  <string name="antifurto_watch_channel">Mode Garde</string>
+  <string name="antifurto_watch_title">Mode Garde actif</string>
+  <string name="antifurto_watch_body">Surveillance des mouvements brusques en arrière-plan.</string>
+  <string name="antifurto_trigger_channel">Alerte de vol possible</string>
+  <string name="antifurto_trigger_title">Mouvement brusque détecté</string>
+  <string name="antifurto_trigger_body">Touche pour voir l\'alarme du Mode Garde.</string>
 </resources>

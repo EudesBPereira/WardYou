@@ -17,4 +17,10 @@
   <string name="app_block_siren_channel">Alarme antifurto</string>
   <string name="app_block_siren_title">Alarme antifurto ativo</string>
   <string name="app_block_siren_body">Toque no aparelho para desbloquear e desligar o alarme.</string>
+  <string name="antifurto_watch_channel">Modo Guarda</string>
+  <string name="antifurto_watch_title">Modo Guarda ativo</string>
+  <string name="antifurto_watch_body">Monitorando movimento brusco em segundo plano.</string>
+  <string name="antifurto_trigger_channel">Alerta de possível furto</string>
+  <string name="antifurto_trigger_title">Movimento brusco detectado</string>
+  <string name="antifurto_trigger_body">Toque para ver o alarme do Modo Guarda.</string>
 </resources>

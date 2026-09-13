@@ -17,4 +17,10 @@
   <string name="app_block_siren_channel">Anti-theft alarm</string>
   <string name="app_block_siren_title">Anti-theft alarm active</string>
   <string name="app_block_siren_body">Unlock the device to turn off the alarm.</string>
+  <string name="antifurto_watch_channel">Guard Mode</string>
+  <string name="antifurto_watch_title">Guard Mode active</string>
+  <string name="antifurto_watch_body">Watching for sudden movement in the background.</string>
+  <string name="antifurto_trigger_channel">Possible theft alert</string>
+  <string name="antifurto_trigger_title">Sudden movement detected</string>
+  <string name="antifurto_trigger_body">Tap to see the Guard Mode alarm.</string>
 </resources>

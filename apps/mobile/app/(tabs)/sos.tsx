@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { View, Alert, AppState, Platform } from "react-native";
+import { useLocalSearchParams } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { Ionicons } from "@expo/vector-icons";
 import { colors } from "@/theme";
@@ -46,6 +47,40 @@ export default function SosScreen() {
   // Id do SOS que o alarme do antifurto disparou, para poder fecha-lo se o
   // dono cancelar dentro da janela de arrependimento.
   const alarmSosIdRef = useRef<string | null>(null);
+  // Epoch ms de uma deteccao NATIVA (AppBlockAntifurtoService, ver
+  // app/antifurto-triggered.tsx) que ja travou a tela e armou a sirene antes
+  // de qualquer JS rodar. Quando presente, o overlay NAO deve travar/armar de
+  // novo (ver AntifurtoAlarmOverlay `nativeArmedAtMs`) — so mostrar a
+  // contagem e disparar o SOS, que so o JS consegue.
+  const [alarmNativeArmedAt, setAlarmNativeArmedAt] = useState<number | null>(null);
+
+  // Sincroniza o estado nativo (SharedPreferences, sobrevive a reboot e a
+  // fechar o app) com o que o store JS ja tinha persistido, no primeiro
+  // hydrate desta sessao — cobre tanto uma sessao nova quanto um upgrade a
+  // partir de uma versao anterior a este fix, onde "armado" so existia em JS.
+  useEffect(() => {
+    if (hydrated && Platform.OS === "android") {
+      AppBlock.setAntifurtoArmed(armed);
+      AppBlock.setAntifurtoSoundEnabled(soundEnabled);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hydrated]);
+
+  // wardyou://antifurto-triggered?at=... (ver app/antifurto-triggered.tsx),
+  // repassado aqui como query param em vez de duplicar estado num store — o
+  // nativo ja travou a tela e armou a sirene; so falta o SOS, que precisa de
+  // rede e do token de sessao desta tela.
+  const params = useLocalSearchParams<{ nativeTriggeredAt?: string }>();
+  const handledNativeTriggerRef = useRef<string | null>(null);
+  useEffect(() => {
+    const raw = params.nativeTriggeredAt;
+    if (!raw || handledNativeTriggerRef.current === raw) return;
+    handledNativeTriggerRef.current = raw;
+    const at = Number(raw);
+    setAlarmShouldFireSos(true);
+    setAlarmNativeArmedAt(Number.isFinite(at) && at > 0 ? at : Date.now());
+    setAlarmActive(true);
+  }, [params.nativeTriggeredAt]);
 
   // O Modo Guarda depende da autenticacao do aparelho: so o dono desliga o
   // alarme. Nao ha PIN proprio do app (removido em 2026-09-09) — o SO ja cai
@@ -126,8 +161,17 @@ export default function SosScreen() {
     }
   }
 
-  // Antifurto Fase 1 (docs/antifurto.md): while armed, a sudden-movement spike
-  // opens the full-screen alarm, which fires the SOS itself.
+  // Antifurto: enquanto armado, um pico de movimento brusco abre o alarme em
+  // tela cheia, que dispara o SOS.
+  //
+  // FIXED 2026-09-13: no Android quem detecta agora e SEMPRE o nativo
+  // (AppBlockAntifurtoService, armado abaixo via AppBlock.setAntifurtoArmed)
+  // — ele roda em foreground service e funciona com a tela apagada e o app
+  // fechado, que era exatamente o caso que useRushDetection (JS,
+  // expo-sensors) nunca conseguia cobrir (so em primeiro plano). Ver
+  // useRushDetection.ts: o hook agora e no-op fora do iOS de proposito, para
+  // nao detectar em dobro no Android (sirene/trava armando duas vezes,
+  // SOS potencialmente duplicado).
   //
   // NAO voltar a condicionar isto a nada alem de `armed`. Ja houve um
   // `armed && !!pin` aqui que deixava o toggle ligado na tela com a deteccao
@@ -152,6 +196,10 @@ export default function SosScreen() {
     }
     if (next) maybePromptForLockService();
     setArmed(next);
+    // Espelha para o nativo (AppBlockAntifurtoService) — ver o comentario
+    // acima de useRushDetection. Sem isto o detector nativo nunca liga/desliga
+    // e o toggle desta tela vira decoracao no Android.
+    if (Platform.OS === "android") AppBlock.setAntifurtoArmed(next);
   }
 
   // The post-snatch screen lock rides on the WardYou accessibility service
@@ -172,6 +220,7 @@ export default function SosScreen() {
   // familia e o alerta so morreria pelo TTL de 6h.
   function handleAlarmDismiss(canceladoNaJanela: boolean) {
     setAlarmActive(false);
+    setAlarmNativeArmedAt(null);
     const id = alarmSosIdRef.current;
     alarmSosIdRef.current = null;
     if (canceladoNaJanela && id) close.mutate(id);

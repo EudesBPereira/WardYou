@@ -1,6 +1,5 @@
 package expo.modules.appblock
 
-import android.accessibilityservice.AccessibilityService
 import android.app.AppOpsManager
 import android.app.usage.UsageStatsManager
 import android.content.Context
@@ -186,8 +185,49 @@ class AppBlockModule : Module() {
         AppBlockWatchdog.schedule(context)
       } else {
         AppBlockShieldService.stop(context)
-        AppBlockWatchdog.cancel(context)
+        // Don't cancel the shared watchdog if antifurto ("Modo Guarda") is
+        // still armed on this same device — it depends on the same alarm to
+        // survive an OEM task-kill. See setAntifurtoArmed below.
+        if (!AppBlockPrefs.isAntifurtoArmed(context)) AppBlockWatchdog.cancel(context)
       }
+    }
+
+    // --- Antifurto ("Modo Guarda") native detection, Fase 2 ---
+    // Fixes the 2026-09-13 field bug: the accelerometer detector used to live
+    // ONLY in JS (useRushDetection.ts, expo-sensors), which — by the module's
+    // own doc comment — never runs with the screen off or the app
+    // backgrounded/closed. A phone in a pocket during an actual snatch is
+    // EXACTLY that case, so the feature practically never fired for the one
+    // scenario it exists for. AppBlockAntifurtoService now does the
+    // detection natively (foreground service + SensorManager), independent
+    // of the JS runtime; this just keeps its own armed/sound flags (see
+    // AppBlockPrefs) — mirrored from the JS Zustand store — in sync, the same
+    // pattern setEnforcementState uses for parental policy.
+    Function("setAntifurtoArmed") { armed: Boolean ->
+      val context = appContext.reactContext ?: return@Function Unit
+      AppBlockPrefs.setAntifurtoArmed(context, armed)
+      if (armed) {
+        AppBlockAntifurtoService.start(context)
+        AppBlockWatchdog.schedule(context)
+      } else {
+        AppBlockAntifurtoService.stop(context)
+        // Symmetric to setEnforcementState above: don't cancel the shared
+        // watchdog if parental enforcement is still relying on it.
+        if (!AppBlockPrefs.isEnabled(context)) AppBlockWatchdog.cancel(context)
+      }
+    }
+
+    Function("isAntifurtoArmed") {
+      val context = context() ?: return@Function false
+      AppBlockPrefs.isAntifurtoArmed(context)
+    }
+
+    // Gates only the SIREN on a native-detected spike — the screen lock and
+    // the SOS wake-up fire regardless (see sos.tsx: this toggle has always
+    // been "Sirene do antifurto", never the whole feature).
+    Function("setAntifurtoSoundEnabled") { enabled: Boolean ->
+      val context = appContext.reactContext ?: return@Function Unit
+      AppBlockPrefs.setAntifurtoSoundEnabled(context, enabled)
     }
 
     // --- Keep-alive / exact-alarm permission (watchdog resurrection) ---
@@ -247,7 +287,7 @@ class AppBlockModule : Module() {
 
     Function("isDeviceAdminActive") {
       val context = context() ?: return@Function false
-      isAdminActive(context)
+      AppBlockLock.isAdminActive(context)
     }
 
     // Opens the system's "activate device administrator?" screen, with our
@@ -395,27 +435,15 @@ class AppBlockModule : Module() {
       // Either path works: the a11y global action (API 28+) or, now that we
       // register a device admin with force-lock, DevicePolicyManager.lockNow().
       (Build.VERSION.SDK_INT >= 28 && AppBlockAccessibilityService.instance != null) ||
-        (context != null && isAdminActive(context))
+        (context != null && AppBlockLock.isAdminActive(context))
     }
 
+    // Delegates to AppBlockLock (see that file) — extracted 2026-09-13 so the
+    // native antifurto detector (AppBlockAntifurtoService) can lock the
+    // screen the exact same way without needing the JS bridge alive.
     Function("lockScreen") {
-      val context = appContext.reactContext
-      val service = AppBlockAccessibilityService.instance
-      if (Build.VERSION.SDK_INT >= 28 && service != null) {
-        if (service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_LOCK_SCREEN)) return@Function true
-      }
-      // Fallback via device admin (force-lock policy) — also covers Android < 9.
-      if (context != null && isAdminActive(context)) {
-        try {
-          val dpm = context.getSystemService(Context.DEVICE_POLICY_SERVICE)
-            as? android.app.admin.DevicePolicyManager
-          dpm?.lockNow()
-          return@Function true
-        } catch (e: Exception) {
-          return@Function false
-        }
-      }
-      false
+      val context = appContext.reactContext ?: return@Function false
+      AppBlockLock.lockNow(context)
     }
 
     // --- Antifurto siren (STREAM_ALARM, fully native) ---
@@ -485,16 +513,6 @@ class AppBlockModule : Module() {
     // time-limits each one (firewall/allowlist model).
     Function("getInstalledAppsJson") {
       getInstalledAppsJson()
-    }
-  }
-
-  private fun isAdminActive(context: Context): Boolean {
-    return try {
-      val dpm = context.getSystemService(Context.DEVICE_POLICY_SERVICE)
-        as? android.app.admin.DevicePolicyManager ?: return false
-      dpm.isAdminActive(android.content.ComponentName(context, AppBlockDeviceAdminReceiver::class.java))
-    } catch (e: Exception) {
-      false
     }
   }
 

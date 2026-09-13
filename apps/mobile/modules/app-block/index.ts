@@ -96,6 +96,19 @@ export function isSirenPlaying(): boolean {
   return false;
 }
 
+/** No native antifurto detector on this platform — see index.android.ts. */
+export function setAntifurtoArmed(_armed: boolean): void {
+  // no-op
+}
+
+export function isAntifurtoArmed(): boolean {
+  return false;
+}
+
+export function setAntifurtoSoundEnabled(_enabled: boolean): void {
+  // no-op
+}
+
 export function isIgnoringBatteryOptimizations(): boolean {
   return false;
 }

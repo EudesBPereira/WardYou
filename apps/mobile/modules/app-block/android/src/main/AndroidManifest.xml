@@ -106,6 +106,23 @@
         android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
         android:value="Anti-theft alarm: plays an audible siren on STREAM_ALARM until the device owner authenticates, so a thief closing or swiping away the app cannot silence it." />
     </service>
+    <!-- Antifurto ("Modo Guarda") native snatch detector: foreground service
+         registering a continuous SensorManager accelerometer listener so
+         detection survives the screen off / app closed / app swiped away —
+         see AppBlockAntifurtoService.kt for why this is a SEPARATE service
+         from AppBlockShieldService (must run on an adult device with no
+         parental policy at all) and from AppBlockSirenService (this is the
+         DETECTOR; that is the alarm it arms). Reuses
+         FOREGROUND_SERVICE_SPECIAL_USE, already declared above. -->
+    <service
+      android:name=".AppBlockAntifurtoService"
+      android:exported="false"
+      android:stopWithTask="false"
+      android:foregroundServiceType="specialUse">
+      <property
+        android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+        android:value="Anti-theft motion detector: watches the accelerometer for a sudden-movement spike while Modo Guarda is armed, so it can lock the screen and arm the alarm even with the screen off or the app closed." />
+    </service>
     <!-- Device admin: while active, Android REFUSES to uninstall the app — the
          fix for a child long-pressing the icon and tapping "Desinstalar".
          Policies are minimal (force-lock only; no wipe, no password control). -->

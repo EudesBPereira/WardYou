@@ -17,4 +17,10 @@
   <string name="app_block_siren_channel">Alarma antirrobo</string>
   <string name="app_block_siren_title">Alarma antirrobo activa</string>
   <string name="app_block_siren_body">Desbloquea el dispositivo para apagar la alarma.</string>
+  <string name="antifurto_watch_channel">Modo Guardia</string>
+  <string name="antifurto_watch_title">Modo Guardia activo</string>
+  <string name="antifurto_watch_body">Vigilando movimientos bruscos en segundo plano.</string>
+  <string name="antifurto_trigger_channel">Alerta de posible robo</string>
+  <string name="antifurto_trigger_title">Movimiento brusco detectado</string>
+  <string name="antifurto_trigger_body">Toca para ver la alarma del Modo Guardia.</string>
 </resources>

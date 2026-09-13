@@ -158,4 +158,32 @@ object AppBlockPrefs {
   }
 
   fun adminDisabledFlag(context: Context): Boolean = prefs(context).getBoolean(KEY_ADMIN_DISABLED, false)
+
+  // --- Antifurto (Modo Guarda) armed state, NATIVE-persisted ---
+  // Field bug fixed 2026-09-13: "Modo Guarda" used to live ONLY in the JS
+  // Zustand store (src/stores/antifurto.ts, SecureStore-backed), which is
+  // invisible to AppBlockAntifurtoService and to AppBlockBootReceiver after a
+  // reboot — the whole reason the detector never fired with the app closed.
+  // Mirrored here so the native side has its own durable copy, same pattern
+  // as KEY_ENABLED above for parental enforcement. The JS store stays the
+  // source of truth for the UI toggle; AppBlockModule.setAntifurtoArmed is
+  // called every time it changes so this copy never drifts.
+  private const val KEY_ANTIFURTO_ARMED = "antifurto_armed"
+  private const val KEY_ANTIFURTO_SOUND_ENABLED = "antifurto_sound_enabled"
+
+  fun setAntifurtoArmed(context: Context, armed: Boolean) {
+    prefs(context).edit().putBoolean(KEY_ANTIFURTO_ARMED, armed).apply()
+  }
+
+  fun isAntifurtoArmed(context: Context): Boolean = prefs(context).getBoolean(KEY_ANTIFURTO_ARMED, false)
+
+  /** Mirrors the "Sirene do antifurto" toggle (sos.tsx) so the native
+   *  detector knows whether to arm the siren on a detected spike — the lock
+   *  and the SOS still fire either way; only the siren is gated by this. */
+  fun setAntifurtoSoundEnabled(context: Context, enabled: Boolean) {
+    prefs(context).edit().putBoolean(KEY_ANTIFURTO_SOUND_ENABLED, enabled).apply()
+  }
+
+  fun isAntifurtoSoundEnabled(context: Context): Boolean =
+    prefs(context).getBoolean(KEY_ANTIFURTO_SOUND_ENABLED, true)
 }

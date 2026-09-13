@@ -82,6 +82,11 @@ interface AppBlockNativeModule {
   startSirenDelayed?(delayMs: number): boolean;
   stopSiren?(): void;
   isSirenPlaying?(): boolean;
+  /** Added 2026-09-13 (Fase 2 nativa do antifurto — ver
+   *  AppBlockAntifurtoService.kt). Ausente num APK anterior a essa data. */
+  setAntifurtoArmed?(armed: boolean): void;
+  isAntifurtoArmed?(): boolean;
+  setAntifurtoSoundEnabled?(enabled: boolean): void;
   canScheduleExactAlarms(): boolean;
   requestScheduleExactAlarm(): void;
   isIgnoringBatteryOptimizations(): boolean;
@@ -339,6 +344,51 @@ export function isSirenPlaying(): boolean {
     return nativeModule?.isSirenPlaying?.() ?? false;
   } catch {
     return false;
+  }
+}
+
+/**
+ * Arms/disarms the NATIVE antifurto detector (AppBlockAntifurtoService,
+ * Fase 2 — 2026-09-13): a foreground service that watches the accelerometer
+ * on its own, independent of the JS runtime, so "Modo Guarda" keeps working
+ * with the screen off and the app closed — the one scenario the old JS-only
+ * detector (useRushDetection.ts) could never cover. Mirrors the flag into
+ * SharedPreferences (see AppBlockPrefs) so AppBlockBootReceiver can also
+ * restore it after a reboot, same as parental enforcement.
+ *
+ * Call this every time the "Modo Guarda" toggle changes (see sos.tsx) — the
+ * JS Zustand store (src/stores/antifurto.ts) stays the source of truth for
+ * the UI, this just keeps the native copy from drifting. Best-effort: an APK
+ * built before this function existed silently no-ops (the old foreground-
+ * only JS detection still runs as the fallback — see useRushDetection.ts).
+ */
+export function setAntifurtoArmed(armed: boolean): void {
+  try {
+    nativeModule?.setAntifurtoArmed?.(armed);
+  } catch {
+    /* best-effort */
+  }
+}
+
+/** Reads back the native antifurto armed flag (mostly for diagnostics —
+ *  the JS store is the UI source of truth). False on a stale APK. */
+export function isAntifurtoArmed(): boolean {
+  try {
+    return nativeModule?.isAntifurtoArmed?.() ?? false;
+  } catch {
+    return false;
+  }
+}
+
+/** Mirrors the "Sirene do antifurto" toggle into the native prefs so a
+ *  detection fired by AppBlockAntifurtoService (no JS involved) knows
+ *  whether to arm the siren — the screen lock and the SOS wake-up are NOT
+ *  gated by this, only the siren (same behavior the JS overlay always had). */
+export function setAntifurtoSoundEnabled(enabled: boolean): void {
+  try {
+    nativeModule?.setAntifurtoSoundEnabled?.(enabled);
+  } catch {
+    /* best-effort */
   }
 }
 

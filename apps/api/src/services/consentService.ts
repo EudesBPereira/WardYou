@@ -31,12 +31,23 @@ const STATUS_DISABLED = 2;
 /**
  * Consent types that default to ON (granted) in the absence of any row,
  * instead of the usual default-OFF/absent-means-not-granted rule that every
- * other type here follows. Today: SosReceive only — see whoReceivesFamilySos
- * for the rationale (a life-safety alert must not be silent-by-default just
- * because nobody has ever touched the toggle). Keep this list short and
- * deliberate; default-on is the exception, not the pattern.
+ * other type here follows. Keep this list short and deliberate; default-on is
+ * the exception, not the pattern.
+ *
+ * - `SosReceive`: a life-safety alert must not be silent-by-default just
+ *   because nobody has ever touched the toggle. See whoReceivesFamilySos.
+ * - `LocationSharing` (decisao do fundador, 2026-09-13): ver a posicao dos
+ *   familiares no mapa E a promessa central do produto, e ela nao pode
+ *   depender de alguem ter descoberto um toggle. O padrao passa a ser
+ *   COMPARTILHANDO, e o membro desliga quando quiser -- o interruptor existe
+ *   em duas telas (app/profile.tsx e app/consents.tsx) e revoga de verdade,
+ *   gravando uma linha que vence este default.
+ *   ⚠️ Consequencia de privacidade, deliberada: um membro que nunca abriu a
+ *   tela de consentimentos passa a aparecer no mapa. Isso precisa estar
+ *   refletido em docs/PRIVACY.md e no aceite de entrada na familia antes de
+ *   existir producao -- hoje nao esta.
  */
-const DEFAULT_ON_TYPES = new Set<number>([CONSENT_TYPE.SosReceive]);
+const DEFAULT_ON_TYPES = new Set<number>([CONSENT_TYPE.SosReceive, CONSENT_TYPE.LocationSharing]);
 
 function resolveType(type: string): number {
   // Accept the enum name ("LocationSharing") or its numeric value.
@@ -315,17 +326,46 @@ export async function hasActiveFamilyConsent(familyId: string, userId: string, t
 
 /** True when the subject has an active user-level consent of this type. */
 export async function hasActiveUserConsent(userId: string, type: ConsentTypeName) {
-  const consent = await prisma.user_consents.findFirst({
-    where: { UserId: userId, Type: CONSENT_TYPE[type], IsActive: true },
+  const domainType = CONSENT_TYPE[type];
+  // Le TODAS as linhas do tipo, nao so as ativas -- a distincao entre
+  // "nunca decidiu" e "decidiu que nao" e o que torna o default-on seguro.
+  const rows = await prisma.user_consents.findMany({
+    where: { UserId: userId, Type: domainType },
     orderBy: { GrantedAt: "desc" },
+    select: { IsActive: true, AllowedFromHour: true, AllowedToHour: true },
   });
-  if (!consent) return false;
-  return isAllowedNow(consent.AllowedFromHour, consent.AllowedToHour);
+  return decideConsent(rows, domainType, new Date());
 }
 
-function isAllowedNow(from: number | null, to: number | null): boolean {
+export interface ConsentDecisionRow {
+  IsActive: boolean;
+  AllowedFromHour: number | null;
+  AllowedToHour: number | null;
+}
+
+/**
+ * Decisao pura por tras de hasActiveUserConsent, separada para ter teste
+ * direto sem banco (mesmo padrao de resolveSosOptIns e
+ * classifySosForLazySweep). `rows` sao TODAS as linhas daquele tipo para o
+ * usuario, ativas ou nao -- e essa distincao que torna o default-on seguro.
+ */
+export function decideConsent(rows: ConsentDecisionRow[], domainType: number, now: Date): boolean {
+  const ativo = rows.find((r) => r.IsActive);
+  if (ativo) return isAllowedNow(ativo.AllowedFromHour, ativo.AllowedToHour, now);
+  // Existe linha, mas nenhuma ativa: a pessoa REVOGOU. Uma revogacao explicita
+  // vence qualquer default -- sem isto, desligar o compartilhamento nao
+  // desligaria nada, que e pior do que nunca ter tido a opcao.
+  if (rows.length > 0) return false;
+  // Nenhuma linha: ninguem nunca tocou no assunto. So aqui o default vale.
+  // Antes de esta decisao considerar DEFAULT_ON_TYPES, getMyConsents mostrava
+  // o toggle LIGADO enquanto o mapa continuava escondendo a pessoa -- a tela
+  // dizia uma coisa e o servidor fazia outra.
+  return DEFAULT_ON_TYPES.has(domainType);
+}
+
+function isAllowedNow(from: number | null, to: number | null, now: Date = new Date()): boolean {
   if (from === null || to === null || from === to) return true;
-  const hour = new Date().getUTCHours();
+  const hour = now.getUTCHours();
   return from < to ? hour >= from && hour < to : hour >= from || hour < to;
 }
 

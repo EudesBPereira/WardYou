@@ -1,0 +1,326 @@
+package expo.modules.appblock
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
+import android.net.Uri
+import android.os.Build
+import android.os.IBinder
+import android.util.Log
+import kotlin.math.sqrt
+
+/**
+ * Antifurto ("Modo Guarda") Fase 2 — the NATIVE snatch/rush detector.
+ *
+ * Field bug fixed 2026-09-13: detection used to live only in
+ * useRushDetection.ts (expo-sensors), whose own doc comment admitted
+ * "Foreground-only — doesn't run with the screen off or the app
+ * backgrounded". In an actual theft the phone is in a pocket, screen off —
+ * i.e. the ONE situation this feature exists for was almost exactly the one
+ * it could never detect. This service moves detection to a foreground
+ * service + SensorManager registration, which keeps running with the screen
+ * off and the app swiped away, same as AppBlockShieldService/
+ * AppBlockSirenService already do for their own jobs.
+ *
+ * WHY NOT reuse AppBlockShieldService: that one exists for PARENTAL
+ * enforcement and only ever runs on a child device with an active blocking
+ * policy. Antifurto must work on an ADULT device with no parental policy at
+ * all (the owner's own "Modo Guarda"/SOS) — the exact reason
+ * AppBlockSirenService already got its own service before this one.
+ *
+ * WHY continuous TYPE_ACCELEROMETER and not TYPE_SIGNIFICANT_MOTION: the
+ * "significant motion" sensor is a one-shot TRIGGER sensor (it disarms
+ * itself the instant it fires and has to be explicitly re-armed) built to
+ * answer "has the device started moving" (e.g. picked up and walked with) —
+ * it hands back no magnitude at all, so there is no way to tell a grab-and-
+ * run apart from an ordinary walk with it, and no data to calibrate a
+ * threshold against. The continuous accelerometer is the only sensor that
+ * gives the magnitude the 2.2G threshold actually needs.
+ *
+ * SAMPLING RATE: SENSOR_DELAY_UI (~60ms / ~16Hz), deliberately NOT
+ * SENSOR_DELAY_GAME (~20ms / ~50Hz). A snatch spike lasts a fraction of a
+ * second — SENSOR_DELAY_NORMAL (~200ms / ~5Hz) risks landing between two
+ * samples and missing the peak outright, but GAME's extra rate buys no real
+ * detection benefit for an event this coarse while costing more CPU wakeups
+ * for no reason. UI is the deliberate middle ground.
+ *
+ * BATTERY COST — STATED HONESTLY, NOT MEASURED ON A DEVICE (that's the open
+ * item — see the team report this ships with): this keeps the process alive
+ * 24h via a foreground service, plus a continuously-registered accelerometer
+ * listener, for as long as "Modo Guarda" stays armed. What can be said by
+ * design rather than by measurement: (1) each callback only computes a
+ * magnitude and compares it to a threshold — trivial CPU per sample; (2) on
+ * devices with a hardware low-power sensor hub (most modern Android
+ * hardware) the accelerometer itself is cheap even sampled continuously, but
+ * SENSOR_DELAY_UI still keeps the SoC from reaching its deepest idle states
+ * between samples, and THAT is the real cost, not the sensor read itself;
+ * (3) the foreground service holding the process out of Doze is the bigger,
+ * structural cost, independent of sampling rate — the same price
+ * AppBlockShieldService already charges on a child device. Do not promise
+ * "no battery impact" anywhere downstream of this comment; it has not been
+ * measured. Next step: Settings → Battery → per-app usage after 24h armed.
+ *
+ * CALIBRATION: THRESHOLD_G below has never been tuned against real-world
+ * data (tracked in SUMMARY.md). It is confirmed to fire for a deliberate,
+ * hard shake (founder test, 2026-09-13) — it is NOT confirmed to avoid
+ * false positives from a dropped bag, a hard pothole, etc. Every peak above
+ * NOTABLE_G is logged (tag "wardyou-antifurto") specifically so the next
+ * round can calibrate from real magnitudes instead of another guess.
+ */
+class AppBlockAntifurtoService : Service(), SensorEventListener {
+  companion object {
+    private const val WATCH_CHANNEL_ID = "wardyou_antifurto_watch"
+    private const val WATCH_NOTIFICATION_ID = 4214
+    private const val TRIGGER_CHANNEL_ID = "wardyou_antifurto_trigger"
+    private const val TRIGGER_NOTIFICATION_ID = 4215
+    const val LOG_TAG = "wardyou-antifurto"
+
+    // Same value as the retired JS detector (useRushDetection.ts) — see the
+    // CALIBRATION note above. Do not change this without real-device data.
+    private const val THRESHOLD_G = 2.2f
+
+    // Minimum time between the detector's OWN triggers — separate from the
+    // 5s "janela de arrependimento" the siren itself runs (AppBlockSirenPlayer
+    // .startDelayed): this just stops one continuous shake from re-triggering
+    // handleTrigger() many times per second while an alarm is already armed.
+    private const val COOLDOWN_MS = 5_000L
+
+    // Janela de arrependimento antes da sirene tocar — espelha GRACE_SECONDS
+    // em AntifurtoAlarmOverlay.tsx. Duplicated as a constant (not shared
+    // across the JS/Kotlin boundary) because native must be able to arm the
+    // real deadline with zero JS involvement; keep the two in sync by hand
+    // if this ever changes.
+    private const val GRACE_MS = 5_000L
+
+    // Floor for a magnitude worth logging even when it does NOT cross
+    // THRESHOLD_G — calibration data for peaks that almost triggered. Below
+    // this is ordinary pocket/handbag jostling, walking, etc.
+    private const val NOTABLE_G = 1.5f
+    private const val LOG_MIN_INTERVAL_MS = 250L
+
+    fun start(context: Context) {
+      val intent = Intent(context, AppBlockAntifurtoService::class.java)
+      try {
+        if (Build.VERSION.SDK_INT >= 26) context.startForegroundService(intent)
+        else context.startService(intent)
+      } catch (e: Exception) {
+        // Background-start restriction on some OEM/Android combos. Nothing
+        // else can be done from here; the watchdog tick will retry later
+        // (see AppBlockBootReceiver / AppBlockWatchdog).
+        Log.w(LOG_TAG, "start() falhou: ${e.javaClass.simpleName}")
+      }
+    }
+
+    fun stop(context: Context) {
+      try {
+        context.stopService(Intent(context, AppBlockAntifurtoService::class.java))
+      } catch (e: Exception) {
+        // ignore
+      }
+    }
+  }
+
+  private var sensorManager: SensorManager? = null
+  private var lastTriggerAt = 0L
+  private var lastLogAt = 0L
+
+  override fun onBind(intent: Intent?): IBinder? = null
+
+  override fun onCreate() {
+    super.onCreate()
+    val sm = getSystemService(Context.SENSOR_SERVICE) as? SensorManager
+    sensorManager = sm
+    val accelerometer = sm?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
+    if (accelerometer != null) {
+      sm?.registerListener(this, accelerometer, SensorManager.SENSOR_DELAY_UI)
+    } else {
+      // Confirmed possible on some low-end/emulator devices with no
+      // accelerometer at all — antifurto detection simply cannot run there.
+      // The FGS still starts (so canLockScreen/SOS stay reachable manually);
+      // there is nothing else to fall back to for automatic detection.
+      Log.w(LOG_TAG, "aparelho sem TYPE_ACCELEROMETER -- deteccao automatica indisponivel")
+    }
+  }
+
+  override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+    startForeground(WATCH_NOTIFICATION_ID, buildWatchNotification())
+    return START_STICKY
+  }
+
+  /** Mirrors AppBlockShieldService.onTaskRemoved: stopWithTask="false" in the
+   *  manifest already keeps this alive through a plain Recents swipe, but
+   *  some OEMs (confirmed: MIUI SwipeUpClean) kill the whole process anyway —
+   *  re-arm the shared watchdog and restart immediately when that happens. */
+  override fun onTaskRemoved(rootIntent: Intent?) {
+    val context = applicationContext
+    if (AppBlockPrefs.isAntifurtoArmed(context)) {
+      AppBlockWatchdog.schedule(context)
+      start(context)
+    }
+    super.onTaskRemoved(rootIntent)
+  }
+
+  override fun onDestroy() {
+    try {
+      sensorManager?.unregisterListener(this)
+    } catch (e: Exception) {
+      // ignore
+    }
+    super.onDestroy()
+  }
+
+  override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {
+    // Nothing to do — a coarse accuracy reading still carries a usable
+    // magnitude for this purpose (we're not doing orientation-sensitive work).
+  }
+
+  override fun onSensorChanged(event: SensorEvent) {
+    val gX = event.values[0] / SensorManager.STANDARD_GRAVITY
+    val gY = event.values[1] / SensorManager.STANDARD_GRAVITY
+    val gZ = event.values[2] / SensorManager.STANDARD_GRAVITY
+    val magnitude = sqrt((gX * gX + gY * gY + gZ * gZ).toDouble()).toFloat()
+
+    val now = System.currentTimeMillis()
+    if (magnitude >= NOTABLE_G && now - lastLogAt >= LOG_MIN_INTERVAL_MS) {
+      lastLogAt = now
+      // CALIBRATION DATA — see the class doc. Never log x/y/z raw or
+      // anything else identifying; just the scalar magnitude.
+      Log.i(LOG_TAG, "peak magnitude=" + String.format("%.2f", magnitude) + "G threshold=" + THRESHOLD_G + "G")
+    }
+
+    if (magnitude < THRESHOLD_G) return
+    if (now - lastTriggerAt < COOLDOWN_MS) return
+    lastTriggerAt = now
+    handleTrigger(now)
+  }
+
+  private fun handleTrigger(atMs: Long) {
+    Log.i(LOG_TAG, "TRIGGER magnitude>=${THRESHOLD_G}G -- travando tela e armando sirene")
+    val context = applicationContext
+    // Trava a tela e arma a sirene DIRETO no nativo -- nenhum dos dois
+    // depende do runtime JS estar vivo. Ver AppBlockLock e
+    // AppBlockSirenPlayer (o atraso da sirene tambem mora la, no relogio de
+    // parede do Handler nativo -- nao neste service).
+    AppBlockLock.lockNow(context)
+    if (AppBlockPrefs.isAntifurtoSoundEnabled(context)) {
+      AppBlockSirenService.start(context)
+      AppBlockSirenPlayer.startDelayed(context, GRACE_MS)
+    }
+    wakeAppForSos(context, atMs)
+  }
+
+  /**
+   * Traz a MainActivity para frente via deep link — mesmo mecanismo (full-
+   * screen-intent notification) já usado pelo painel de app bloqueado, ver
+   * AppBlockOverlay.fireFullScreenIntent. O SOS precisa de rede e do token de
+   * sessão, que só o JS tem; a tela que recebe este link (app/
+   * antifurto-triggered.tsx) lê `at` e usa O MESMO relógio de parede que já
+   * armou a sirene acima em vez de reiniciar a própria janela de 5s — reiniciá-la
+   * empurraria o disparo real para mais tarde toda vez que o app demorasse a
+   * acordar, o que enfraqueceria a janela em vez de só desenhá-la.
+   *
+   * HONEST LIMIT — unverified on-device: a full-screen-intent notification is
+   * the same best-effort mechanism AppBlockOverlay already relies on for the
+   * blocked-app panel, with the same documented OEM caveats (some builds
+   * suppress background activity starts even for this). If it's suppressed
+   * here, the lock and the siren still fire (nothing above this method
+   * depends on it) but the SOS alert would NOT go out — see the team report
+   * this ships with for why this is flagged as needing a real-device test,
+   * not assumed to work.
+   */
+  private fun wakeAppForSos(context: Context, atMs: Long) {
+    try {
+      val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+      if (Build.VERSION.SDK_INT >= 26) {
+        val ch = NotificationChannel(
+          TRIGGER_CHANNEL_ID,
+          getString(R.string.antifurto_trigger_channel),
+          NotificationManager.IMPORTANCE_HIGH,
+        )
+        nm.createNotificationChannel(ch)
+      }
+      val uri = Uri.parse("wardyou://antifurto-triggered?at=$atMs")
+      val activityIntent = Intent(Intent.ACTION_VIEW, uri).apply {
+        setPackage(context.packageName)
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+      }
+      val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+      val pi = PendingIntent.getActivity(context, 3, activityIntent, flags)
+      val icon = resources.getIdentifier("notification_icon", "drawable", packageName)
+        .takeIf { it != 0 } ?: resources.getIdentifier("ic_launcher", "mipmap", packageName)
+      val builder = if (Build.VERSION.SDK_INT >= 26) {
+        Notification.Builder(context, TRIGGER_CHANNEL_ID)
+      } else {
+        @Suppress("DEPRECATION") Notification.Builder(context)
+      }
+      val notif = builder
+        .setContentTitle(getString(R.string.antifurto_trigger_title))
+        .setContentText(getString(R.string.antifurto_trigger_body))
+        .setSmallIcon(icon)
+        .setCategory(Notification.CATEGORY_CALL)
+        .setPriority(@Suppress("DEPRECATION") Notification.PRIORITY_MAX)
+        .setAutoCancel(true)
+        .setFullScreenIntent(pi, true)
+        .build()
+      nm.notify(TRIGGER_NOTIFICATION_ID, notif)
+      // Best-effort direct start too, alongside the FSI notification above —
+      // harmless no-op if the OS's background-activity-start restriction
+      // blocks it (the FSI is the real delivery path in that case).
+      try {
+        context.startActivity(activityIntent)
+      } catch (e: Exception) {
+        // ignore — see the honest-limit note above
+      }
+    } catch (e: Exception) {
+      Log.w(LOG_TAG, "wakeAppForSos falhou: ${e.javaClass.simpleName}")
+    }
+  }
+
+  private fun buildWatchNotification(): Notification {
+    val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+    if (Build.VERSION.SDK_INT >= 26) {
+      val channel = NotificationChannel(
+        WATCH_CHANNEL_ID,
+        getString(R.string.antifurto_watch_channel),
+        // MIN: this is the always-on keep-alive notification, not the alert —
+        // same choice as AppBlockShieldService's own channel.
+        NotificationManager.IMPORTANCE_MIN,
+      ).apply { setShowBadge(false) }
+      nm.createNotificationChannel(channel)
+    }
+
+    val launchIntent = packageManager.getLaunchIntentForPackage(packageName)
+    val contentIntent = if (launchIntent != null) {
+      PendingIntent.getActivity(
+        this,
+        0,
+        launchIntent,
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+      )
+    } else null
+
+    val icon = resources.getIdentifier("notification_icon", "drawable", packageName)
+      .takeIf { it != 0 } ?: resources.getIdentifier("ic_launcher", "mipmap", packageName)
+
+    val builder = if (Build.VERSION.SDK_INT >= 26) {
+      Notification.Builder(this, WATCH_CHANNEL_ID)
+    } else {
+      @Suppress("DEPRECATION") Notification.Builder(this)
+    }
+    return builder
+      .setContentTitle(getString(R.string.antifurto_watch_title))
+      .setContentText(getString(R.string.antifurto_watch_body))
+      .setSmallIcon(icon)
+      .setOngoing(true)
+      .apply { if (contentIntent != null) setContentIntent(contentIntent) }
+      .build()
+  }
+}

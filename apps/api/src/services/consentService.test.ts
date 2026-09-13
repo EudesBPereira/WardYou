@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { resolveSosOptIns } from "./consentService.js";
+import { resolveSosOptIns, decideConsent, CONSENT_TYPE } from "./consentService.js";
 
 // Regression coverage for the finding of 2026-09-11: "Receber SOS" (SosReceive)
 // is the one consent type in this file that must default to GRANTED, not
@@ -62,4 +62,48 @@ test("resolves independently per user in a batch, absent users still default on"
 
 test("empty candidate list returns an empty set", () => {
   assert.deepEqual(resolveSosOptIns([], []), new Set());
+});
+
+// --- decideConsent: default-on vs revogacao explicita -------------------
+// Adicionado em 2026-09-13, quando LocationSharing virou default-ON por
+// decisao do fundador ("a localizacao fica disponivel o tempo todo, a nao ser
+// que o proprio membro desative").
+
+const AGORA = new Date("2026-09-13T12:00:00Z");
+const LOCATION = CONSENT_TYPE.LocationSharing;
+const DATA_ACCESS = CONSENT_TYPE.DataAccess; // nao e default-on
+
+test("sem nenhuma linha, um tipo default-on vale como concedido", () => {
+  assert.equal(decideConsent([], LOCATION, AGORA), true);
+});
+
+test("sem nenhuma linha, um tipo que NAO e default-on segue negado", () => {
+  assert.equal(decideConsent([], DATA_ACCESS, AGORA), false);
+});
+
+// O caso que torna o default-on seguro: desligar precisa desligar de verdade.
+test("revogacao explicita vence o default-on", () => {
+  assert.equal(decideConsent([{ IsActive: false, AllowedFromHour: null, AllowedToHour: null }], LOCATION, AGORA), false);
+});
+
+test("uma linha ativa concede, mesmo em tipo nao default-on", () => {
+  assert.equal(decideConsent([{ IsActive: true, AllowedFromHour: null, AllowedToHour: null }], DATA_ACCESS, AGORA), true);
+});
+
+test("uma linha ativa vence linhas revogadas na mesma lista", () => {
+  const rows = [
+    { IsActive: false, AllowedFromHour: null, AllowedToHour: null },
+    { IsActive: true, AllowedFromHour: null, AllowedToHour: null },
+  ];
+  assert.equal(decideConsent(rows, LOCATION, AGORA), true);
+});
+
+test("janela de horario e respeitada: fora dela, nao concede", () => {
+  assert.equal(decideConsent([{ IsActive: true, AllowedFromHour: 20, AllowedToHour: 23 }], LOCATION, AGORA), false);
+});
+
+test("janela de horario que cruza a meia-noite", () => {
+  const janela = [{ IsActive: true, AllowedFromHour: 22, AllowedToHour: 6 }];
+  assert.equal(decideConsent(janela, LOCATION, AGORA), false);
+  assert.equal(decideConsent(janela, LOCATION, new Date("2026-09-13T02:00:00Z")), true);
 });

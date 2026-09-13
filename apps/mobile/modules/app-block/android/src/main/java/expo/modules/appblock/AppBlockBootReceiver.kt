@@ -48,6 +48,15 @@ import android.content.Intent
  * already happened. See `AppBlockModule.isAccessibilityServiceEnabled` for
  * the liveness check that catches the crashed-but-still-enabled case so the
  * app and guardian are told honestly instead of assuming protection holds.
+ *
+ * FIXED 2026-09-13: also restores AppBlockAntifurtoService (the native
+ * "Modo Guarda" snatch detector) after a reboot, the same way it already did
+ * for the parental shield — before this, antifurto's only armed-state was in
+ * a JS Zustand store the OS has no way to read at boot, so a reboot silently
+ * disarmed protection the owner believed was still on. The two flags
+ * (parental enforcement / antifurto armed) are independent — either one
+ * alone is enough to keep the shared watchdog alarm scheduled; both need to
+ * be off before it's cancelled.
  */
 class AppBlockBootReceiver : BroadcastReceiver() {
   override fun onReceive(context: Context, intent: Intent) {
@@ -57,12 +66,17 @@ class AppBlockBootReceiver : BroadcastReceiver() {
       action == "android.intent.action.QUICKBOOT_POWERON" ||
       action == AppBlockWatchdog.ACTION_TICK
     if (!known) return
-    if (!AppBlockPrefs.isEnabled(context)) {
-      // Protection is off — make sure we're not burning wakeups for nothing.
+
+    val enforcementOn = AppBlockPrefs.isEnabled(context)
+    val antifurtoOn = AppBlockPrefs.isAntifurtoArmed(context)
+
+    if (!enforcementOn && !antifurtoOn) {
+      // Nothing is armed — make sure we're not burning wakeups for nothing.
       if (action == AppBlockWatchdog.ACTION_TICK) AppBlockWatchdog.cancel(context)
       return
     }
-    AppBlockShieldService.start(context)
+    if (enforcementOn) AppBlockShieldService.start(context)
+    if (antifurtoOn) AppBlockAntifurtoService.start(context)
     // Always re-arm: the alarm is a repeating one-shot (see AppBlockWatchdog).
     AppBlockWatchdog.schedule(context)
   }
