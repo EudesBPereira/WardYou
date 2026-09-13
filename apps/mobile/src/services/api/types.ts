@@ -41,7 +41,10 @@ export interface RegisterDeviceRequest {
 export type FamilyRole = "admin" | "guardian" | "member" | "child" | "elder" | "dependent";
 export type MemberStatus = "online" | "offline" | "alert";
 export type TripType = "individual" | "group" | "temporary";
-export type SosStatus = "active" | "acknowledged" | "closed";
+// "expired": an SOS nobody acknowledged within the server-side TTL, closed
+// automatically (see expireOverdueSos in apps/api/src/routes/sos.ts). Distinct
+// from "closed", which always means a person ended it.
+export type SosStatus = "active" | "acknowledged" | "closed" | "expired";
 
 // ---- Family ----
 export type MembershipStatus = "pending" | "active";

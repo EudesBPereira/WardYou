@@ -1,6 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { resolveFamilySosRecipients, type FamilySosMember } from "./sos.js";
+import {
+  resolveFamilySosRecipients,
+  classifySosForLazySweep,
+  SOS_UNACK_TTL_MS,
+  SOS_REMINDER_AT_MS,
+  type FamilySosMember,
+} from "./sos.js";
 
 // Regression coverage for the finding of 2026-09-11: the "Receber SOS"
 // (SosReceive) consent was fully decorative — pushToUsers() fanned an SOS out
@@ -113,4 +119,25 @@ test("a full family: opted-in peer, opted-out peer, and a floored guardian all r
   assert.deepEqual(new Set(recipientIds), new Set(["mom", "aunt"]));
   assert.deepEqual(suppressedIds, ["uncle"]);
   assert.deepEqual(flooredIds, ["mom"]);
+});
+
+// Regression coverage for the 2026-09-13 finding: an unacknowledged SOS
+// never auto-expired (one sat open in QA for 86h). classifySosForLazySweep
+// is the pure TTL boundary the lazy-on-read sweep in expireOverdueSos acts
+// on — never called for an already-acknowledged SOS, which must never be
+// auto-closed regardless of age.
+
+test("a fresh SOS needs neither a reminder nor expiry", () => {
+  assert.equal(classifySosForLazySweep(0), "none");
+  assert.equal(classifySosForLazySweep(SOS_REMINDER_AT_MS - 1), "none");
+});
+
+test("a reminder fires at the halfway point, before expiry", () => {
+  assert.equal(classifySosForLazySweep(SOS_REMINDER_AT_MS), "remind");
+  assert.equal(classifySosForLazySweep(SOS_UNACK_TTL_MS - 1), "remind");
+});
+
+test("expiry fires once the full TTL has elapsed", () => {
+  assert.equal(classifySosForLazySweep(SOS_UNACK_TTL_MS), "expire");
+  assert.equal(classifySosForLazySweep(SOS_UNACK_TTL_MS * 10), "expire");
 });

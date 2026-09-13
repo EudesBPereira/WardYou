@@ -34,6 +34,8 @@ export const AUDIT_ACTION = {
   ParentalAppAccessRequested: 46,
   ParentalProtectionDisabled: 47,
   ParentalAppAccessResolved: 48,
+  SosExpired: 49,
+  SosReminderSent: 50,
 } as const;
 export type AuditActionName = keyof typeof AUDIT_ACTION;
 const ACTION_NAMES: Record<number, string> = Object.fromEntries(

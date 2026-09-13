@@ -4,7 +4,7 @@ import { z } from "zod";
 import { prisma } from "../db.js";
 import { AppError } from "../lib/errors.js";
 import { emitToFamily, emitToUser, emitToUsers } from "../realtime.js";
-import { writeAudit } from "../services/auditService.js";
+import { AUDIT_ACTION, writeAudit } from "../services/auditService.js";
 import { pushToUsers } from "../services/pushService.js";
 import { MANAGEMENT_ROLES, DEPENDENT_ROLES, whoReceivesFamilySos } from "../services/consentService.js";
 
@@ -13,13 +13,49 @@ const MEMBER_ACTIVE = 1; // FamilyMemberStatus.Active
 const SOS_ACTIVE = 1; // SosStatus.Active
 const SOS_ACKNOWLEDGED = 2;
 const SOS_CLOSED = 3;
+// SOS_EXPIRED (4) has no counterpart in the legacy .NET enum — it's a new
+// terminal state (see expireOverdueSos below) for an SOS nobody acknowledged
+// in time. Kept distinct from SOS_CLOSED (3) so audit/UI can always tell a
+// human resolution (ClosedByUserId set) apart from an abandoned alert that
+// auto-closed itself (ClosedByUserId stays null).
+const SOS_EXPIRED = 4;
 const LOCATION_SOURCE_SOS = 3; // LocationSourceType.Sos
 
-const SOS_STATUS_NAMES: Record<number, "active" | "acknowledged" | "closed"> = {
+const SOS_STATUS_NAMES: Record<number, "active" | "acknowledged" | "closed" | "expired"> = {
   1: "active",
   2: "acknowledged",
   3: "closed",
+  4: "expired",
 };
+
+// No scheduler exists to sweep this (the Container App runs min-replicas 0 —
+// see closeOverdueTravelGroups in routes/trips.ts and the expired-extra-time
+// sweeps in parentalService.ts for the same lazy-on-read pattern this
+// mirrors). An SOS nobody acknowledges is a growing hazard, not a neutral
+// stale record: SUMMARY.md notes a forgotten, still-"active" alert poisons
+// the next one — whoever gets the third forgotten alert doesn't run for the
+// fourth. TTL = 6h: long enough that a guardian asleep for a normal night
+// still has time to wake up and acknowledge, short enough that nothing sits
+// open for days (the QA record this fixes sat open 86h). Reminder fires at
+// the halfway point (3h) so the person who triggered it gets one nudge —
+// "is this still real?" — before the alert gives up on them.
+export const SOS_UNACK_TTL_MS = 6 * 60 * 60_000;
+export const SOS_REMINDER_AT_MS = SOS_UNACK_TTL_MS / 2;
+
+export type SosLazySweepAction = "none" | "remind" | "expire";
+
+/**
+ * Pure TTL boundary check for the lazy SOS sweep, pulled out so the timing
+ * math has direct unit coverage without touching Prisma (same reasoning as
+ * resolveFamilySosRecipients below). Only ever called for SOS rows that are
+ * still SOS_ACTIVE with AcknowledgedAt == null — an acknowledged SOS means a
+ * real person is already responding, and must never be auto-closed.
+ */
+export function classifySosForLazySweep(ageMs: number): SosLazySweepAction {
+  if (ageMs >= SOS_UNACK_TTL_MS) return "expire";
+  if (ageMs >= SOS_REMINDER_AT_MS) return "remind";
+  return "none";
+}
 
 const triggerSchema = z.object({
   familyId: z.string().uuid().optional(),
@@ -27,6 +63,75 @@ const triggerSchema = z.object({
   longitude: z.number().optional(),
   sendLocation: z.boolean().default(false),
 });
+
+/**
+ * Has a reminder already gone out for this SOS? sos_events has no column for
+ * it (schema is owned by the DB — introspected, never migrated from here),
+ * so — same schema-frozen trick as the ParentalAppAccessRequested/Resolved
+ * trail in parentalService.ts — the fact is recorded as an audit_logs row
+ * and looked up by sosId inside its MetadataJson.
+ */
+async function hasReminderBeenSent(sosId: string, triggeredByUserId: string, sinceTriggeredAt: Date): Promise<boolean> {
+  const rows = await prisma.audit_logs.findMany({
+    where: { Action: AUDIT_ACTION.SosReminderSent, ActorUserId: triggeredByUserId, CreatedAt: { gte: sinceTriggeredAt } },
+    select: { MetadataJson: true },
+  });
+  return rows.some((r) => (r.MetadataJson as { sosId?: string } | null)?.sosId === sosId);
+}
+
+/**
+ * Lazy SOS expiration — see classifySosForLazySweep for the TTL rationale.
+ * Called on every SOS read/mutation route (mirrors closeOverdueTravelGroups
+ * in routes/trips.ts). Never touches an acknowledged SOS.
+ */
+async function expireOverdueSos(): Promise<void> {
+  const candidates = await prisma.sos_events.findMany({
+    where: { Status: SOS_ACTIVE, AcknowledgedAt: null },
+    select: { Id: true, TriggeredByUserId: true, FamilyId: true, TriggeredAt: true },
+  });
+  if (candidates.length === 0) return;
+  const now = new Date();
+
+  for (const sos of candidates) {
+    const action = classifySosForLazySweep(now.getTime() - sos.TriggeredAt.getTime());
+    if (action === "none") continue;
+
+    if (action === "expire") {
+      await prisma.sos_events.update({ where: { Id: sos.Id }, data: { Status: SOS_EXPIRED, ClosedAt: now } });
+      emitToUser(sos.TriggeredByUserId, "SosUpdated", { id: sos.Id, status: "expired" });
+      if (sos.FamilyId) emitToFamily(sos.FamilyId, "SosUpdated", { id: sos.Id, status: "expired" });
+      pushToUsers([sos.TriggeredByUserId], {
+        title: "SOS encerrado por falta de resposta",
+        body: "Ninguém confirmou que viu seu SOS a tempo, então ele foi encerrado automaticamente. Se ainda precisar de ajuda, acione o SOS de novo.",
+        data: { type: "sos", sosId: sos.Id, status: "expired" },
+      });
+      await writeAudit({
+        actorUserId: sos.TriggeredByUserId,
+        action: "SosExpired",
+        sourceType: "Sos",
+        familyId: sos.FamilyId,
+        metadata: { sosId: sos.Id, reason: "unacknowledged-ttl", ttlMs: SOS_UNACK_TTL_MS },
+      });
+      continue;
+    }
+
+    // action === "remind" — at most once per SOS.
+    if (await hasReminderBeenSent(sos.Id, sos.TriggeredByUserId, sos.TriggeredAt)) continue;
+    pushToUsers([sos.TriggeredByUserId], {
+      title: "Seu SOS ainda está ativo",
+      body: "Ainda não recebemos confirmação de que alguém viu seu SOS. Está tudo bem? Se já resolveu, encerre o alerta no app.",
+      data: { type: "sos", sosId: sos.Id, status: "active" },
+      highPriority: true,
+    });
+    await writeAudit({
+      actorUserId: sos.TriggeredByUserId,
+      action: "SosReminderSent",
+      sourceType: "Sos",
+      familyId: sos.FamilyId,
+      metadata: { sosId: sos.Id },
+    });
+  }
+}
 
 export async function registerSosRoutes(app: FastifyInstance) {
   // POST /api/v1/sos — trigger an SOS (optionally with location + family).
@@ -184,6 +289,7 @@ export async function registerSosRoutes(app: FastifyInstance) {
 
   // GET /api/v1/sos/active — the user's currently active SOS events.
   app.get("/active", { preHandler: app.authenticate }, async (request) => {
+    await expireOverdueSos();
     const sos = await prisma.sos_events.findMany({
       where: { TriggeredByUserId: request.user.sub, Status: SOS_ACTIVE },
       orderBy: { TriggeredAt: "desc" },
@@ -194,6 +300,7 @@ export async function registerSosRoutes(app: FastifyInstance) {
 
   // GET /api/v1/sos/:sosId — detail of a single SOS event the user triggered.
   app.get<{ Params: { sosId: string } }>("/:sosId", { preHandler: app.authenticate }, async (request) => {
+    await expireOverdueSos();
     const sos = await prisma.sos_events.findFirst({
       where: { Id: request.params.sosId, TriggeredByUserId: request.user.sub },
       include: { location_events: { select: { Latitude: true, Longitude: true } } },
@@ -205,6 +312,14 @@ export async function registerSosRoutes(app: FastifyInstance) {
   // PUT /api/v1/sos/:sosId/acknowledge — mark an active SOS as acknowledged.
   app.put<{ Params: { sosId: string } }>("/:sosId/acknowledge", { preHandler: app.authenticate }, async (request) => {
     const sos = await loadSos(request.params.sosId);
+    // Terminal states are terminal. Without this, acknowledging an SOS that
+    // already auto-expired (a stale push still sitting in someone's tray is
+    // the likely path) would write Status back to ACKNOWLEDGED on a row that
+    // already has ClosedAt set — resurrecting a closed alert into a state the
+    // sweep no longer looks at (it only scans SOS_ACTIVE), so it would read as
+    // live forever. Re-acknowledging is also a no-op: the first responder keeps
+    // the credit rather than being overwritten by the second.
+    if (sos.Status !== SOS_ACTIVE || sos.AcknowledgedAt) return mapSos(sos);
     const updated = await prisma.sos_events.update({
       where: { Id: sos.Id },
       data: { Status: SOS_ACKNOWLEDGED, AcknowledgedAt: new Date(), AcknowledgedByUserId: request.user.sub },
@@ -219,6 +334,11 @@ export async function registerSosRoutes(app: FastifyInstance) {
   // PUT /api/v1/sos/:sosId/close — close an SOS event.
   app.put<{ Params: { sosId: string } }>("/:sosId/close", { preHandler: app.authenticate }, async (request) => {
     const sos = await loadSos(request.params.sosId);
+    // Already finished (closed by a human, or auto-expired): report it as it
+    // stands instead of overwriting ClosedAt/ClosedByUserId. Rewriting those
+    // would erase who actually closed it, and would relabel an abandoned alert
+    // as a human resolution — the exact distinction SOS_EXPIRED exists to keep.
+    if (sos.Status === SOS_CLOSED || sos.Status === SOS_EXPIRED) return mapSos(sos);
     const updated = await prisma.sos_events.update({
       where: { Id: sos.Id },
       data: { Status: SOS_CLOSED, ClosedAt: new Date(), ClosedByUserId: request.user.sub },
@@ -249,7 +369,15 @@ function mapSos(s: SosRow) {
 }
 
 async function loadSos(sosId: string) {
-  const sos = await prisma.sos_events.findFirst({ where: { Id: sosId } });
+  // Sweep first: acknowledge/close both act on a specific row, and a stale
+  // one should already read as "expired" before a human decision lands on
+  // top of it (late acknowledge/close still work — they just start from
+  // SOS_EXPIRED instead of SOS_ACTIVE).
+  await expireOverdueSos();
+  const sos = await prisma.sos_events.findFirst({
+    where: { Id: sosId },
+    include: { location_events: { select: { Latitude: true, Longitude: true } } },
+  });
   if (!sos) throw new AppError("SosNotFound", "Evento de SOS não encontrado.", 404);
   return sos;
 }
