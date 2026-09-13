@@ -50,6 +50,55 @@ O que já está apurado e não precisa ser redescoberto:
    13/09 16:29Z) para que o teste fosse válido — o modelo é firewall/default-deny, então um app
    não precisa de `IsBlocked=true` para ser barrado, basta não estar na whitelist.
 
+### 🛡️ ANTIFURTO — reescrito hoje, e SEIS defeitos achados DEPOIS de "pronto"
+
+Estado: detecção com o app fechado **funciona, validada em aparelho pelo fundador**. O resto
+depende de a acessibilidade estar ligada no aparelho.
+
+**O que foi construído (13/09):**
+- **Fase 2 nativa**: `AppBlockAntifurtoService` (foreground service + `SensorManager`,
+  `SENSOR_DELAY_UI`). Antes a detecção era `expo-sensors` em JS montado na tela de SOS — só
+  funcionava com o app aberto naquela aba, ou seja, **nunca disparava num roubo real**, em que o
+  telefone está no bolso com a tela apagada.
+- Estado "armado" em prefs nativas, restaurado no boot. Espelhado pelo store na abertura do app.
+- Trava de tela e sirene **direto no nativo**, sem depender do JS.
+- **Janela de arrependimento de 5s** com a tela já trancada, e o prazo mora no `Handler` nativo
+  — porque travar a tela manda a Activity para segundo plano e o Android **pode congelar os
+  timers do JS**. Uma contagem em `setInterval` poderia parar com o telefone sendo levado.
+- **A sirene fala**: arquivo único (rajada 1,5s → frase → loop), PCM mono 22050, 10,63s, voz
+  ElevenLabs. A frase abre com o rastreamento, que é o que mais dissuade.
+
+**Os seis defeitos, todos achados depois de eu declarar pronto:**
+| # | Defeito | Como apareceu |
+|---|---|---|
+| 1 | Frase enterrada aos 9s (4s de sirene antes) | fundador: "o som ainda é o mesmo" |
+| 2 | Detector nativo nunca era armado (espelho vivia na aba de SOS) | `dumpsys` meu |
+| 3 | Travar a tela ANTES de subir o service → Android 12+ barra FGS em background → alarme mudo | fundador: "não toca" |
+| 4 | Limpeza do overlay (`visible=false` na montagem) cancelava o agendamento nativo | logcat |
+| 5 | Botão de desligar `disabled={!biometricAvailable}` → **fundador preso numa sirene** | fundador |
+| 6 | Reasseguro com carimbo velho rearmava em 0ms → sem janela do 2º disparo em diante | logcat |
+
+**Nenhum dos seis apareceu em typecheck, teste unitário ou build.** Todos vieram do aparelho ou
+do log. Os três primeiros custaram rodadas de adivinhação; os três últimos saíram em minutos,
+depois que a instrumentação passou a existir.
+
+**O #5 é o mais grave e o mais instrutivo**: a lição ("um botão desabilitado tranca o dono para
+fora") já estava aprendida em 11/09 e escrita no `AppLockGate`, no arquivo ao lado. Não foi
+aplicada. Um alarme que não desliga é pior que um alarme que não liga.
+
+**O #6 foi causado por uma correção do #4 feita meia hora antes** — a defesa em profundidade virou
+o ataque. É o terceiro caso do padrão que o SUMMARY já registrava desde 11/09.
+
+**Calibração, enfim com dado:** picos medidos numa sacudida deliberada foram 1,54G–1,72G (ruído de
+manuseio) contra 2,30G–6,79G (sacudida). **O limiar de 2,2G separa bem os dois regimes — não
+mexer.** Era chute desde o começo; agora é medido.
+
+**Aberto:** o SOS com o app fechado depende de acordar a MainActivity por full-screen intent —
+mecanismo com histórico de supressão em MIUI. Se falhar, a tela trava e a sirene toca, mas **o
+alerta não sai**. Só o teste responde; o caminho seguinte seria o nativo mandar o SOS direto, o
+que exige espelhar o token (decisão do fundador, com implicação de segurança).
+**Bateria não foi medida** — só estimada por desenho.
+
 ### ✅ SOS — fechado em código, PROVADO em ambiente real
 - **TTL de 6h** para alerta não reconhecido + lembrete na metade do prazo. Varredura preguiçosa
   (não há scheduler: `min-replicas 0`). **Deployado e provado**: o alerta que estava aberto há
