@@ -108,6 +108,24 @@ e2e que cobre a area mexida. **Nunca publicar binario compilado antes da
 correcao** — em 2026-09-09 quase distribui um APK sem o fix do travamento do app
 lock porque o build era anterior a correcao.
 
+### Autorizacao duravel: buildar, INSTALAR e testar nos aparelhos (2026-09-13)
+
+O fundador ampliou a autorizacao acima: **ao fazer melhoria ou correcao, ja gerar build novo,
+instalar nos aparelhos conectados e testar**, sem perguntar. Os dois telefones ficam plugados
+exatamente para encurtar esse ciclo.
+
+- Aparelhos: `1166437c` (Redmi Note 10, Android 12) = **crianca/enforcement** ·
+  `eb2b48c0` (Android 14) = **responsavel**.
+- Build so do que precisa: `:app:assembleRelease -PreactNativeArchitectures=arm64-v8a`.
+  `ship.ps1` tambem PUBLICA no Blob e no Firebase — isso e distribuicao a testadores, passo
+  separado, nao faz parte deste ciclo.
+- **Conferir frescor do APK** (`LastWriteTimeUtc` maior que antes do build) antes de instalar.
+  Em 2026-09-11 um APK velho foi instalado e anunciado como novo.
+- **Depois de CADA instalacao**, reconceder o overlay nos dois:
+  `adb -s <serial> shell appops set com.wardyou.app SYSTEM_ALERT_WINDOW allow`
+- **Conferir a acessibilidade do Redmi apos instalar** (`settings get secure accessibility_enabled`).
+  Se cair, so o fundador religa — avisar na hora, e nao seguir testando enforcement sem ela.
+
 ## Build / Run Commands
 
 Run from repo root (workspaces):
