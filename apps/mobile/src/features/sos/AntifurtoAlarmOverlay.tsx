@@ -102,6 +102,10 @@ export function AntifurtoAlarmOverlay({
   // congelar com a Activity em segundo plano; isto nao congela, entao e ele
   // quem decide se um cancelamento aconteceu DENTRO da janela.
   const openedAtRef = useRef(0);
+  /** Este overlay chegou a ficar visivel nesta montagem? Ver a guarda na
+   *  limpeza abaixo -- e o que impede a montagem inicial de cancelar um
+   *  alarme armado pelo detector nativo. */
+  const ficouVisivelRef = useRef(false);
   // Segundos restantes da janela de arrependimento. Enquanto for > 0 nada
   // disparou ainda: sem sirene, sem SOS e sem travar a tela.
   const [graceLeft, setGraceLeft] = useState(GRACE_SECONDS);
@@ -127,6 +131,20 @@ export function AntifurtoAlarmOverlay({
   // Abertura e fechamento: roda a contagem regressiva, e limpa tudo na saida.
   useEffect(() => {
     if (!visible) {
+      // So limpa se este componente CHEGOU a ficar visivel. Sem esta guarda, a
+      // montagem inicial (visible=false, antes de o parametro do deep link
+      // chegar) executava a limpeza e chamava stopSiren() -- que cancela o
+      // disparo AGENDADO pelo AppBlockAntifurtoService momentos antes. Como o
+      // overlay, por desenho, nao rearma quando veio do nativo
+      // (nativeArmedAtMs), a sirene ficava cancelada para sempre.
+      //
+      // Sintoma em aparelho (13/09): a tela do alarme aparecia com o app
+      // fechado, mas nenhum som saia. No logcat via-se "sirene armada=true" e
+      // o "disparo atrasado executou" NUNCA aparecia -- o agendamento tinha
+      // sido cancelado no meio. Uma limpeza nao pode desligar um alarme que
+      // ela mesma nao ligou.
+      if (!ficouVisivelRef.current) return undefined;
+      ficouVisivelRef.current = false;
       sosFiredRef.current = false;
       setGraceLeft(GRACE_SECONDS);
       if (lockTimerRef.current) {
@@ -156,6 +174,7 @@ export function AntifurtoAlarmOverlay({
     // segundos depois (deep link + cold start do JS). Sem isto a contagem
     // reiniciaria do zero toda vez que o JS demorasse a acordar, e
     // "dentroDaJanela" em unlockWithBiometric ficaria errado.
+    ficouVisivelRef.current = true;
     openedAtRef.current = nativeArmedAtMs ?? Date.now();
     // O aviso de "sem internet" aparece JA: se o alerta nao vai conseguir
     // sair, o dono precisa saber disso antes do barulho.
@@ -185,14 +204,22 @@ export function AntifurtoAlarmOverlay({
     }
 
     if (soundEnabled && nativeArmedAtMs) {
-      // O detector nativo (AppBlockAntifurtoService) ja armou a sirene com o
-      // MESMO limiar/soundEnabled (ver AppBlockPrefs.isAntifurtoSoundEnabled,
-      // espelhado por AppBlock.setAntifurtoSoundEnabled em sos.tsx) antes
-      // deste componente montar. Rearmar aqui reiniciaria a janela de 5s a
-      // partir de agora em vez do instante real da deteccao -- empurrando o
-      // disparo verdadeiro para mais tarde toda vez que o JS demorar a
-      // acordar, o oposto do que a janela de arrependimento deveria fazer.
-      AppBlock.nativeLog("wardyou-antifurto", "overlay aberto por deteccao nativa -- sirene ja armada, nao rearmando");
+      // O detector nativo (AppBlockAntifurtoService) ja armou a sirene antes
+      // deste componente montar. Rearmar com os 5s CHEIOS empurraria o disparo
+      // verdadeiro para mais tarde toda vez que o JS demorasse a acordar -- o
+      // oposto do que a janela deveria fazer. Entao rearma-se com o tempo
+      // RESTANTE, que aterrissa no mesmo instante de relogio de parede.
+      //
+      // Por que rearmar, se o nativo ja armou: em 13/09 a limpeza deste mesmo
+      // componente, rodando na montagem inicial (visible=false), chamava
+      // stopSiren() e cancelava o agendamento nativo -- o alarme aparecia na
+      // tela e nenhum som saia. Aquilo foi corrigido na raiz (ver a guarda
+      // ficouVisivelRef acima), mas um alarme de seguranca nao deve depender de
+      // um unico ponto: rearmar com o restante e barato, idempotente, e
+      // sobrevive a qualquer outro caminho que venha a cancelar o agendamento.
+      const restante = Math.max(0, GRACE_SECONDS * 1_000 - (Date.now() - nativeArmedAtMs));
+      AppBlock.nativeLog("wardyou-antifurto", `overlay do nativo: reassegurando sirene em ${restante}ms`);
+      AppBlock.startSirenDelayed(restante);
     } else if (soundEnabled) {
       if (Platform.OS === "android") {
         // Arma a sirene para daqui a GRACE_SECONDS. O foreground service sobe
