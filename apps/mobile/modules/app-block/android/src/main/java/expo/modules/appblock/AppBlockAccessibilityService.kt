@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import android.graphics.Rect
 import android.net.Uri
 import android.provider.Settings
+import android.util.Log
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 
@@ -41,8 +42,25 @@ class AppBlockAccessibilityService : AccessibilityService() {
 
   // Debounce for the website check: TYPE_WINDOW_CONTENT_CHANGED fires in
   // bursts while a page loads (title, favicon, layout all changing); walking
-  // the node tree on every single one is wasteful.
+  // the node tree on every single one is wasteful IF the walk already got a
+  // usable answer. FIXED 2026-09-13 (field validation, Redmi: only 5/13
+  // blocks fired, ~38%): the debounce used to stamp lastWebsiteCheckAt BEFORE
+  // any of the three bail-outs below (no root yet, address bar not found, bar
+  // text not URL-shaped e.g. still showing the previous host or the
+  // "Pesquisar ou digitar URL" placeholder) — so a look that read NOTHING
+  // useful burned the exact same 300ms as a look that read something. That
+  // opens a blind window right at the start of navigation, which is exactly
+  // when the address bar is mid-transition, and Chrome's content-changed
+  // burst can be over by the time the window closes — no later event left to
+  // retry on, so the block is silently missed for that page load.
+  // Fix: track whether the LAST check actually read a host, and only that
+  // case pays the full 300ms. A check that came up empty retries after a
+  // much shorter 60ms instead, so it can catch the bar settling later within
+  // the same burst without falling back to walking the tree on literally
+  // every event (which is what the debounce exists to avoid — see class doc
+  // for the "wasteful" note this preserves for the successful-read case).
   private var lastWebsiteCheckAt: Long = 0L
+  private var lastWebsiteCheckReadHost: Boolean = false
 
   // Debounce for the blocked-screen launch: kicking to Home is instant and
   // repeats freely, but relaunching our "app blocked" screen for every
@@ -84,6 +102,28 @@ class AppBlockAccessibilityService : AccessibilityService() {
       "com.duckduckgo.mobile.android" to "omnibarTextInput",
       "com.sec.android.app.sbrowser" to "location_bar_edit_text",
     )
+
+    /** Full debounce after a check that DID read a host (matched or not) —
+     *  the page's address bar is showing something stable; no need to
+     *  re-walk on every content-changed tick in the same burst. */
+    private const val WEBSITE_CHECK_DEBOUNCE_MS = 300L
+
+    /** Short retry debounce after a check that read NOTHING usable (no root,
+     *  no address-bar node, or text not URL-shaped yet). Deliberately much
+     *  shorter than WEBSITE_CHECK_DEBOUNCE_MS so a failed look — most likely
+     *  because the bar is mid-transition — gets another shot before the
+     *  page's content-changed burst runs out of events. Not zero: still caps
+     *  the worst case (an unrecognized browser repeatedly falling through to
+     *  the bounded tree-walk fallback) at ~16 attempts/sec instead of one per
+     *  event. */
+    private const val WEBSITE_CHECK_RETRY_MS = 60L
+
+    /** Logcat tag for website-block diagnosis — same tag the accessibility
+     *  status probe already logs under (see AppBlockModule.A11Y_LOG):
+     *  `adb logcat -s wardyou-a11y`. Deliberately NOT logging the visited
+     *  host/URL itself (personal data) — only whether a read succeeded, and
+     *  whether it matched a blocked rule. */
+    private const val LOG_TAG = AppBlockModule.A11Y_LOG
   }
 
   /** Throttle for the "is the shield still up?" check in onAccessibilityEvent. */
@@ -303,19 +343,66 @@ class AppBlockAccessibilityService : AccessibilityService() {
   //    navigation starts, but the network fetch/page paint happens in
   //    parallel — a fast/cached page can render before this service's
   //    Home-kick lands. This is a "kick out fast", not a "never see it" guarantee.
+  //  - UPDATED 2026-09-13: on-device validation (Redmi, Chrome warmed up,
+  //    positive blocks confirmed <20s before/after) measured the domain match
+  //    itself as CORRECT (never a false negative on the blocked domain, never
+  //    a false positive on a lookalike), but the TRIGGER as unreliable — only
+  //    ~38% of tries that should have blocked actually did (5/13), with 1-3s
+  //    latency even when it worked. Root cause found: the debounce below used
+  //    to stamp its timestamp before knowing whether the tree walk had read
+  //    anything useful, so a failed read (bar mid-transition) blinded the
+  //    check for a full 300ms — long enough to miss the one moment the bar
+  //    showed the final host, with no later content-changed event left in
+  //    the burst to retry on. Fixed the same day (see lastWebsiteCheckAt):
+  //    a failed read now retries after 60ms instead of 300ms. This should
+  //    raise the hit rate materially, but it has NOT been re-validated on a
+  //    real device as of this comment — do not read this as "now reliable".
+  //    It also does not, and cannot, make the fundamental RACE above go away:
+  //    a page that fully renders inside that 60ms window is still a miss.
   // See websites.tsx for the same disclosure surfaced to the guardian.
 
   private fun checkBlockedWebsite(packageName: String): Boolean {
     val blocked = AppBlockPrefs.blockedWebsites(applicationContext)
     if (blocked.isEmpty()) return false
     val now = System.currentTimeMillis()
-    if (now - lastWebsiteCheckAt < 300L) return false // debounce content-changed bursts
+    // See the comment on lastWebsiteCheckAt above: only a check that actually
+    // read a host last time pays the full debounce. A prior empty read gets
+    // the short retry window instead, so it doesn't sleep through the rest of
+    // a fast page load.
+    val debounceMs = if (lastWebsiteCheckReadHost) WEBSITE_CHECK_DEBOUNCE_MS else WEBSITE_CHECK_RETRY_MS
+    if (now - lastWebsiteCheckAt < debounceMs) return false
     lastWebsiteCheckAt = now
-    val root = rootInActiveWindow ?: return false
+
+    val root = rootInActiveWindow
+    if (root == null) {
+      lastWebsiteCheckReadHost = false
+      Log.d(LOG_TAG, "website read=fail reason=no-root pkg=$packageName")
+      return false
+    }
     try {
-      val barText = findAddressBarText(root, packageName) ?: return false
-      val host = AppBlockWebsiteRules.extractHost(barText) ?: return false
-      if (!AppBlockWebsiteRules.isHostBlocked(host, blocked)) return false
+      val barText = findAddressBarText(root, packageName)
+      if (barText == null) {
+        lastWebsiteCheckReadHost = false
+        Log.d(LOG_TAG, "website read=fail reason=no-bar pkg=$packageName")
+        return false
+      }
+      val host = AppBlockWebsiteRules.extractHost(barText)
+      if (host == null) {
+        lastWebsiteCheckReadHost = false
+        // barText itself is NOT logged (personal data — could be a real URL
+        // typed/visited); length is a harmless shape signal for diagnosis —
+        // e.g. 0 means an empty field, a small number is consistent with the
+        // "Pesquisar ou digitar URL" placeholder, without revealing content.
+        Log.d(LOG_TAG, "website read=fail reason=no-host pkg=$packageName barLen=${barText.length}")
+        return false
+      }
+      lastWebsiteCheckReadHost = true
+      val isBlocked = AppBlockWebsiteRules.isHostBlocked(host, blocked)
+      // Never log `host` or `barText` — the visited site is personal data.
+      // matched=true/false is the diagnostic signal that matters here.
+      Log.d(LOG_TAG, "website read=ok matched=$isBlocked pkg=$packageName")
+      if (!isBlocked) return false
+      Log.i(LOG_TAG, "website BLOCK pkg=$packageName")
       showBlockedOverlay(packageName) { performGlobalAction(GLOBAL_ACTION_HOME) }
       return true
     } finally {
