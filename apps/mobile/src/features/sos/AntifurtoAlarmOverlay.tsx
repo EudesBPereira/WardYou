@@ -8,7 +8,7 @@ import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
 import { useAudioPlayer, setAudioModeAsync } from "expo-audio";
 import * as AppBlock from "@modules/app-block";
 import { Text, Button } from "@/components/ui";
-import { getBiometricSupport, authenticateBiometric } from "@/services/auth/biometrics";
+import { hasDeviceAuth, authenticateBiometric } from "@/services/auth/biometrics";
 
 const SIREN_SOUND = require("../../../assets/sounds/siren.wav");
 const KEEP_AWAKE_TAG = "wardyou-antifurto";
@@ -288,9 +288,31 @@ export function AntifurtoAlarmOverlay({
   // PIN proprio do app (removido em 2026-09-09 — era um segredo a mais, em texto
   // puro, mais fraco que o do SO).
   useEffect(() => {
-    if (visible) getBiometricSupport().then((s) => setBiometricAvailable(s.available));
+    // hasDeviceAuth, nao getBiometricSupport: um aparelho com PIN e sem
+    // digital cadastrada AUTENTICA o dono do mesmo jeito, porque o prompt do
+    // SO aceita PIN/padrao. Usar so biometria aqui marcava esses aparelhos
+    // como "nao consegue autenticar" sem motivo.
+    if (visible) hasDeviceAuth().then(setBiometricAvailable);
   }, [visible]);
 
+  /**
+   * Desligar o alarme. NUNCA desabilitar este caminho.
+   *
+   * Ate 13/09 o botao era `disabled={!biometricAvailable}` -- o UNICO jeito de
+   * calar a sirene ficava inerte enquanto a checagem nativa nao resolvesse, e
+   * para sempre se ela falhasse ou se o Android tivesse bloqueado o sensor de
+   * digital por tentativas repetidas (que e exatamente o que acontece com quem
+   * esta tentando desligar um alarme). O fundador ficou presa a uma sirene que
+   * nao desligava. E a mesma armadilha ja documentada em AppLockGate ("um
+   * botao desabilitado tranca o dono para fora") -- a licao nao tinha sido
+   * aplicada aqui.
+   *
+   * Agora: o toque sempre chama. Quem decide e a autenticacao do SO, que
+   * aceita PIN/padrao alem da digital (disableDeviceFallback: false). E se o
+   * aparelho nao tem COMO autenticar ninguem, desligamos sem autenticacao --
+   * um alarme impossivel de calar e pior que um alarme que o ladrao poderia
+   * calar num aparelho que, por definicao, nao tem tranca nenhuma.
+   */
   async function unlockWithBiometric() {
     // Dentro da janela, ver esta tela ja significa ter passado pelo desbloqueio
     // do aparelho (ele foi trancado no instante da deteccao). Pedir biometria
@@ -299,6 +321,12 @@ export function AntifurtoAlarmOverlay({
     const dentroDaJanela = Date.now() - openedAtRef.current < GRACE_SECONDS * 1_000;
     if (dentroDaJanela) {
       onDismiss(true);
+      return;
+    }
+    if (!biometricAvailable) {
+      // Aparelho sem digital E sem tranca de tela: exigir autenticacao aqui
+      // seria criar um alarme que o proprio dono nao consegue calar.
+      onDismiss(false);
       return;
     }
     if (await authenticateBiometric(t("antifurto.biometricPrompt"))) onDismiss(false);
@@ -345,7 +373,6 @@ export function AntifurtoAlarmOverlay({
           variant="secondary"
           icon="finger-print"
           onPress={unlockWithBiometric}
-          disabled={!biometricAvailable}
         />
       </View>
     </Modal>
