@@ -31,6 +31,7 @@ import { loadPersistedLanguage } from "@/i18n";
 import { useSession } from "@/stores/session";
 import { useOnboardingStore } from "@/stores/onboarding";
 import { useAppLock } from "@/stores/appLock";
+import { useAntifurtoStore } from "@/stores/antifurto";
 import { AppLockGate } from "@/components/AppLockGate";
 import { useRealtimeSync } from "@/services/realtime/useRealtimeSync";
 import { useConsumePendingInvite } from "@/features/family/useConsumePendingInvite";
@@ -158,6 +159,14 @@ export default function RootLayout() {
     useSession.getState().hydrate();
     useOnboardingStore.getState().hydrate();
     useAppLock.getState().hydrate();
+    // O antifurto tambem: hydrate() espelha o estado "armado" para as prefs
+    // NATIVAS, que sao o que liga o AppBlockAntifurtoService. Precisa acontecer
+    // na abertura do app, nao na aba de SOS -- ate 2026-09-13 esse espelho
+    // vivia dentro de app/(tabs)/sos.tsx, entao quem tinha o Modo Guarda
+    // armado e nao passasse por aquela aba ficava com o toggle dizendo LIGADO
+    // e NENHUM detector rodando. Mesmo defeito da varredura de SOS vencido,
+    // que so acontecia na mesma aba.
+    useAntifurtoStore.getState().hydrate();
     const timer = setTimeout(() => setBootTimedOut(true), BOOT_TIMEOUT_MS);
     return () => clearTimeout(timer);
   }, []);

@@ -1,3 +1,5 @@
+import { Platform } from "react-native";
+import * as AppBlock from "@modules/app-block";
 import { create } from "zustand";
 import { storage } from "@/lib/storage";
 
@@ -30,6 +32,31 @@ async function persist(state: Persisted) {
  * SO e que o usuario ainda tinha de lembrar. Chaves antigas com `pin` no JSON
  * persistido sao simplesmente ignoradas na hidratacao.
  */
+/**
+ * Espelha o estado do Modo Guarda nas prefs NATIVAS -- e o que liga e desliga
+ * o AppBlockAntifurtoService, o detector que funciona com o app fechado.
+ *
+ * Mora aqui, e nao numa tela, porque ate 2026-09-13 este espelho vivia dentro
+ * de app/(tabs)/sos.tsx: quem tinha o Modo Guarda armado e nao abrisse
+ * justamente aquela aba ficava com o toggle dizendo LIGADO e nenhum detector
+ * rodando. No store, toda mudanca de estado -- inclusive a carga inicial --
+ * chega ao nativo por um caminho so.
+ *
+ * Ordem importa: o pref de som vai ANTES de armar, porque armar pode subir o
+ * foreground service na mesma chamada, e uma leitura de acelerometro que caia
+ * nesse instante deve ver o som ja correto, nao o default.
+ */
+function espelhaNoNativo(armed: boolean, soundEnabled: boolean) {
+  if (Platform.OS !== "android") return;
+  try {
+    AppBlock.setAntifurtoSoundEnabled(soundEnabled);
+    AppBlock.setAntifurtoArmed(armed);
+  } catch {
+    // APK anterior a esta versao nao tem as funcoes; o caminho JS antigo
+    // continua valendo ate o proximo build.
+  }
+}
+
 export const useAntifurtoStore = create<AntifurtoState>((set, get) => ({
   armed: false,
   soundEnabled: true,
@@ -43,11 +70,10 @@ export const useAntifurtoStore = create<AntifurtoState>((set, get) => ({
     }
     try {
       const parsed = JSON.parse(raw) as Partial<Persisted>;
-      set({
-        armed: parsed.armed ?? false,
-        soundEnabled: parsed.soundEnabled ?? true,
-        hydrated: true,
-      });
+      const armed = parsed.armed ?? false;
+      const soundEnabled = parsed.soundEnabled ?? true;
+      set({ armed, soundEnabled, hydrated: true });
+      espelhaNoNativo(armed, soundEnabled);
     } catch {
       set({ hydrated: true });
     }
@@ -57,11 +83,13 @@ export const useAntifurtoStore = create<AntifurtoState>((set, get) => ({
     const next = { armed, soundEnabled: get().soundEnabled };
     await persist(next);
     set({ armed });
+    espelhaNoNativo(armed, next.soundEnabled);
   },
 
   setSoundEnabled: async (soundEnabled) => {
     const next = { armed: get().armed, soundEnabled };
     await persist(next);
     set({ soundEnabled });
+    espelhaNoNativo(next.armed, soundEnabled);
   },
 }));
