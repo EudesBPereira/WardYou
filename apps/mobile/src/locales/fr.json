@@ -936,6 +936,11 @@
         "title": "Pas de connexion",
         "body": "L'appareil est hors ligne. La protection reprend d'elle-même au retour d'internet.",
         "oemHint": ""
+      },
+      "antifurtoLock": {
+        "title": "Verrouillage antivol désactivé",
+        "body": "Le Mode Garde est armé, mais sans l’accessibilité l’alarme sonne et l’écran n’est PAS verrouillé — le voleur garde un téléphone déverrouillé.",
+        "oemHint": "Touchez et allez dans : Downloaded apps → Protection WardYou"
       }
     }
   }

@@ -1,3 +1,4 @@
+import { useAntifurtoStore } from "@/stores/antifurto";
 import { useCallback, useEffect, useState } from "react";
 import { AppState, Platform, Pressable, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
@@ -40,12 +41,17 @@ function tomDoNivel(nivel: NivelProtecao) {
 const INTERVALO_REMEDICAO_MS = 15_000;
 
 export function ProtectionStatusCard({ modoCrianca }: { modoCrianca: boolean }) {
+  // O Modo Guarda muda o que este aparelho PRECISA ter ligado: a trava de tela
+  // do antifurto usa a acessibilidade, e o detector e um service 24h que
+  // depende da isencao de bateria. Sem ler isto, a home de um adulto com o
+  // antifurto armado dizia "Protecao completa" com a acessibilidade desligada.
+  const armado = useAntifurtoStore((s) => s.armed);
   const { t } = useTranslation();
   const [diag, setDiag] = useState<Diagnostico | null>(null);
 
   const medir = useCallback(() => {
-    diagnosticar({ modoCrianca }).then(setDiag).catch(() => setDiag(null));
-  }, [modoCrianca]);
+    diagnosticar({ modoCrianca, antifurtoArmado: armado }).then(setDiag).catch(() => setDiag(null));
+  }, [modoCrianca, armado]);
 
   // Remede ao voltar do segundo plano E em intervalo fixo.
   //

@@ -936,6 +936,11 @@
         "title": "No connection",
         "body": "The device is offline. Protection resumes on its own once the internet is back.",
         "oemHint": ""
+      },
+      "antifurtoLock": {
+        "title": "Anti-theft lock is off",
+        "body": "Guard Mode is armed, but without accessibility the alarm sounds and the screen is NOT locked — a thief keeps an unlocked phone.",
+        "oemHint": "Tap and go to: Downloaded apps → WardYou Protection"
       }
     }
   }

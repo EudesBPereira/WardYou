@@ -936,6 +936,11 @@
         "title": "Sem conexão",
         "body": "O aparelho está offline. A proteção volta sozinha quando a internet voltar.",
         "oemHint": ""
+      },
+      "antifurtoLock": {
+        "title": "Trava do antifurto desligada",
+        "body": "O Modo Guarda está armado, mas sem a acessibilidade o alarme toca e a tela NÃO é bloqueada — o ladrão fica com o aparelho destravado.",
+        "oemHint": "Toque e vá em: Downloaded apps → Proteção WardYou"
       }
     }
   }

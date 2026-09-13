@@ -936,6 +936,11 @@
         "title": "Sin conexión",
         "body": "El dispositivo está sin conexión. La protección vuelve sola cuando regrese internet.",
         "oemHint": ""
+      },
+      "antifurtoLock": {
+        "title": "Bloqueo antirrobo desactivado",
+        "body": "El Modo Guardia está activado, pero sin accesibilidad la alarma suena y la pantalla NO se bloquea — el ladrón se queda con el teléfono desbloqueado.",
+        "oemHint": "Toca y ve a: Downloaded apps → Protección WardYou"
       }
     }
   }

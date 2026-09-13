@@ -35,6 +35,11 @@ export type IdProblema =
    *  Existe para o app parar de gritar "desligada" quando o que houve foi uma
    *  medicao que nao deu para fazer - ver getAccessibilityStatus(). */
   | "accessibilityUnknown"
+  /** Modo Guarda armado num aparelho adulto e acessibilidade desligada: o
+   *  alarme toca mas a trava de tela (GLOBAL_ACTION_LOCK_SCREEN) nao acontece.
+   *  Separado de "accessibility" porque o texto precisa falar do ANTIFURTO, e
+   *  nao de limites de app -- quem arma o Modo Guarda pode nem ter criancas. */
+  | "antifurtoLock"
   | "usageAccess"
   | "locationPermission"
   | "locationServices"
@@ -82,6 +87,9 @@ export interface Diagnostico {
 export interface OpcoesDiagnostico {
   /** Cobra o que so existe no aparelho da crianca (acessibilidade, uso, etc). */
   modoCrianca?: boolean;
+  /** Modo Guarda armado: a trava de tela do antifurto passa a exigir
+   *  acessibilidade tambem num aparelho adulto. */
+  antifurtoArmado?: boolean;
   /**
    * Cobra o que uma VIAGEM ATIVA precisa para o viajante ser acompanhado:
    * alem de permissao + GPS do sistema (que ja valiam para todo mundo), a
@@ -96,6 +104,7 @@ export interface OpcoesDiagnostico {
 /** Ordem importa: e a ordem em que aparecem para o usuario resolver. */
 export async function diagnosticar({
   modoCrianca = false,
+  antifurtoArmado = false,
   emViagem = false,
 }: OpcoesDiagnostico = {}): Promise<Diagnostico> {
   const problemas: Problema[] = [];
@@ -187,6 +196,32 @@ export async function diagnosticar({
         problemas.push({ id: "deviceAdmin", severidade: "degrada", resolver: AppBlock.requestDeviceAdmin });
       }
     }
+    // --- Antifurto (Modo Guarda) num aparelho que NAO e de crianca.
+    //
+    // A trava de tela do antifurto usa a MESMA acessibilidade do enforcement
+    // parental (AppBlockLock.lockNow -> GLOBAL_ACTION_LOCK_SCREEN). Ate
+    // 13/09 a checagem de acessibilidade vivia inteira dentro de
+    // `if (modoCrianca)`, o que era certo enquanto so o bloqueio parental
+    // dependia dela. O antifurto criou a dependencia num aparelho adulto e o
+    // diagnostico nao acompanhou: a home dizia "Protecao completa -- tudo que
+    // a familia precisa esta ativo neste aparelho" com a acessibilidade
+    // DESLIGADA, e o alarme disparava sem travar a tela. O fundador viu
+    // exatamente isso em 13/09.
+    //
+    // `critica`: a sirene ainda toca, mas a promessa do Modo Guarda e que o
+    // ladrao fique com um aparelho TRAVADO. Prometer isso na tela e nao
+    // entregar e o defeito que este diagnostico existe para impedir.
+    if (!modoCrianca && antifurtoArmado) {
+      const statusA11y = AppBlock.getAccessibilityStatus();
+      if (statusA11y === "not_granted" || statusA11y === "granted_not_running") {
+        problemas.push({
+          id: "antifurtoLock",
+          severidade: "critica",
+          resolver: AppBlock.openAccessibilitySettings,
+        });
+      }
+    }
+
     // --- Sobrevivencia em segundo plano (vale para qualquer perfil)
     if (!AppBlock.isIgnoringBatteryOptimizations()) {
       // Numa viagem ativa isto nao e degradacao, e a promessa central quebrada:
@@ -197,7 +232,10 @@ export async function diagnosticar({
       // nunca confere se foi concedido.
       problemas.push({
         id: "battery",
-        severidade: emViagem ? "critica" : "degrada",
+        // Com o Modo Guarda armado isto tambem e critico: o detector e um
+        // foreground service que precisa sobreviver 24h -- sem a isencao, o
+        // matador de tarefas da OEM derruba justamente quem deveria vigiar.
+        severidade: emViagem || antifurtoArmado ? "critica" : "degrada",
         resolver: AppBlock.requestIgnoreBatteryOptimizations,
       });
     }
