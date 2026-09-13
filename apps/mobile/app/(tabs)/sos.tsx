@@ -253,7 +253,18 @@ export default function SosScreen() {
     if (!active) return;
     Alert.alert(t("sos.title"), t("sos.cancelConfirm"), [
       { text: t("common.cancel"), style: "cancel" },
-      { text: t("sos.cancelActive"), style: "destructive", onPress: () => close.mutate(active.id) },
+      {
+        text: t("sos.cancelActive"),
+        style: "destructive",
+        // Fecha TODOS os alertas abertos desta pessoa, nao so o primeiro.
+        // "Estou em seguranca" vale para a emergencia inteira -- e enquanto
+        // houver qualquer um aberto o banner continua na tela, que foi
+        // exatamente o relato do fundador ("cancelar nao funciona"): ele
+        // fechava um e o proximo da fila aparecia. A causa raiz (duplicacao no
+        // disparo) foi fechada no servidor; isto cobre o que ja existe e
+        // qualquer duplicata que escape no futuro.
+        onPress: () => activeSos.forEach((s) => close.mutate(s.id)),
+      },
     ]);
   }
 

@@ -165,6 +165,37 @@ export async function registerSosRoutes(app: FastifyInstance) {
     const userId = request.user.sub;
     const now = new Date();
 
+    // UMA emergencia, UM alerta. Se esta pessoa ja tem um SOS em aberto,
+    // devolve o que existe em vez de criar outro.
+    //
+    // Sem isto, em 13/09 o QA acumulou 32 SOS abertos, quatro deles criados no
+    // MESMO milissegundo: o antifurto acorda o app por deep link a cada
+    // disparo, a tela remonta, e a trava de "ja disparei" (um ref do
+    // componente) morre junto com a montagem anterior. O efeito para o
+    // fundador foi o botao "Cancelar SOS" parecer quebrado -- ele fechava um
+    // alerta e o banner mostrava o proximo da fila.
+    //
+    // A correcao mora no SERVIDOR de proposito. Uma trava no cliente protege
+    // apenas o caminho que alguem lembrou de blindar; aqui ela vale para
+    // qualquer chamador, presente ou futuro, e para qualquer bug de remontagem
+    // que venha a aparecer. Num alerta de emergencia, duplicar e caro nos dois
+    // sentidos: polui quem recebe e faz o cancelamento parecer nao funcionar.
+    const jaAberto = await prisma.sos_events.findFirst({
+      where: { TriggeredByUserId: userId, Status: { in: [SOS_ACTIVE, SOS_ACKNOWLEDGED] } },
+      orderBy: { TriggeredAt: "desc" },
+      include: { location_events: { select: { Latitude: true, Longitude: true } } },
+    });
+    if (jaAberto) {
+      await writeAudit({
+        actorUserId: userId,
+        action: "SosTriggered",
+        sourceType: "Sos",
+        familyId: jaAberto.FamilyId,
+        metadata: { sosId: jaAberto.Id, deduplicado: true },
+      });
+      return mapSos(jaAberto);
+    }
+
     let locationEventId: string | null = null;
     if (sendLocation && latitude !== undefined && longitude !== undefined) {
       const loc = await prisma.location_events.create({
