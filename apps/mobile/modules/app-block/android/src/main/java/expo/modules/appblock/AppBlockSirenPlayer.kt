@@ -5,6 +5,7 @@ import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.media.MediaPlayer
+import android.util.Log
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -58,6 +59,12 @@ import android.os.Looper
  */
 object AppBlockSirenPlayer {
   private const val REASSERT_INTERVAL_MS = 300L
+  // Mesma tag do detector (adb logcat -s wardyou-antifurto). Ate 2026-09-13
+  // esta classe nao tinha UM log: quando a sirene nao tocava, nao havia como
+  // saber se ela falhou ao preparar, se o recurso sumiu do APK, ou se nem
+  // chegou a ser chamada. Um alarme que falha calado e o pior tipo de falha
+  // num produto de seguranca -- e foi exatamente o que aconteceu.
+  private const val LOG_TAG = "wardyou-antifurto"
 
   @Volatile
   private var mediaPlayer: MediaPlayer? = null
@@ -113,7 +120,10 @@ object AppBlockSirenPlayer {
     if (mediaPlayer?.isPlaying == true) return true
     cancelPendingStart()
     if (delayMs <= 0L) return start(appContext)
-    val runnable = Runnable { start(appContext) }
+    val runnable = Runnable {
+      val tocou = start(appContext)
+      Log.i(LOG_TAG, "disparo atrasado executou: tocando=$tocou")
+    }
     pendingStart = runnable
     handler.postDelayed(runnable, delayMs)
     return true
@@ -152,7 +162,10 @@ object AppBlockSirenPlayer {
       requestAudioFocus(am, attrs)
 
       val resId = appContext.resources.getIdentifier("siren", "raw", appContext.packageName)
-      if (resId == 0) return false // module resource missing from this build
+      if (resId == 0) {
+        Log.e(LOG_TAG, "recurso raw/siren AUSENTE deste APK -- sirene impossivel")
+        return false
+      }
       val afd = appContext.resources.openRawResourceFd(resId) ?: return false
       val player = MediaPlayer()
       try {
@@ -170,8 +183,12 @@ object AppBlockSirenPlayer {
       player.start()
       mediaPlayer = player
       handler.post(reassertVolume)
+      Log.i(LOG_TAG, "sirene TOCANDO (volume de alarme no maximo=$maxAlarmVolume)")
       true
     } catch (e: Exception) {
+      // Nao logar a mensagem crua: ela pode trazer caminho de arquivo. O nome
+      // da excecao ja diz o suficiente para diagnosticar.
+      Log.e(LOG_TAG, "sirene FALHOU ao iniciar: " + e.javaClass.simpleName)
       stopInternal()
       false
     }

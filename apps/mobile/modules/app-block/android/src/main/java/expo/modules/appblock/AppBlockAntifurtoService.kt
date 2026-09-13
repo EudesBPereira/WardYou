@@ -13,7 +13,9 @@ import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import android.net.Uri
 import android.os.Build
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import android.util.Log
 import kotlin.math.sqrt
 
@@ -100,6 +102,10 @@ class AppBlockAntifurtoService : Service(), SensorEventListener {
     // if this ever changes.
     private const val GRACE_MS = 5_000L
 
+    /** Atraso da trava de tela, para a sirene e o full-screen intent saírem
+     *  com o app ainda em primeiro plano. Mesmo valor que o caminho JS usava. */
+    private const val LOCK_DELAY_MS = 1_200L
+
     // Floor for a magnitude worth logging even when it does NOT cross
     // THRESHOLD_G — calibration data for peaks that almost triggered. Below
     // this is ordinary pocket/handbag jostling, walking, etc.
@@ -128,6 +134,7 @@ class AppBlockAntifurtoService : Service(), SensorEventListener {
     }
   }
 
+  private val lockHandler = Handler(Looper.getMainLooper())
   private var sensorManager: SensorManager? = null
   private var lastTriggerAt = 0L
   private var lastLogAt = 0L
@@ -203,18 +210,35 @@ class AppBlockAntifurtoService : Service(), SensorEventListener {
   }
 
   private fun handleTrigger(atMs: Long) {
-    Log.i(LOG_TAG, "TRIGGER magnitude>=${THRESHOLD_G}G -- travando tela e armando sirene")
+    Log.i(LOG_TAG, "TRIGGER magnitude>=${THRESHOLD_G}G")
     val context = applicationContext
-    // Trava a tela e arma a sirene DIRETO no nativo -- nenhum dos dois
-    // depende do runtime JS estar vivo. Ver AppBlockLock e
-    // AppBlockSirenPlayer (o atraso da sirene tambem mora la, no relogio de
-    // parede do Handler nativo -- nao neste service).
-    AppBlockLock.lockNow(context)
+    // ORDEM IMPORTA, e a primeira versao errou nisto: a sirene e o despertar do
+    // app vem ANTES da trava de tela.
+    //
+    // Travar a tela manda o app para segundo plano, e a partir do Android 12
+    // subir um foreground service com o app em segundo plano e barrado
+    // (ForegroundServiceStartNotAllowedException). Com a trava em primeiro
+    // lugar, AppBlockSirenService.start() caia exatamente nessa restricao --
+    // e em SILENCIO, porque este caminho engole excecao e nao tinha log
+    // nenhum. Sintoma em aparelho (Redmi, Android 12): o alarme disparava e a
+    // sirene nao tocava. O caminho antigo, em JS, sempre armou a sirene
+    // primeiro e travou 1,2s depois; foi essa ordem que se perdeu ao migrar
+    // para o nativo.
     if (AppBlockPrefs.isAntifurtoSoundEnabled(context)) {
       AppBlockSirenService.start(context)
-      AppBlockSirenPlayer.startDelayed(context, GRACE_MS)
+      val armada = AppBlockSirenPlayer.startDelayed(context, GRACE_MS)
+      Log.i(LOG_TAG, "sirene armada=$armada delayMs=$GRACE_MS")
+    } else {
+      Log.i(LOG_TAG, "sirene desligada pelo usuario -- so trava e SOS")
     }
     wakeAppForSos(context, atMs)
+    // A trava fecha a sequencia, com o mesmo atraso curto que o caminho JS
+    // usava: da tempo de o service da sirene subir e de a notificacao de
+    // full-screen intent sair, ambos enquanto o app ainda conta como visivel.
+    lockHandler.postDelayed({
+      Log.i(LOG_TAG, "travando a tela")
+      AppBlockLock.lockNow(context)
+    }, LOCK_DELAY_MS)
   }
 
   /**
