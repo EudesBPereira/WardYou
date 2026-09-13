@@ -166,8 +166,9 @@ desligando "Navegacao segura". Ver a secao "Norton AntiVirus interceptava TLS" a
 
 ### Android APK build (local, no EAS)
 
-Prereqs live in `C:\Android` (portable, no admin): JDK17, Android cmdline-tools, `platform-tools`,
-`platforms;android-35`, `build-tools;35.0.0`, `ndk;27.1.12297006`, `cmake;3.30.5`. With `JAVA_HOME` and
+Prereqs live in `C:\Android` (portable, no admin): Android cmdline-tools, `platform-tools`,
+`platforms;android-35`, `build-tools;35.0.0`, `ndk;27.1.12297006`, `cmake;3.30.5`. **O JDK17 NAO esta em `C:\Android`** (o registro anterior dizia que sim):
+ele fica em `C:\Program Files\Microsoft\jdk-17.0.20.101-hotspot`. With `JAVA_HOME` and
 `ANDROID_HOME=C:\Android` set:
 
 ```bash
