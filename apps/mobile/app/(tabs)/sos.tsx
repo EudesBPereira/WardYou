@@ -60,8 +60,12 @@ export default function SosScreen() {
   // partir de uma versao anterior a este fix, onde "armado" so existia em JS.
   useEffect(() => {
     if (hydrated && Platform.OS === "android") {
-      AppBlock.setAntifurtoArmed(armed);
+      // Ordem importa: grava o pref de som ANTES de (potencialmente) armar o
+      // detector -- setAntifurtoArmed(true) pode subir o foreground service
+      // na mesma chamada, e uma leitura de acelerometro que caia bem nesse
+      // instante deve ver o pref de som ja correto, nao o default (true).
       AppBlock.setAntifurtoSoundEnabled(soundEnabled);
+      AppBlock.setAntifurtoArmed(armed);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hydrated]);
@@ -194,7 +198,10 @@ export default function SosScreen() {
       Alert.alert(t("antifurto.needsDeviceAuthTitle"), t("antifurto.needsDeviceAuthBody"));
       return;
     }
-    if (next) maybePromptForLockService();
+    if (next) {
+      maybePromptForLockService();
+      maybePromptForBatteryExemption();
+    }
     setArmed(next);
     // Espelha para o nativo (AppBlockAntifurtoService) — ver o comentario
     // acima de useRushDetection. Sem isto o detector nativo nunca liga/desliga
@@ -210,6 +217,22 @@ export default function SosScreen() {
     Alert.alert(t("antifurto.lockPromptTitle"), t("antifurto.lockPromptBody"), [
       { text: t("antifurto.lockPromptLater"), style: "cancel" },
       { text: t("antifurto.lockPromptEnable"), onPress: () => AppBlock.openAccessibilitySettings() },
+    ]);
+  }
+
+  // FIXED 2026-09-13: AppBlockAntifurtoService (the native "Modo Guarda"
+  // detector) has to survive as a 24h foreground service, same as
+  // AppBlockShieldService already does for parental enforcement — and that
+  // battery-exemption prompt only ever lived in app/protection-setup.tsx,
+  // reachable ONLY from the child-device parental setup flow. An adult
+  // device arming Guard Mode with no parental features at all — the whole
+  // point of antifurto — never saw it. Same reasoning as
+  // maybePromptForLockService above: an offer at arm-time, not a gate.
+  function maybePromptForBatteryExemption() {
+    if (Platform.OS !== "android" || AppBlock.isIgnoringBatteryOptimizations()) return;
+    Alert.alert(t("antifurto.batteryPromptTitle"), t("antifurto.batteryPromptBody"), [
+      { text: t("antifurto.batteryPromptLater"), style: "cancel" },
+      { text: t("antifurto.batteryPromptEnable"), onPress: () => AppBlock.requestIgnoreBatteryOptimizations() },
     ]);
   }
 
@@ -306,9 +329,10 @@ export default function SosScreen() {
         />
       </View>
 
-      {/* Antifurto Fase 1 — see docs/antifurto.md. A deterrent (alarm + siren),
-          not a real device lock; Platform.OS check just skips the toggle on
-          web, where expo-sensors' Accelerometer never fires. */}
+      {/* Antifurto — see docs/antifurto.md. Android now runs Fase 2 detection
+          natively (AppBlockAntifurtoService); the Platform.OS check just
+          skips the toggle on web, where there's no sensor/native path at
+          all. */}
       {Platform.OS !== "web" ? (
         <>
           <Text variant="label" color="inverse" className="mb-2 mt-6 opacity-70">
@@ -331,7 +355,18 @@ export default function SosScreen() {
               title={t("sos.config.soundMode")}
               icon="volume-high"
               iconTone="warning"
-              trailing={<Toggle value={soundEnabled} onValueChange={setSoundEnabled} />}
+              trailing={
+                <Toggle
+                  value={soundEnabled}
+                  onValueChange={(next) => {
+                    setSoundEnabled(next);
+                    // Espelha para o nativo: sem isto uma deteccao do
+                    // AppBlockAntifurtoService (sem JS envolvido) tocaria a
+                    // sirene mesmo com este toggle desligado.
+                    if (Platform.OS === "android") AppBlock.setAntifurtoSoundEnabled(next);
+                  }}
+                />
+              }
             />
           </Card>
 
@@ -367,6 +402,12 @@ export default function SosScreen() {
         // Lock only on the theft path — never lock the owner out right after
         // they manually held the SOS button.
         lockOnActivate={alarmShouldFireSos}
+        // Presente so quando o wardyou://antifurto-triggered abriu esta tela:
+        // o nativo ja travou a tela e ja armou a sirene antes deste
+        // componente sequer montar (ver app/antifurto-triggered.tsx) — o
+        // overlay so deve mostrar a contagem e disparar o SOS, nunca travar/
+        // armar de novo.
+        nativeArmedAtMs={alarmNativeArmedAt}
       />
     </ScreenContainer>
   );

@@ -22,7 +22,7 @@ export default function AntifurtoTriggeredRoute() {
   const params = useLocalSearchParams<{ at?: string }>();
 
   useEffect(() => {
-    router.replace({ pathname: "/(tabs)/sos", params: { nativeTriggeredAt: params.at ?? String(Date.now()) } });
+    router.replace({ pathname: "/sos", params: { nativeTriggeredAt: params.at ?? String(Date.now()) } } as never);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

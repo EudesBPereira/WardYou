@@ -44,6 +44,18 @@ export interface AntifurtoAlarmOverlayProps {
    *  the thief can't reach banking apps without the owner's device auth.
    *  Never set for the manual SOS hold (the owner is holding the phone). */
   lockOnActivate?: boolean;
+  /** Epoch ms of a NATIVE detection (AppBlockAntifurtoService, Fase 2 —
+   *  2026-09-13, Android only) that already locked the screen and armed the
+   *  siren — via its own native wall clock — before this component ever
+   *  mounted (see app/antifurto-triggered.tsx). When set, this component
+   *  must NOT call AppBlock.lockScreen()/startSirenDelayed() again: doing so
+   *  would push the real 5s deadline further out every time JS took a moment
+   *  to wake up, weakening the window instead of just drawing it. It only
+   *  shows the (cosmetic) countdown seeded from this instant and fires the
+   *  SOS, which needs network + an auth token only JS has. Undefined/null
+   *  (the manual-hold and iOS rush-detection paths) keeps the old behavior:
+   *  this component arms the lock/siren itself, from `Date.now()`. */
+  nativeArmedAtMs?: number | null;
 }
 
 /**
@@ -67,7 +79,14 @@ export interface AntifurtoAlarmOverlayProps {
  * separate bug the same day). iOS still uses the expo-audio path below
  * (no native module there yet) with the same known limits as before.
  */
-export function AntifurtoAlarmOverlay({ visible, soundEnabled, onDismiss, onTriggerSos, lockOnActivate = false }: AntifurtoAlarmOverlayProps) {
+export function AntifurtoAlarmOverlay({
+  visible,
+  soundEnabled,
+  onDismiss,
+  onTriggerSos,
+  lockOnActivate = false,
+  nativeArmedAtMs = null,
+}: AntifurtoAlarmOverlayProps) {
   const { t } = useTranslation();
   const [offline, setOffline] = useState(false);
   const player = useAudioPlayer(SIREN_SOUND);
@@ -131,21 +150,29 @@ export function AntifurtoAlarmOverlay({ visible, soundEnabled, onDismiss, onTrig
       }
       return undefined;
     }
-    openedAtRef.current = Date.now();
+    // Relogio de parede da deteccao: se um detector NATIVO ja disparou (ver
+    // nativeArmedAtMs acima), usa o instante REAL da deteccao -- nao o
+    // instante em que este componente conseguiu montar, que pode vir varios
+    // segundos depois (deep link + cold start do JS). Sem isto a contagem
+    // reiniciaria do zero toda vez que o JS demorasse a acordar, e
+    // "dentroDaJanela" em unlockWithBiometric ficaria errado.
+    openedAtRef.current = nativeArmedAtMs ?? Date.now();
     // O aviso de "sem internet" aparece JA: se o alerta nao vai conseguir
     // sair, o dono precisa saber disso antes do barulho.
     Network.getNetworkStateAsync()
       .then((state) => setOffline(!(state.isConnected && state.isInternetReachable)))
       .catch(() => setOffline(false));
 
-    // Contagem apenas COSMETICA. O prazo de verdade e o do nativo (ver
-    // startSirenDelayed): a tela e trancada ja, a Activity vai para segundo
-    // plano, e o Android pode congelar este setInterval. Se isso acontecer,
-    // o numero na tela para -- a sirene, nao.
-    setGraceLeft(GRACE_SECONDS);
-    graceTimerRef.current = setInterval(() => {
-      setGraceLeft((left) => (left <= 1 ? 0 : left - 1));
-    }, 1_000);
+    // Contagem apenas COSMETICA, recalculada a cada tick a partir do relogio
+    // de parede (openedAtRef) em vez de so decrementar -- assim ela reflete o
+    // tempo REAL decorrido mesmo se um tick de JS atrasar ou for perdido. O
+    // prazo de verdade e o do nativo (ver startSirenDelayed): a tela e
+    // trancada ja, a Activity vai para segundo plano, e o Android pode
+    // congelar este setInterval. Se isso acontecer, o numero na tela para --
+    // a sirene, nao.
+    const tick = () => setGraceLeft(Math.max(0, GRACE_SECONDS - Math.floor((Date.now() - openedAtRef.current) / 1_000)));
+    tick();
+    graceTimerRef.current = setInterval(tick, 1_000);
 
     // O SOS sai AGORA, nao no fim da janela. Ele e silencioso, entao nao
     // denuncia ninguem, e adia-lo dependeria de um timer de JS que pode
@@ -157,7 +184,16 @@ export function AntifurtoAlarmOverlay({ visible, soundEnabled, onDismiss, onTrig
       onTriggerSos();
     }
 
-    if (soundEnabled) {
+    if (soundEnabled && nativeArmedAtMs) {
+      // O detector nativo (AppBlockAntifurtoService) ja armou a sirene com o
+      // MESMO limiar/soundEnabled (ver AppBlockPrefs.isAntifurtoSoundEnabled,
+      // espelhado por AppBlock.setAntifurtoSoundEnabled em sos.tsx) antes
+      // deste componente montar. Rearmar aqui reiniciaria a janela de 5s a
+      // partir de agora em vez do instante real da deteccao -- empurrando o
+      // disparo verdadeiro para mais tarde toda vez que o JS demorar a
+      // acordar, o oposto do que a janela de arrependimento deveria fazer.
+      AppBlock.nativeLog("wardyou-antifurto", "overlay aberto por deteccao nativa -- sirene ja armada, nao rearmando");
+    } else if (soundEnabled) {
       if (Platform.OS === "android") {
         // Arma a sirene para daqui a GRACE_SECONDS. O foreground service sobe
         // imediatamente; so o audio espera. Um APK anterior a 2026-09-13 nao
@@ -191,7 +227,7 @@ export function AntifurtoAlarmOverlay({ visible, soundEnabled, onDismiss, onTrig
         }, GRACE_SECONDS * 1_000);
       }
     }
-    if (lockOnActivate && Platform.OS === "android") {
+    if (lockOnActivate && Platform.OS === "android" && !nativeArmedAtMs) {
       // A tela tranca JA -- a contagem corre com o aparelho bloqueado.
       // Deixar a tela aberta durante os 5s daria ao ladrao, que esta com o
       // telefone na mao, exatamente a janela de que ele precisa para fechar o
@@ -202,6 +238,11 @@ export function AntifurtoAlarmOverlay({ visible, soundEnabled, onDismiss, onTrig
       // durante a janela: quem chegou a ver esta tela ja se autenticou.
       // O atraso curto continua existindo so para o pedido de SOS sair do
       // aparelho antes de a tela travar.
+      //
+      // nativeArmedAtMs presente = AppBlockAntifurtoService ja chamou
+      // AppBlock.lockScreen() (via AppBlockLock.lockNow) antes deste
+      // componente montar -- travar de novo aqui seria so redundante, mas
+      // pular deixa claro que o nativo e quem manda nesse caminho.
       lockTimerRef.current = setTimeout(() => {
         AppBlock.lockScreen();
       }, LOCK_DELAY_MS);
