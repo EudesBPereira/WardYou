@@ -329,7 +329,10 @@
     "biometricPrompt": "Autentícate para apagar la alarma",
     "needsDeviceAuthTitle": "Se requiere bloqueo de pantalla",
     "needsDeviceAuthBody": "El Modo Guardia solo se apaga con tu huella o el bloqueo del dispositivo. Configura un bloqueo de pantalla en los ajustes de Android antes de activarlo.",
-    "confirmDisarm": "Autentícate para desarmar el Modo Guardia"
+    "confirmDisarm": "Autentícate para desarmar el Modo Guardia",
+    "graceTitle": "Movimiento brusco detectado",
+    "graceBody": "Si se te cayó o fue un error, desbloquea ahora para cancelar. Después de eso la alarma suena y la pantalla se bloquea.",
+    "graceCancel": "Falsa alarma — cancelar"
   },
   "settings": {
     "elderCare": "Cuidado de mayores",

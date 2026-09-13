@@ -329,7 +329,10 @@
     "biometricPrompt": "Autentique para desligar o alarme",
     "needsDeviceAuthTitle": "Bloqueio de tela necessário",
     "needsDeviceAuthBody": "O Modo Guarda só desliga com a sua digital ou o bloqueio do aparelho. Cadastre um bloqueio de tela nas configurações do Android antes de ativar.",
-    "confirmDisarm": "Autentique para desarmar o Modo Guarda"
+    "confirmDisarm": "Autentique para desarmar o Modo Guarda",
+    "graceTitle": "Movimento brusco detectado",
+    "graceBody": "Se foi queda ou engano, desbloqueie agora para cancelar. Depois disso o alarme dispara e a tela trava.",
+    "graceCancel": "Alarme falso — cancelar"
   },
   "settings": {
     "elderCare": "Cuidado com idosos",

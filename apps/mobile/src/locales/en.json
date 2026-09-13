@@ -329,7 +329,10 @@
     "biometricPrompt": "Authenticate to turn off the alarm",
     "needsDeviceAuthTitle": "Screen lock required",
     "needsDeviceAuthBody": "Guard Mode can only be turned off with your fingerprint or the device lock. Set up a screen lock in Android settings before enabling it.",
-    "confirmDisarm": "Authenticate to disarm Guard Mode"
+    "confirmDisarm": "Authenticate to disarm Guard Mode",
+    "graceTitle": "Sudden movement detected",
+    "graceBody": "If you just dropped it or it was a mistake, unlock now to cancel. After that the alarm fires and the screen locks.",
+    "graceCancel": "False alarm — cancel"
   },
   "settings": {
     "elderCare": "Elder care",

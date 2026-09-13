@@ -329,7 +329,10 @@
     "biometricPrompt": "Authentifiez-vous pour arrêter l’alarme",
     "needsDeviceAuthTitle": "Verrouillage d'écran requis",
     "needsDeviceAuthBody": "Le Mode Garde ne se désactive qu'avec votre empreinte ou le verrouillage de l'appareil. Configurez un verrouillage d'écran dans les paramètres Android avant de l'activer.",
-    "confirmDisarm": "Authentifiez-vous pour désarmer le Mode Garde"
+    "confirmDisarm": "Authentifiez-vous pour désarmer le Mode Garde",
+    "graceTitle": "Mouvement brusque détecté",
+    "graceBody": "En cas de chute ou d’erreur, déverrouillez maintenant pour annuler. Ensuite l’alarme se déclenche et l’écran se verrouille.",
+    "graceCancel": "Fausse alerte — annuler"
   },
   "settings": {
     "elderCare": "Aide aux aînés",

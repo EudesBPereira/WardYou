@@ -18,6 +18,16 @@ const KEEP_AWAKE_TAG = "wardyou-antifurto";
 // is synchronous and confirmed before this timer is even scheduled; see the
 // call site below.
 const LOCK_DELAY_MS = 1_200;
+// Janela de arrependimento antes de QUALQUER coisa acontecer. O gatilho e um
+// acelerometro: derrubar o telefone, jogar a mochila no banco do carro ou uma
+// freada brusca produzem o mesmo pico que um arranque de ladrao. Sem esta
+// janela, um tropeco vira sirene no maximo + tela travada + alerta de
+// emergencia para a familia inteira -- e um alarme falso desses custa caro
+// duas vezes: o susto agora, e a desconfianca no proximo alarme, que pode ser
+// real. 5s e curto o bastante para nao dar ao ladrao tempo util (ele nao sabe
+// a senha) e longo o bastante para o dono, que esta com o aparelho na mao,
+// cancelar.
+const GRACE_SECONDS = 5;
 
 export interface AntifurtoAlarmOverlayProps {
   visible: boolean;
@@ -59,6 +69,14 @@ export function AntifurtoAlarmOverlay({ visible, soundEnabled, onDismiss, onTrig
   const player = useAudioPlayer(SIREN_SOUND);
   const sosFiredRef = useRef(false);
   const lockTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const graceTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  // O alarme ja disparou nesta abertura? O efeito B depende de soundEnabled,
+  // entao sem esta trava alternar aquele toggle com o alarme tocando
+  // reiniciaria a sirene e reagendaria a trava de tela.
+  const alarmFiredRef = useRef(false);
+  // Segundos restantes da janela de arrependimento. Enquanto for > 0 nada
+  // disparou ainda: sem sirene, sem SOS e sem travar a tela.
+  const [graceLeft, setGraceLeft] = useState(GRACE_SECONDS);
   const [biometricAvailable, setBiometricAvailable] = useState(false);
 
   useEffect(() => {
@@ -78,12 +96,19 @@ export function AntifurtoAlarmOverlay({ visible, soundEnabled, onDismiss, onTrig
     };
   }, [visible]);
 
+  // Abertura e fechamento: roda a contagem regressiva, e limpa tudo na saida.
   useEffect(() => {
     if (!visible) {
       sosFiredRef.current = false;
+      alarmFiredRef.current = false;
+      setGraceLeft(GRACE_SECONDS);
       if (lockTimerRef.current) {
         clearTimeout(lockTimerRef.current);
         lockTimerRef.current = null;
+      }
+      if (graceTimerRef.current) {
+        clearInterval(graceTimerRef.current);
+        graceTimerRef.current = null;
       }
       if (Platform.OS === "android") {
         AppBlock.stopSiren();
@@ -92,15 +117,39 @@ export function AntifurtoAlarmOverlay({ visible, soundEnabled, onDismiss, onTrig
         // Back to a foreground-only audio session once the alarm is off.
         setAudioModeAsync({ shouldPlayInBackground: false }).catch(() => {});
       }
-      return;
+      return undefined;
+    }
+    // O aviso de "sem internet" aparece JA, durante a contagem: se o alerta
+    // nao vai conseguir sair, o dono precisa saber disso antes do barulho.
+    Network.getNetworkStateAsync()
+      .then((state) => setOffline(!(state.isConnected && state.isInternetReachable)))
+      .catch(() => setOffline(false));
+    setGraceLeft(GRACE_SECONDS);
+    graceTimerRef.current = setInterval(() => {
+      setGraceLeft((left) => (left <= 1 ? 0 : left - 1));
+    }, 1_000);
+    return () => {
+      if (graceTimerRef.current) {
+        clearInterval(graceTimerRef.current);
+        graceTimerRef.current = null;
+      }
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visible]);
+
+  // Efeito B: a janela acabou e ninguem cancelou -- agora sim dispara tudo.
+  // Ate aqui o aparelho nao fez barulho, nao travou e nao avisou ninguem.
+  useEffect(() => {
+    if (!visible || graceLeft > 0 || alarmFiredRef.current) return;
+    alarmFiredRef.current = true;
+    if (graceTimerRef.current) {
+      clearInterval(graceTimerRef.current);
+      graceTimerRef.current = null;
     }
     if (!sosFiredRef.current && onTriggerSos) {
       sosFiredRef.current = true;
       onTriggerSos();
     }
-    Network.getNetworkStateAsync()
-      .then((state) => setOffline(!(state.isConnected && state.isInternetReachable)))
-      .catch(() => setOffline(false));
     if (soundEnabled) {
       if (Platform.OS === "android") {
         // Synchronous native call — by the time this returns, the siren is
@@ -126,16 +175,19 @@ export function AntifurtoAlarmOverlay({ visible, soundEnabled, onDismiss, onTrig
       }
     }
     if (lockOnActivate && Platform.OS === "android") {
-      // The siren start above is synchronous and already confirmed by now —
-      // this delay is only to give the fire-and-forget SOS request time to
-      // actually leave the device before the lock screen potentially
-      // disrupts networking, NOT to wait for audio readiness anymore.
+      // A trava continua sendo parte do desenho -- so deixou de acontecer
+      // ANTES da janela de arrependimento. Travar durante a contagem gastaria
+      // justamente o tempo que a contagem existe para dar: o dono teria que
+      // desbloquear o aparelho para so entao cancelar, e os 5s viram 2.
+      // Depois da contagem o comportamento e o mesmo de antes, inclusive este
+      // atraso curto, que da ao pedido de SOS tempo de sair do aparelho antes
+      // de a tela travar.
       lockTimerRef.current = setTimeout(() => {
         AppBlock.lockScreen();
       }, LOCK_DELAY_MS);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [visible, soundEnabled]);
+  }, [visible, graceLeft, soundEnabled]);
 
   // A autenticacao do aparelho e a UNICA forma de desligar: so o dono passa por
   // ela, e o SO ja cai para PIN/padrao do aparelho se a digital falhar. Nao ha
@@ -152,13 +204,26 @@ export function AntifurtoAlarmOverlay({ visible, soundEnabled, onDismiss, onTrig
   return (
     <Modal visible={visible} animationType="fade" onRequestClose={() => {}}>
       <View className="flex-1 items-center justify-center gap-6 bg-danger-500 px-6">
-        <Ionicons name="alert-circle" size={64} color="#FFFFFF" />
+        <Ionicons name={graceLeft > 0 ? "time" : "alert-circle"} size={64} color="#FFFFFF" />
         <Text variant="h1" color="inverse" className="text-center">
-          {t("antifurto.alarmTitle")}
+          {graceLeft > 0 ? t("antifurto.graceTitle") : t("antifurto.alarmTitle")}
         </Text>
-        <Text variant="body" color="inverse" className="text-center opacity-90">
-          {t("antifurto.alarmBody")}
-        </Text>
+        {graceLeft > 0 ? (
+          <>
+            {/* O numero grande e o ponto: quem derrubou o telefone precisa
+                entender em meio segundo que da tempo de cancelar. */}
+            <Text variant="h1" color="inverse" className="text-center text-6xl">
+              {graceLeft}
+            </Text>
+            <Text variant="body" color="inverse" className="text-center opacity-90">
+              {t("antifurto.graceBody")}
+            </Text>
+          </>
+        ) : (
+          <Text variant="body" color="inverse" className="text-center opacity-90">
+            {t("antifurto.alarmBody")}
+          </Text>
+        )}
 
         {offline ? (
           <View className="w-full gap-2 rounded-2xl bg-black/20 p-4">
@@ -173,7 +238,7 @@ export function AntifurtoAlarmOverlay({ visible, soundEnabled, onDismiss, onTrig
         ) : null}
 
         <Button
-          label={t("antifurto.biometricUnlock")}
+          label={graceLeft > 0 ? t("antifurto.graceCancel") : t("antifurto.biometricUnlock")}
           variant="secondary"
           icon="finger-print"
           onPress={unlockWithBiometric}
