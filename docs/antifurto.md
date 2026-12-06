@@ -1,21 +1,35 @@
 # Modo Antifurto (SOS "Detecção de arrancada e corrida") — Design
 
-> Status: **Fase 1 implementada (2026-07-09)** — dissuasor 100% JS/Expo gerenciado,
-> sem código nativo. `tsc` limpo; **não validado em device real** (nenhum
-> físico/emulador disponível no ambiente onde foi implementado) — a sensibilidade
-> do acelerômetro (`THRESHOLD_G` em `useRushDetection.ts`) é um palpite que
-> precisa de calibração real antes de confiar nela. Fase 2 (Device Admin +
-> foreground service) continua **planejada, nenhuma linha nativa escrita**.
+> **Estado atual (2026-12-06) -- leia isto; o resto do documento e o design original
+> (Fase 1, 2026-07-09) e ficou como historico.**
 >
-> Arquivos: `src/stores/antifurto.ts` (armado/PIN/som, persistido via
-> SecureStore), `src/features/sos/useRushDetection.ts` (acelerômetro,
-> `expo-sensors`), `src/features/sos/AntifurtoAlarmOverlay.tsx` (tela cheia,
-> sirene sintetizada em `assets/sounds/siren.wav` — gerada localmente, sem
-> asset de terceiros — `expo-keep-awake`, checagem de rede via `expo-network`,
-> saída só com PIN), wired em `app/(tabs)/sos.tsx` ("Modo Guarda" na tela de
-> SOS). O botão "segurar" manual e a detecção de arrancada convergem no mesmo
-> `fireSos()`; a overlay evita duplicar o POST quando já foi o hold button que
-> disparou.
+> A deteccao e NATIVA (`AppBlockAntifurtoService.kt`, foreground service 24h com o Modo
+> Guarda armado; o detector JS `useRushDetection.ts` foi aposentado). Cadeia no disparo:
+>
+> 1. **Deteccao**: acelerometro wake-up (ou comum + wakelock parcial quando o aparelho nao tem
+>    wake-up -- caso do aparelho de QA Android 14, custo de bateria alto). Limiar e confirmacao
+>    em `THRESHOLD_G`/`CONFIRM_*`; **calibracao com arranque e corrida reais pendente** (o
+>    valor atual so foi validado com sacudida deliberada). Heartbeat re-registra o sensor mudo.
+> 2. **Sirene** (`AppBlockSirenPlayer`): janela de 5s para cancelar, STREAM_ALARM no maximo com
+>    reassercao, reinicio se o player cair, volume do dono restaurado ao parar.
+> 3. **SOS nativo** (`AppBlockAntifurtoRemote.kt`): o proprio servico chama
+>    `POST /api/v1/sos/antifurto/trigger` com um token restrito (aud `WardYou.Antifurto`, 30
+>    dias, entregue pelo JS em `features/sos/antifurtoRemote.ts`), antes da trava, com
+>    retentativas; depois `POST /sos/antifurto/location` a cada 20s por ate 30 min. Posicao
+>    continua depende de "localizacao o tempo todo" concedida.
+> 4. **App acordado** por full-screen intent (best-effort) -- o SOS pelo JS deduplica no servidor.
+> 5. **Trava de tela** via Device Admin (`lockNow`), 1,2s apos o disparo; resultado conferido
+>    pelo keyguard e logado. O pedido de ativacao do admin foi corrigido em 2026-12-06 (antes
+>    a tela do sistema fechava sozinha: `Cannot start ADD_DEVICE_ADMIN as a new task`).
+> 6. 30s sem re-disparo apos um disparo confirmado.
+>
+> Limites comunicados ao usuario: Termos secao 10 e nota na tela de SOS (furto sem movimento
+> brusco pode nao disparar; o Android nao deixa impedir o desligamento; silencio total pode
+> calar o alarme). Logs: `adb logcat -s wardyou-antifurto`.
+>
+> Abertos: calibracao do modelo de deteccao com dado real (arranque/corrida/queda); modo
+> "mesa/carregando"; cancelar na janela de 5s sem autenticacao (hoje protegido pelo keyguard);
+> receiver de `LOCKED_BOOT_COMPLETED`.
 
 ## 1. Problema / história de uso
 
@@ -142,8 +156,9 @@ Etapa nativa dedicada (afeta o build do APK):
 ## 6. O que este recurso NÃO vai alegar fazer
 
 - **Não liga a internet móvel** (impossível — §3.1). Só detecta e orienta.
-- **Não trava o aparelho de verdade na Fase 1** (só dissuade — §3.2).
-- **Não monitora com o app fechado na Fase 1** (só em foreground — §3.3).
+- **Não impede o desligamento** do aparelho nem o modo de silêncio total do sistema.
+- **Não garante detectar** um furto sem movimento brusco (bolsa, bolso, mesa).
+- Nada de "sem impacto na bateria": não foi medido, e no caminho com wakelock o custo é alto.
 
 ## 7. Decisões em aberto
 
