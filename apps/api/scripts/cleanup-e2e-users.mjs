@@ -7,10 +7,20 @@
 import { PrismaClient } from "@prisma/client";
 
 const prisma = new PrismaClient();
-const users = await prisma.users.findMany({
-  where: { Email: { endsWith: "@test.local" } },
-  select: { Id: true, Email: true },
-});
+// Contas dos APARELHOS de teste (QA_*_EMAIL no .env.local) tambem sao
+// @test.local, mas NAO sao descartaveis: o telefone esta logado nelas. Em
+// 2026-12-06 esta limpeza apagou a conta do aparelho do responsavel no meio de
+// um teste. Toda variavel QA_*_EMAIL fica de fora.
+const protegidos = Object.entries(process.env)
+  .filter(([k, v]) => /^QA_.*_EMAIL$/.test(k) && v)
+  .map(([, v]) => v.trim().toLowerCase());
+const users = (
+  await prisma.users.findMany({
+    where: { Email: { endsWith: "@test.local" } },
+    select: { Id: true, Email: true },
+  })
+).filter((u) => !protegidos.includes(u.Email.toLowerCase()));
+if (protegidos.length) console.log(`preservando ${protegidos.length} conta(s) de aparelho (QA_*_EMAIL)`);
 if (users.length === 0) {
   console.log("no e2e users found — nothing to clean");
   process.exit(0);
