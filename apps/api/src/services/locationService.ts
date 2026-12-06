@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { prisma } from "../db.js";
 import { AppError } from "../lib/errors.js";
-import { STATUS, ROLE, mapMember } from "./familyService.js";
+import { STATUS, ROLE, mapMember, presence } from "./familyService.js";
 import { canShareForRole } from "./consentService.js";
 import { evaluateLocation } from "./zoneService.js";
 import { emitToFamily } from "../realtime.js";
@@ -203,6 +203,10 @@ export async function getFamilyMap(userId: string) {
         ...base,
         // O rotulo ("Rua X, Bairro") e localizacao: segue o mesmo portao.
         lastLocationLabel: canViewLocation ? base.lastLocationLabel : null,
+        // Bateria tambem (ver redactLocationLabels): o toggle proprio dela nunca
+        // controlou nada. Status recalculado para "alerta" nao vazar bateria baixa.
+        batteryLevel: canViewLocation ? base.batteryLevel : null,
+        status: canViewLocation ? base.status : presence(m.LastSeenAt, null),
         latitude: show ? loc!.Latitude : null,
         longitude: show ? loc!.Longitude : null,
         accuracyMeters: show ? loc!.AccuracyMeters : null,
@@ -220,7 +224,15 @@ export async function getFamilyMap(userId: string) {
  * revogou o compartilhamento seguia com o endereco visivel na lista.
  */
 export async function redactLocationLabels<
-  T extends { userId: string | null; familyId: string; lastLocationLabel: string | null; role: string },
+  T extends {
+    userId: string | null;
+    familyId: string;
+    lastLocationLabel: string | null;
+    role: string;
+    batteryLevel?: number | null;
+    status?: string;
+    lastSeenAt?: string | null;
+  },
 >(
   viewerId: string,
   members: T[],
@@ -228,7 +240,8 @@ export async function redactLocationLabels<
   const cache = new Map<string, boolean>();
   const out: T[] = [];
   for (const m of members) {
-    if (!m.lastLocationLabel || !m.userId || m.userId === viewerId) {
+    // Nada de localizacao nem bateria a esconder, ou e o proprio: passa.
+    if ((!m.lastLocationLabel && m.batteryLevel == null) || !m.userId || m.userId === viewerId) {
       out.push(m);
       continue;
     }
@@ -238,7 +251,22 @@ export async function redactLocationLabels<
       can = await canShareForRole(m.familyId, m.userId, ROLE[m.role as keyof typeof ROLE] ?? null, "LocationSharing");
       cache.set(key, can);
     }
-    out.push(can ? m : { ...m, lastLocationLabel: null });
+    // Bateria segue o portao da localizacao (2026-12-06): havia um consentimento
+    // "Nivel de bateria" na tela que NAO controlava nada -- a bateria saia para a
+    // familia com ele desligado. Sem posicao, sem bateria; e o status "alert"
+    // (bateria baixa) volta a ser so online/offline para nao vazar o nivel.
+    out.push(
+      can
+        ? m
+        : {
+            ...m,
+            lastLocationLabel: null,
+            ...(m.batteryLevel !== undefined ? { batteryLevel: null } : {}),
+            ...(m.status === "alert"
+              ? { status: presence(m.lastSeenAt ? new Date(m.lastSeenAt) : null, null) }
+              : {}),
+          },
+    );
   }
   return out;
 }

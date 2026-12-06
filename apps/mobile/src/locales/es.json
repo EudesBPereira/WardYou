@@ -611,7 +611,7 @@
     "types": {
       "LocationSharing": {
         "title": "Compartir ubicación",
-        "body": "Permite que tu familia vea tu ubicación todo el tiempo, incluso con la app cerrada. Está desactivado hasta que lo actives y puedes desactivarlo cuando quieras."
+        "body": "Permite que tu familia vea tu ubicación y el nivel de batería del dispositivo todo el tiempo, incluso con la app cerrada. Está desactivado hasta que lo actives y puedes desactivarlo cuando quieras."
       },
       "PreciseLocation": {
         "title": "Ubicación precisa",
@@ -1436,6 +1436,11 @@
         "title": "La batería está restringiendo la app",
         "body": "El sistema puede cerrar la protección en segundo plano para ahorrar batería.",
         "oemHint": "Elige “Sin restricciones” en la pantalla que se abra"
+      },
+      "hibernation": {
+        "title": "Android puede pausar WardYou",
+        "body": "Si la app pasa unos meses sin abrirse, Android le quita los permisos y las alertas de SOS dejan de llegar.",
+        "oemHint": "Desactiva “Pausar actividad de la app si no se usa”"
       },
       "overlay": {
         "title": "Superposición desactivada",

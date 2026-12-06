@@ -17,14 +17,15 @@ export type ConsentTypeName =
   | "HealthData";
 
 // Only the consents that actually gate behaviour in the current backend are
-// surfaced. LocationSharing (map/device visibility) + BatteryStatus (battery on
-// map) drive real gating; SosReceive (family emergency alerts) and DataAccess
+// surfaced. LocationSharing gates map/device visibility AND the battery level
+// (BatteryStatus was listed here as "battery on map" but never gated anything:
+// the battery reached the family with it off -- removed 2026-12-06, the battery
+// now follows the location gate in the API); SosReceive (family emergency alerts) and DataAccess
 // (LGPD data processing) are kept for product/legal reasons. The dead ones
 // (PreciseLocation → device-level, LiveLocation/DeviceStatus/Notifications →
 // not ported to the Node stack) are hidden to avoid redundant, no-op switches.
 export const CONSENT_TYPES: ConsentTypeName[] = [
   "LocationSharing",
-  "BatteryStatus",
   "SosReceive",
   "DataAccess",
 ];

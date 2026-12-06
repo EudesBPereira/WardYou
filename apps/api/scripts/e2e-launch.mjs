@@ -80,11 +80,15 @@ const okAdult = await api(`/api/v1/families/${familyId}/members/${rowOf(adult).i
 check("aprovar adulto como membro", okAdult.status === 200);
 
 // --- 3. Localizacao de ADULTO e opt-in (D4)
-await api("/api/v1/locations", { method: "POST", token: adult.token, body: { latitude: -23.55, longitude: -46.63, accuracyMeters: 10 } });
+await api("/api/v1/locations", { method: "POST", token: adult.token, body: { latitude: -23.55, longitude: -46.63, accuracyMeters: 10, batteryLevel: 9, locationLabel: "Rua E2E" } });
 const mapOf = async () => (await api("/api/v1/families/map", { token: admin.token })).json ?? [];
+const membersOf = async () => (await api("/api/v1/families/members", { token: admin.token })).json ?? [];
 const adultPin = (map) => map.find((m) => m.userId === adult.userId);
 let map = await mapOf();
 check("adulto SEM aceite nao aparece no mapa", adultPin(map) && adultPin(map).latitude == null, JSON.stringify(adultPin(map)?.latitude));
+check("...nem a bateria dele (mapa)", adultPin(map)?.batteryLevel == null && adultPin(map)?.status !== "alert", JSON.stringify({ b: adultPin(map)?.batteryLevel, s: adultPin(map)?.status }));
+let adultRow = (await membersOf()).find((m) => m.userId === adult.userId);
+check("...nem bateria/rotulo/alerta na lista de membros", adultRow && adultRow.batteryLevel == null && adultRow.lastLocationLabel == null && adultRow.status !== "alert", JSON.stringify(adultRow ?? null).slice(0, 200));
 
 const thirdParty = await api(`/api/v1/families/${familyId}/members/${adult.userId}/consent`, {
   method: "POST", token: admin.token, body: { type: "LocationSharing", version: "e2e" },
@@ -98,11 +102,19 @@ check("adulto aceita compartilhar a propria localizacao", [200, 201, 204].includ
 await api("/api/v1/locations", { method: "POST", token: adult.token, body: { latitude: -23.56, longitude: -46.64, accuracyMeters: 10 } });
 map = await mapOf();
 check("adulto COM aceite aparece no mapa", adultPin(map)?.latitude != null);
+check("...com a bateria", adultPin(map)?.batteryLevel === 9, String(adultPin(map)?.batteryLevel));
 
 const revoke = await api("/api/v1/consents/LocationSharing/revoke", { method: "POST", token: adult.token, body: {} });
 check("adulto revoga", [200, 201, 204].includes(revoke.status));
 map = await mapOf();
 check("revogacao do titular vence: some do mapa", adultPin(map)?.latitude == null);
+adultRow = (await membersOf()).find((m) => m.userId === adult.userId);
+check("...e a bateria some da lista de membros", adultRow?.batteryLevel == null, String(adultRow?.batteryLevel));
+
+// Crianca coberta pelo consentimento parental: o responsavel CONTINUA vendo a bateria.
+await api("/api/v1/locations", { method: "POST", token: child.token, body: { latitude: -23.58, longitude: -46.66, accuracyMeters: 10, batteryLevel: 31 } });
+const childRow = (await membersOf()).find((m) => m.userId === child.userId);
+check("responsavel ve a bateria da crianca", childRow?.batteryLevel === 31, String(childRow?.batteryLevel));
 
 // --- 4. Crianca nao desliga a propria localizacao (D11)
 const childRevoke = await api("/api/v1/consents/LocationSharing/revoke", { method: "POST", token: child.token, body: {} });
