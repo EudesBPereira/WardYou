@@ -539,7 +539,8 @@
   "antifurto": {
     "title": "Modo antifurto",
     "armTitle": "Modo Guarda",
-    "armSubtitle": "Detecta arrancada/corrida, dispara alarme e bloqueia a tela",
+    "armSubtitle": "Toca o alarme e trava a tela quando detecta um arranque brusco",
+    "limitsNote": "Um furto sem movimento brusco pode não ser detectado, e o aparelho ainda pode ser desligado. O antifurto reduz o risco, mas não impede o furto. <terms>Saiba mais nos Termos</terms>",
     "alarmTitle": "Alarme ativado",
     "alarmBody": "Movimento brusco detectado. Enviando o alerta à sua família…",
     "offlineTitle": "Sem conexão",

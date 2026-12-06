@@ -144,15 +144,29 @@ colaborar com as autoridades nos termos da lei.
 
 ## 10. Antifurto
 
-1. Quando você **arma** o antifurto, movimentos bruscos do aparelho podem disparar o alarme. O
-   alarme pode **disparar por engano** (por exemplo, se o aparelho cair). Por isso existe uma janela
-   de alguns segundos para cancelar.
-2. O alarme toca em **volume alto** e reproduz uma mensagem de voz. Use com bom senso, respeite o
-   sossego alheio e não o use para constranger terceiros.
-3. A trava de tela depende da **acessibilidade** ligada. O Android não permite bloquear as teclas
-   físicas de volume, e o aparelho pode ser desligado. **O antifurto reduz o risco, mas não impede
-   o furto** e não garante a recuperação do aparelho.
-4. **Em caso de furto ou roubo, procure a polícia.** Não tente recuperar o aparelho por conta
+1. **Como funciona.** Com o antifurto **armado**, o app observa o sensor de movimento do aparelho.
+   Ao identificar um movimento brusco e sustentado, típico de um arranque, ele dá alguns segundos
+   para você cancelar (se foi engano) e então toca o alarme, trava a tela e avisa a sua família.
+2. **O que ele pode não detectar.** A detecção depende do movimento. Um furto **sem movimento
+   brusco** (por exemplo, o aparelho retirado com cuidado de uma bolsa, de um bolso ou de uma mesa)
+   pode não disparar o alarme. O alarme também pode **disparar por engano** (por exemplo, se o
+   aparelho cair); por isso existe a janela para cancelar.
+3. **Do que ele depende.** Cada parte do antifurto depende de condições do seu aparelho, que o app
+   mostra na tela inicial:
+   - a **trava de tela** depende da proteção de **administrador do dispositivo** ativada no app e
+     de um bloqueio de tela (PIN, padrão ou biometria) configurado no Android;
+   - o **aviso à família** depende de conexão com a internet, de você estar numa família no
+     WardYou e das permissões do app;
+   - a **detecção com o app fechado** depende de o Android não restringir o app (economia de
+     bateria e personalizações de alguns fabricantes podem encerrá-lo).
+4. **Limites do próprio Android.** O alarme toca em **volume alto**, no canal de alarme do
+   aparelho, e reproduz uma mensagem de voz; ao parar, o volume de alarme volta ao que estava. O
+   Android **não permite** impedir que o aparelho seja **desligado**, e alguns modos de silêncio
+   total do sistema podem calar o alarme. Use com bom senso, respeite o sossego alheio e não o use
+   para constranger terceiros.
+5. **O antifurto reduz o risco, mas não impede o furto** e não garante a recuperação do aparelho.
+   Confira de tempos em tempos, na tela inicial, se a proteção está completa.
+6. **Em caso de furto ou roubo, procure a polícia.** Não tente recuperar o aparelho por conta
    própria.
 
 ## 11. Controle parental: limites técnicos

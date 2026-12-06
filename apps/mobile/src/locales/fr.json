@@ -539,7 +539,8 @@
   "antifurto": {
     "title": "Mode antivol",
     "armTitle": "Mode Garde",
-    "armSubtitle": "Détecte un arrachage/une course, déclenche l’alarme et verrouille l’écran",
+    "armSubtitle": "Déclenche l’alarme et verrouille l’écran quand il détecte un arrachage brusque",
+    "limitsNote": "Un vol sans mouvement brusque peut ne pas être détecté, et le téléphone peut toujours être éteint. L’antivol réduit le risque mais n’empêche pas le vol. <terms>En savoir plus dans les Conditions</terms>",
     "alarmTitle": "Alarme déclenchée",
     "alarmBody": "Mouvement brusque détecté. Envoi de l'alerte à votre famille…",
     "offlineTitle": "Pas de connexion",

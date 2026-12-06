@@ -29,6 +29,7 @@ import type { SosEventDto } from "@/services/api/types";
 import { useAntifurtoStore } from "@/stores/antifurto";
 import { hasNativeTriggerGrant } from "@/features/sos/nativeTriggerGrant";
 import { useRushDetection } from "@/features/sos/useRushDetection";
+import { LegalLinkedText } from "@/features/legal/LinkedText";
 import { AntifurtoAlarmOverlay } from "@/features/sos/AntifurtoAlarmOverlay";
 
 // Quanto o alerta espera pelo GPS antes de sair sem ele. Curto de proposito:
@@ -440,6 +441,11 @@ export default function SosScreen() {
               <Ionicons name="chevron-forward" size={18} color={colors["ink-subtle"]} />
             </Card>
           ) : null}
+
+          {/* Informacao NO MOMENTO DO USO (CDC art. 6, III e 31), nao so nos
+              Termos: o que o antifurto pode nao pegar e o que o Android nao
+              deixa impedir. Mesmo conteudo da secao 10 dos Termos. */}
+          <LegalLinkedText i18nKey="antifurto.limitsNote" variant="caption" color="inverse" className="mt-3 opacity-70" />
         </>
       ) : null}
 

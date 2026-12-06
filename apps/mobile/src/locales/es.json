@@ -539,7 +539,8 @@
   "antifurto": {
     "title": "Modo antirrobo",
     "armTitle": "Modo Guardia",
-    "armSubtitle": "Detecta un tirón/carrera, dispara la alarma y bloquea la pantalla",
+    "armSubtitle": "Suena la alarma y bloquea la pantalla cuando detecta un tirón brusco",
+    "limitsNote": "Un robo sin movimiento brusco puede no detectarse, y el teléfono aún puede apagarse. El antirrobo reduce el riesgo, pero no impide el robo. <terms>Más información en los Términos</terms>",
     "alarmTitle": "Alarma activada",
     "alarmBody": "Se detectó un movimiento brusco. Enviando la alerta a tu familia…",
     "offlineTitle": "Sin conexión",

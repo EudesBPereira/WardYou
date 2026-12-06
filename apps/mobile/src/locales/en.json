@@ -539,7 +539,8 @@
   "antifurto": {
     "title": "Anti-theft mode",
     "armTitle": "Guard mode",
-    "armSubtitle": "Detects a snatch/run, fires the alarm and locks the screen",
+    "armSubtitle": "Sounds the alarm and locks the screen when it detects a sudden snatch",
+    "limitsNote": "A theft without sudden movement may not be detected, and the phone can still be switched off. Anti-theft lowers the risk but doesn't prevent theft. <terms>Learn more in the Terms</terms>",
     "alarmTitle": "Alarm triggered",
     "alarmBody": "Sudden movement detected. Sending the alert to your family…",
     "offlineTitle": "No connection",
