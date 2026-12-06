@@ -3,8 +3,9 @@ import { prisma } from "../db.js";
 import { env } from "../env.js";
 import { AppError } from "../lib/errors.js";
 import { writeAudit } from "./auditService.js";
-import { emitToUser, emitToUsers } from "../realtime.js";
+import { emitToUser, emitToUsers, joinUserToFamilyRoom, removeUserFromFamilyRoom } from "../realtime.js";
 import { pushToUser, pushToUsers } from "./pushService.js";
+import { inviteCodeFailures } from "../lib/rateLimit.js";
 
 // Family member enums (ints in the DB, legacy EF values).
 export const ROLE = { admin: 0, guardian: 1, member: 2, child: 3, elder: 4, dependent: 5 } as const;
@@ -230,8 +231,10 @@ export async function listMyFamilies(userId: string) {
 }
 
 export async function getFamily(userId: string, familyId: string) {
+  // So membro ATIVO le a familia: quem so tem o codigo de convite (pendente de
+  // aprovacao) nao pode listar membros nem posicoes.
   const membership = await prisma.family_members.findFirst({
-    where: { FamilyId: familyId, UserId: userId, Status: { not: STATUS.disabled } },
+    where: { FamilyId: familyId, UserId: userId, Status: STATUS.active },
     select: { Id: true },
   });
   if (!membership) throw new AppError("FamilyNotFound", "Família não encontrada para o usuário.", 404);
@@ -279,6 +282,7 @@ export async function joinFamily(userId: string, inviteCode: string, role?: stri
   const user = await requireUser(userId);
   if (!inviteCode?.trim()) throw new AppError("ValidationError", "Informe um código de convite válido.");
 
+  inviteCodeFailures.assertAllowed(userId);
   const requestedRole = roleToInt(role);
   // A self-service join may only declare a dependent/member role — management
   // roles (admin/guardian) must be granted by an existing admin, never
@@ -302,7 +306,11 @@ export async function joinFamily(userId: string, inviteCode: string, role?: stri
     familyId = invite.FamilyId;
   } else {
     const family = await prisma.families.findFirst({ where: { InviteCode: code }, select: { Id: true } });
-    if (!family) throw new AppError("FamilyNotFound", "Nenhuma família foi encontrada para o código informado.", 404);
+    if (!family) {
+      // Brute force do codigo permanente de 8 caracteres: conta so os erros.
+      inviteCodeFailures.hit(userId);
+      throw new AppError("FamilyNotFound", "Nenhuma família foi encontrada para o código informado.", 404);
+    }
     familyId = family.Id;
   }
 
@@ -399,6 +407,7 @@ export async function approveMember(adminUserId: string, familyId: string, membe
   // screen (or the onboarding one) — nudge it to refetch /profile/me so it flips
   // into the right mode immediately instead of waiting for a restart.
   if (updated.UserId) {
+    joinUserToFamilyRoom(updated.UserId, familyId);
     emitToUser(updated.UserId, "MembershipApproved", { familyId });
     pushToUser(updated.UserId, {
       title: "Entrada aprovada",
@@ -554,5 +563,7 @@ export async function rejectMember(adminUserId: string, familyId: string, member
     data: { Status: STATUS.disabled },
     include: { users: { select: { FullName: true, AvatarUrl: true } } },
   });
+  // Sockets ja conectados continuariam na sala ate reconectar.
+  if (updated.UserId) removeUserFromFamilyRoom(updated.UserId, familyId);
   return mapMember(updated);
 }

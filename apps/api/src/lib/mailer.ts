@@ -16,7 +16,8 @@ export interface MailMessage {
 export async function sendEmail(msg: MailMessage): Promise<boolean> {
   if (!env.ACS_CONNECTION_STRING || !env.MAIL_FROM) {
     console.warn(`[mailer] ACS not configured — email to ${msg.to} not sent. Subject: ${msg.subject}`);
-    console.warn(`[mailer] (dev) body:\n${msg.text}`);
+    // O corpo carrega o link de redefinicao (token = chave da conta): so em dev.
+    if (process.env.NODE_ENV !== "production") console.warn(`[mailer] (dev) to ${msg.to} body:\n${msg.text}`);
     return false;
   }
   try {

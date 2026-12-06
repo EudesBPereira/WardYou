@@ -118,7 +118,7 @@ function ensure(id: string | undefined): string {
 /** Manager (admin/guardian) membership + the child membership in a shared family. */
 async function requireTutorChild(tutorUserId: string, childUserId: string) {
   const managerMemberships = await prisma.family_members.findMany({
-    where: { UserId: tutorUserId, Role: { in: [...MANAGEMENT_ROLES] } },
+    where: { UserId: tutorUserId, Role: { in: [...MANAGEMENT_ROLES] }, Status: STATUS.active },
   });
   if (managerMemberships.length === 0) {
     throw new AppError("Forbidden", "O usuário autenticado não possui permissão de tutor.", 403);
@@ -258,7 +258,7 @@ async function mapPolicyFull(p: PolicyRow) {
 
 export async function getChildren(userId: string) {
   const managed = await prisma.family_members.findMany({
-    where: { UserId: userId, Role: { in: [...MANAGEMENT_ROLES] } },
+    where: { UserId: userId, Role: { in: [...MANAGEMENT_ROLES] }, Status: STATUS.active },
     select: { FamilyId: true },
   });
   const familyIds = [...new Set(managed.map((m) => m.FamilyId))];
@@ -322,7 +322,7 @@ async function resolveDefaultManager(childUserId: string): Promise<string> {
   });
   const familyIds = [...new Set(childMemberships.map((m) => m.FamilyId))];
   const tutor = await prisma.family_members.findFirst({
-    where: { FamilyId: { in: familyIds }, UserId: { not: null }, Role: { in: [...MANAGEMENT_ROLES] } },
+    where: { FamilyId: { in: familyIds }, UserId: { not: null }, Role: { in: [...MANAGEMENT_ROLES] }, Status: STATUS.active },
     orderBy: { JoinedAt: "asc" },
   });
   if (!tutor?.UserId) throw new AppError("ParentalManagerNotFound", "Nenhum tutor responsável foi encontrado.", 404);
@@ -1025,7 +1025,7 @@ async function getTutorsForChild(childUserId: string): Promise<string[]> {
   const familyIds = [...new Set(childMemberships.map((m) => m.FamilyId))];
   if (familyIds.length === 0) return [];
   const tutors = await prisma.family_members.findMany({
-    where: { FamilyId: { in: familyIds }, UserId: { not: null }, Role: { in: [...MANAGEMENT_ROLES] } },
+    where: { FamilyId: { in: familyIds }, UserId: { not: null }, Role: { in: [...MANAGEMENT_ROLES] }, Status: STATUS.active },
     orderBy: { JoinedAt: "asc" },
     select: { UserId: true },
   });
@@ -1172,7 +1172,7 @@ export async function decideAppAccess(
 
 async function getManagedChildIds(userId: string): Promise<string[]> {
   const managed = await prisma.family_members.findMany({
-    where: { UserId: userId, Role: { in: [...MANAGEMENT_ROLES] } },
+    where: { UserId: userId, Role: { in: [...MANAGEMENT_ROLES] }, Status: STATUS.active },
     select: { FamilyId: true },
   });
   const familyIds = [...new Set(managed.map((m) => m.FamilyId))];
@@ -1578,7 +1578,7 @@ function mapCompletion(c: CompletionRow, t: TaskRow) {
 
 async function assertManagerOfChild(managerId: string, childUserId: string) {
   const managerFamilies = await prisma.family_members.findMany({
-    where: { UserId: managerId, Role: { in: [...MANAGEMENT_ROLES] } },
+    where: { UserId: managerId, Role: { in: [...MANAGEMENT_ROLES] }, Status: STATUS.active },
     select: { FamilyId: true },
   });
   const familyIds = [...new Set(managerFamilies.map((m) => m.FamilyId))];

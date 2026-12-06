@@ -10,6 +10,8 @@ import { sendEmail } from "../lib/mailer.js";
 import { resetPasswordEmail, resetPage, resetResultPage } from "../lib/resetTemplates.js";
 import * as authService from "../services/authService.js";
 import { writeAudit } from "../services/auditService.js";
+import { AppError } from "../lib/errors.js";
+import { loginFailures, forgotPasswordRequests, registrations } from "../lib/rateLimit.js";
 
 const APP_AUTH_CALLBACK = "wardyou://auth/callback";
 const GOOGLE_AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth";
@@ -62,7 +64,7 @@ const registerSchema = z.object({
 });
 
 const refreshSchema = z.object({ refreshToken: z.string().min(1) });
-const logoutSchema = z.object({ refreshToken: z.string().min(1) });
+const logoutSchema = z.object({ refreshToken: z.string().min(1), deviceId: z.string().uuid().optional() });
 const registerDeviceSchema = z.object({
   deviceName: z.string().min(1),
   platform: z.string().min(1),
@@ -78,7 +80,10 @@ function buildAuthResponse(
   const { user } = result;
   const accessToken = app.jwt.sign(
     { sub: user.Id, email: user.Email, name: user.FullName },
-    { expiresIn: `${env.ACCESS_TOKEN_MINUTES}m` },
+    // iss/aud AQUI e nao so no registro do plugin: opcoes por chamada SUBSTITUEM
+    // as do plugin (@fastify/jwt: `options || defaultOptions`), entao antes o
+    // token saia sem iss/aud e o allowedIss/allowedAud do verify nao validava nada.
+    { expiresIn: `${env.ACCESS_TOKEN_MINUTES}m`, iss: env.JWT_ISSUER, aud: env.JWT_AUDIENCE },
   );
   return {
     userId: user.Id,
@@ -96,7 +101,18 @@ export async function registerAuthRoutes(app: FastifyInstance) {
   app.post("/login", async (request, reply) => {
     const parsed = loginSchema.safeParse(request.body);
     if (!parsed.success) return reply.code(400).send({ message: "Payload de login inválido." });
-    const result = await authService.login(parsed.data);
+    // Anti brute force por E-MAIL (nao por IP -- ver lib/rateLimit.ts). So falhas
+    // contam; um login correto zera o contador.
+    const limiterKey = parsed.data.email.trim().toLowerCase();
+    loginFailures.assertAllowed(limiterKey);
+    let result;
+    try {
+      result = await authService.login(parsed.data);
+    } catch (err) {
+      if (err instanceof AppError && err.status === 401) loginFailures.hit(limiterKey);
+      throw err;
+    }
+    loginFailures.reset(limiterKey);
     await writeAudit({ actorUserId: result.user.Id, action: "UserLoggedIn", sourceType: "Auth", targetUserId: result.user.Id });
     return reply.send(buildAuthResponse(app, result));
   });
@@ -104,6 +120,8 @@ export async function registerAuthRoutes(app: FastifyInstance) {
   app.post("/register", async (request, reply) => {
     const parsed = registerSchema.safeParse(request.body);
     if (!parsed.success) return reply.code(400).send({ message: "Payload de cadastro inválido." });
+    registrations.assertAllowed("global", "Muitos cadastros em pouco tempo. Tente de novo em instantes.");
+    registrations.hit("global");
     const result = await authService.register(parsed.data);
     await writeAudit({ actorUserId: result.user.Id, action: "UserRegistered", sourceType: "Auth", targetUserId: result.user.Id });
     return reply.code(201).send(buildAuthResponse(app, result));
@@ -119,7 +137,7 @@ export async function registerAuthRoutes(app: FastifyInstance) {
   app.post("/logout", { preHandler: app.authenticate }, async (request, reply) => {
     const parsed = logoutSchema.safeParse(request.body);
     if (!parsed.success) return reply.code(400).send({ message: "Refresh token inválido." });
-    await authService.logout(request.user.sub, parsed.data.refreshToken);
+    await authService.logout(request.user.sub, parsed.data.refreshToken, parsed.data.deviceId);
     return reply.code(204).send();
   });
 
@@ -141,7 +159,12 @@ export async function registerAuthRoutes(app: FastifyInstance) {
   app.post("/forgot-password", async (request, reply) => {
     const parsed = forgotSchema.safeParse(request.body);
     if (!parsed.success) return reply.code(400).send({ message: "E-mail inválido." });
-    const user = await authService.findActiveUserByEmail(parsed.data.email);
+    // Teto por e-mail: 3/h. Estourou => mesma resposta 200 de sempre (nao revela
+    // nada), mas nao dispara outro e-mail.
+    const forgotKey = parsed.data.email.trim().toLowerCase();
+    const throttled = forgotPasswordRequests.remaining(forgotKey) <= 0;
+    forgotPasswordRequests.hit(forgotKey);
+    const user = throttled ? null : await authService.findActiveUserByEmail(parsed.data.email);
     if (user) {
       const token = createResetToken(user.Id);
       const link = `${apiBase(request)}/api/v1/auth/reset-password?token=${token}`;
@@ -265,7 +288,11 @@ async function exchangeGoogleCode(code: string, redirectUri: string): Promise<{ 
     headers: { authorization: `Bearer ${tokens.access_token}` },
   });
   if (!userRes.ok) throw new Error(`google userinfo failed: ${userRes.status}`);
-  const info = (await userRes.json()) as { email?: string; name?: string; picture?: string };
+  const info = (await userRes.json()) as { email?: string; email_verified?: boolean; name?: string; picture?: string };
   if (!info.email) throw new Error("google userinfo returned no email");
+  // E-mail NAO verificado nao prova posse: sem esta checagem, quem cria uma conta
+  // Google com o e-mail de outra pessoa entraria na conta WardYou dela (o
+  // find-or-create casa por e-mail).
+  if (info.email_verified === false) throw new Error("google email not verified");
   return { email: info.email, name: info.name ?? info.email, picture: info.picture ?? null };
 }

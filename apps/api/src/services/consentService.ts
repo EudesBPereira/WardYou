@@ -247,7 +247,7 @@ export async function revoke(userId: string, type: string) {
 
 async function requireMembership(familyId: string, userId: string, management: boolean) {
   const m = await prisma.family_members.findFirst({
-    where: { FamilyId: familyId, UserId: userId, Status: { not: STATUS_DISABLED } },
+    where: { FamilyId: familyId, UserId: userId, Status: STATUS.active },
   });
   if (!m) throw new AppError("FamilyNotFound", "Família não encontrada para o usuário.", 404);
   if (management && !MANAGEMENT_ROLES.has(m.Role)) {

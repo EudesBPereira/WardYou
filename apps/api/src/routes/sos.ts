@@ -7,6 +7,7 @@ import { emitToFamily, emitToUser, emitToUsers } from "../realtime.js";
 import { AUDIT_ACTION, writeAudit } from "../services/auditService.js";
 import { pushToUsers } from "../services/pushService.js";
 import { MANAGEMENT_ROLES, DEPENDENT_ROLES, whoReceivesFamilySos } from "../services/consentService.js";
+import { withKeyedLock } from "../lib/keyedLock.js";
 
 const MEMBER_ACTIVE = 1; // FamilyMemberStatus.Active
 
@@ -55,6 +56,20 @@ export function classifySosForLazySweep(ageMs: number): SosLazySweepAction {
   if (ageMs >= SOS_UNACK_TTL_MS) return "expire";
   if (ageMs >= SOS_REMINDER_AT_MS) return "remind";
   return "none";
+}
+
+/**
+ * Janela em que um segundo disparo do MESMO usuario e tratado como repeticao do
+ * primeiro. Sem janela, um SOS ja RECONHECIDO e nunca encerrado (nada o expira:
+ * so os nao reconhecidos vencem) bloqueava para sempre qualquer SOS futuro da
+ * pessoa -- o servidor devolvia o antigo e a familia nao recebia push algum.
+ * Dez minutos cobrem a rajada de remontagem/antifurto que motivou a deduplicacao
+ * e ainda deixam um pedido de socorro novo ser, de fato, um alerta novo.
+ */
+export const SOS_DEDUP_WINDOW_MS = 10 * 60_000;
+
+export function isDuplicateSosTrigger(openTriggeredAt: Date, now: Date): boolean {
+  return now.getTime() - openTriggeredAt.getTime() < SOS_DEDUP_WINDOW_MS;
 }
 
 const triggerSchema = z.object({
@@ -161,9 +176,22 @@ export async function registerSosRoutes(app: FastifyInstance) {
   app.post("/", { preHandler: app.authenticate }, async (request, reply) => {
     const parsed = triggerSchema.safeParse(request.body ?? {});
     if (!parsed.success) return reply.code(400).send({ message: "Payload de SOS inválido." });
-    const { familyId, latitude, longitude, sendLocation } = parsed.data;
+    const { latitude, longitude, sendLocation } = parsed.data;
+    let familyId = parsed.data.familyId;
     const userId = request.user.sub;
     const now = new Date();
+
+    // O familyId vem do cliente: sem checar, qualquer usuario autenticado podia
+    // disparar "SOS acionado" (push de alta prioridade + posicao) para uma
+    // familia ALHEIA so conhecendo o UUID. Se nao for membro ativo, o SOS e
+    // criado mesmo assim (nunca se recusa pedido de socorro), mas sem familia.
+    if (familyId) {
+      const souMembro = await prisma.family_members.findFirst({
+        where: { FamilyId: familyId, UserId: userId, Status: MEMBER_ACTIVE },
+        select: { Id: true },
+      });
+      if (!souMembro) familyId = undefined;
+    }
 
     // UMA emergencia, UM alerta. Se esta pessoa ja tem um SOS em aberto,
     // devolve o que existe em vez de criar outro.
@@ -180,8 +208,19 @@ export async function registerSosRoutes(app: FastifyInstance) {
     // qualquer chamador, presente ou futuro, e para qualquer bug de remontagem
     // que venha a aparecer. Num alerta de emergencia, duplicar e caro nos dois
     // sentidos: polui quem recebe e faz o cancelamento parecer nao funcionar.
+    //
+    // "Procura; se nao achar, cria" sem indice unico nao e atomico: as quatro
+    // chamadas no MESMO milissegundo passavam todas pelo findFirst antes de
+    // qualquer create. O lock por usuario serializa as chamadas deste processo
+    // (com mais de uma replica so um indice unico parcial no banco fecha a
+    // corrida de vez).
+    const criado = await withKeyedLock(`sos:${userId}`, async () => {
     const jaAberto = await prisma.sos_events.findFirst({
-      where: { TriggeredByUserId: userId, Status: { in: [SOS_ACTIVE, SOS_ACKNOWLEDGED] } },
+      where: {
+        TriggeredByUserId: userId,
+        Status: { in: [SOS_ACTIVE, SOS_ACKNOWLEDGED] },
+        TriggeredAt: { gt: new Date(now.getTime() - SOS_DEDUP_WINDOW_MS) },
+      },
       orderBy: { TriggeredAt: "desc" },
       include: { location_events: { select: { Latitude: true, Longitude: true } } },
     });
@@ -193,7 +232,7 @@ export async function registerSosRoutes(app: FastifyInstance) {
         familyId: jaAberto.FamilyId,
         metadata: { sosId: jaAberto.Id, deduplicado: true },
       });
-      return mapSos(jaAberto);
+      return { duplicado: mapSos(jaAberto) };
     }
 
     let locationEventId: string | null = null;
@@ -223,6 +262,10 @@ export async function registerSosRoutes(app: FastifyInstance) {
         TriggeredAt: now,
       },
     });
+    return { sos };
+    });
+    if ("duplicado" in criado) return criado.duplicado;
+    const sos = criado.sos;
 
     let sosAuditMetadata: Record<string, unknown> = { sosId: sos.Id };
     if (familyId) {

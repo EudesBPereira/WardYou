@@ -7,6 +7,7 @@ import * as deviceService from "../services/deviceService.js";
 import { grantFamilyConsent } from "../services/consentService.js";
 
 const STATUS_DISABLED = 2;
+const STATUS_ACTIVE = 1;
 
 const createFamilySchema = z.object({
   name: z.string().min(1),
@@ -20,7 +21,8 @@ export async function registerFamilyRoutes(app: FastifyInstance) {
   app.get("/members", { preHandler: app.authenticate }, async (request) => {
     const userId = request.user.sub;
     const myMemberships = await prisma.family_members.findMany({
-      where: { UserId: userId, Status: { not: STATUS_DISABLED } },
+      // So membro ATIVO enxerga os demais (pendente = so tem o codigo de convite).
+      where: { UserId: userId, Status: STATUS_ACTIVE },
       select: { FamilyId: true },
     });
     const familyIds = [...new Set(myMemberships.map((m) => m.FamilyId))];
@@ -31,7 +33,7 @@ export async function registerFamilyRoutes(app: FastifyInstance) {
       orderBy: { JoinedAt: "asc" },
       include: { users: { select: { FullName: true, AvatarUrl: true } } },
     });
-    return members.map(familyService.mapMember);
+    return locationService.redactLocationLabels(userId, members.map(familyService.mapMember));
   });
 
   // GET /api/v1/families/map — members across the user's families with their
@@ -64,7 +66,10 @@ export async function registerFamilyRoutes(app: FastifyInstance) {
   app.get<{ Params: { familyId: string } }>(
     "/:familyId",
     { preHandler: app.authenticate },
-    async (request) => familyService.getFamily(request.user.sub, request.params.familyId),
+    async (request) => {
+      const family = await familyService.getFamily(request.user.sub, request.params.familyId);
+      return { ...family, members: await locationService.redactLocationLabels(request.user.sub, family.members) };
+    },
   );
 
   // GET/POST invite — reuse-or-create a generated invite for the family.

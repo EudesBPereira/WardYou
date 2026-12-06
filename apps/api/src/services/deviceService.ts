@@ -5,7 +5,7 @@ import { hasActiveFamilyConsent, hasActiveUserConsent } from "./consentService.j
 import { evaluateLocation } from "./zoneService.js";
 import { writeAudit } from "./auditService.js";
 
-const STATUS_DISABLED = 2;
+const STATUS_ACTIVE = 1;
 const LOCATION_SOURCE_FAMILY = 1;
 /**
  * Ha quanto tempo atras um sinal ainda conta como "online".
@@ -148,10 +148,31 @@ export async function deleteDevice(userId: string, deviceId: string) {
 
 export async function updatePushToken(userId: string, deviceId: string, pushToken: string, pushLanguage?: string) {
   const d = await ownedDevice(userId, deviceId);
+  const token = pushToken.trim().slice(0, 500);
+  // Um token FCM identifica a INSTALACAO, nao a conta. Se o aparelho trocou de
+  // conta, a linha da conta antiga continuaria com o mesmo token e os pushes
+  // dela (inclusive SOS) chegariam no aparelho errado. O token passa a
+  // pertencer so a este device.
+  await releasePushToken(token, d.Id);
   await prisma.devices.update({
     where: { Id: d.Id },
-    data: { PushToken: pushToken.trim().slice(0, 500), PushLanguage: pushLanguage ?? null, LastSeenAt: new Date() },
+    data: { PushToken: token, PushLanguage: pushLanguage ?? null, LastSeenAt: new Date() },
   });
+}
+
+/** Desassocia `pushToken` de qualquer device que nao seja `exceptDeviceId`. */
+export async function releasePushToken(pushToken: string, exceptDeviceId?: string): Promise<number> {
+  if (!pushToken) return 0;
+  const r = await prisma.devices.updateMany({
+    where: { PushToken: pushToken, ...(exceptDeviceId ? { Id: { not: exceptDeviceId } } : {}) },
+    data: { PushToken: null },
+  });
+  return r.count;
+}
+
+/** Logout: o device deixa de receber push desta conta. Nao falha se nao existir. */
+export async function clearDevicePushToken(userId: string, deviceId: string): Promise<void> {
+  await prisma.devices.updateMany({ where: { Id: deviceId, UserId: userId }, data: { PushToken: null } });
 }
 
 export async function addDeviceLocation(
@@ -199,8 +220,9 @@ export async function getLocationHistory(userId: string, deviceId: string) {
   if (!device) throw new AppError("DeviceNotFound", "Dispositivo não encontrado.", 404);
   if (device.UserId !== userId) {
     // Viewable only with an active family LocationSharing consent in a shared family.
-    const mine = await prisma.family_members.findMany({ where: { UserId: userId, Status: { not: STATUS_DISABLED } }, select: { FamilyId: true } });
-    const theirs = await prisma.family_members.findMany({ where: { UserId: device.UserId, Status: { not: STATUS_DISABLED } }, select: { FamilyId: true } });
+    // Os DOIS lados precisam ser membros ATIVOS (pendente nao conta).
+    const mine = await prisma.family_members.findMany({ where: { UserId: userId, Status: STATUS_ACTIVE }, select: { FamilyId: true } });
+    const theirs = await prisma.family_members.findMany({ where: { UserId: device.UserId, Status: STATUS_ACTIVE }, select: { FamilyId: true } });
     const shared = mine.map((m) => m.FamilyId).filter((f) => theirs.some((t) => t.FamilyId === f));
     let allowed = false;
     for (const fid of shared) if (await hasActiveFamilyConsent(fid, device.UserId, "LocationSharing")) { allowed = true; break; }
@@ -225,8 +247,10 @@ export async function getLocationHistory(userId: string, deviceId: string) {
 
 /** Devices of every member in the family, location/battery gated by family consent. */
 export async function getFamilyDevices(userId: string, familyId: string) {
+  // Somente membros ATIVOS: o visualizador pendente/removido nao lista aparelhos
+  // nem posicoes, e quem ainda nao foi aprovado nao tem aparelho exposto.
   const familyMembers = await prisma.family_members.findMany({
-    where: { FamilyId: familyId },
+    where: { FamilyId: familyId, Status: STATUS_ACTIVE },
     select: { UserId: true, DisplayName: true },
   });
   const memberUserIds = familyMembers.map((m) => m.UserId).filter((id): id is string => !!id);

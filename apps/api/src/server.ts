@@ -1,6 +1,8 @@
 import Fastify, { type FastifyReply, type FastifyRequest } from "fastify";
 import cors from "@fastify/cors";
 import jwt from "@fastify/jwt";
+import { ZodError } from "zod";
+import { redactUrl } from "./lib/logRedact.js";
 import { env } from "./env.js";
 import { AppError } from "./lib/errors.js";
 import { registerHealthRoutes } from "./routes/health.js";
@@ -20,9 +22,38 @@ import { startElderScheduler } from "./scheduler.js";
 import { registerAuditRoutes } from "./routes/audit.js";
 import { registerPrivacyRoutes } from "./routes/privacy.js";
 import { registerProfileRoutes } from "./routes/profile.js";
+import { registerContactRoutes } from "./routes/contact.js";
 
 async function main() {
-  const app = Fastify({ logger: true });
+  const app = Fastify({
+    logger: {
+      serializers: {
+        // O log padrao grava a URL INTEIRA, query string incluida: o link de
+        // redefinicao de senha (?token=) e o retorno do OAuth (?code=) ficariam em
+        // texto puro no Log Analytics. Redige antes de gravar.
+        req(req) {
+          return {
+            method: req.method,
+            url: redactUrl(req.url),
+            hostname: req.hostname,
+            remoteAddress: req.ip,
+          };
+        },
+      },
+    },
+  });
+
+  // Cabecalhos de seguranca basicos (a API serve JSON e 3 paginas HTML: reset de
+  // senha, convite e resultado). `no-store` nas respostas de auth/reset evita
+  // cache de token; `no-referrer` impede o token da URL de vazar por Referer.
+  app.addHook("onSend", async (request, reply, payload) => {
+    reply.header("X-Content-Type-Options", "nosniff");
+    reply.header("Referrer-Policy", "no-referrer");
+    reply.header("X-Frame-Options", "DENY");
+    reply.header("Strict-Transport-Security", "max-age=15552000; includeSubDomains");
+    if (request.url.startsWith("/api/v1/auth/")) reply.header("Cache-Control", "no-store");
+    return payload;
+  });
 
   // CORS_ORIGIN is a comma-separated allowlist. "*" means "any origin" and must
   // become `origin: true` (reflect the caller's origin) — NOT the string "*":
@@ -62,6 +93,10 @@ async function main() {
     if (error.validation) {
       return reply.code(400).send({ message: error.message });
     }
+    // ZodError que escapou de um .parse() solto: e erro do CLIENTE, nao 500.
+    if (error instanceof ZodError) {
+      return reply.code(400).send({ message: "Payload inválido." });
+    }
     app.log.error(error);
     return reply.code(500).send({ message: "Erro interno do servidor." });
   });
@@ -82,6 +117,7 @@ async function main() {
   await app.register(registerAuditRoutes, { prefix: "/api/v1/audit" });
   await app.register(registerPrivacyRoutes, { prefix: "/api/v1/privacy" });
   await app.register(registerProfileRoutes, { prefix: "/api/v1/profile" });
+  await app.register(registerContactRoutes, { prefix: "/api/v1/contact" });
 
   await app.listen({ port: env.PORT, host: "0.0.0.0" });
 

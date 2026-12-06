@@ -29,6 +29,11 @@ jobs:
         run: npm run typecheck --workspace apps/mobile
 
       - name: Test API
+        env:
+          # Os testes importam env.ts (zod); sem estas variaveis o import falha.
+          # Valores de teste, sem acesso a banco algum.
+          DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
+          JWT_SECRET: ci-only-secret-ci-only-secret-1234
         run: npm run test --workspace apps/api
 
       - name: Test mobile (pure logic)

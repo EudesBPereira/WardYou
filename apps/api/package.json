@@ -10,7 +10,7 @@
     "start": "node dist/server.js",
     "start:local": "node --env-file=.env dist/server.js",
     "typecheck": "tsc --noEmit",
-    "test": "tsc && cd dist && node --env-file=../.env --test",
+    "test": "tsc && cd dist && node --env-file-if-exists=../.env --test",
     "db:pull": "prisma db pull",
     "db:generate": "prisma generate"
   },

@@ -212,7 +212,7 @@ export async function refresh(input: { refreshToken: string }): Promise<AuthResu
   return { user, refreshToken: newValue, refreshTokenExpiresAt: newExpiresAt };
 }
 
-export async function logout(userId: string, refreshToken: string): Promise<void> {
+export async function logout(userId: string, refreshToken: string, deviceId?: string): Promise<void> {
   if (!refreshToken?.trim()) {
     throw new AppError("InvalidRefreshToken", "Refresh token inválido.", 400);
   }
@@ -225,6 +225,13 @@ export async function logout(userId: string, refreshToken: string): Promise<void
   }
   if (!existing.RevokedAt) {
     await prisma.refresh_tokens.update({ where: { Id: existing.Id }, data: { RevokedAt: new Date() } });
+  }
+  // Revogar o refresh token nao basta: o PushToken do device continuava
+  // gravado e o aparelho seguia recebendo os pushes da conta que saiu
+  // (inclusive SOS). So limpa o device informado pelo app -- um usuario com
+  // dois aparelhos nao perde o push do outro.
+  if (deviceId) {
+    await prisma.devices.updateMany({ where: { Id: deviceId, UserId: userId }, data: { PushToken: null } });
   }
 }
 
@@ -264,16 +271,22 @@ export async function registerDevice(
     throw new AppError("ValidationError", "Plataforma inválida.");
   }
   const name = input.deviceName.trim();
+  const pushToken = input.pushToken?.trim() || null;
 
   const existing = await prisma.devices.findFirst({
     where: { UserId: userId, DeviceName: name, Platform: platform },
   });
 
   if (existing) {
+    // Token FCM pertence a instalacao: solta-o de qualquer outro device/conta
+    // (troca de conta no mesmo aparelho) antes de atribui-lo a este.
+    if (pushToken) {
+      await prisma.devices.updateMany({ where: { PushToken: pushToken, Id: { not: existing.Id } }, data: { PushToken: null } });
+    }
     const updated = await prisma.devices.update({
       where: { Id: existing.Id },
       data: {
-        PushToken: input.pushToken?.trim() || null,
+        PushToken: pushToken,
         PublicKey: input.publicKey?.trim() || null,
         LastSeenAt: new Date(),
         IsActive: true,
@@ -282,13 +295,16 @@ export async function registerDevice(
     return { deviceId: updated.Id };
   }
 
+  if (pushToken) {
+    await prisma.devices.updateMany({ where: { PushToken: pushToken }, data: { PushToken: null } });
+  }
   const created = await prisma.devices.create({
     data: {
       Id: randomUUID(),
       UserId: userId,
       DeviceName: name,
       Platform: platform,
-      PushToken: input.pushToken?.trim() || null,
+      PushToken: pushToken,
       PublicKey: input.publicKey?.trim() || null,
       RegisteredAt: new Date(),
       LastSeenAt: new Date(),

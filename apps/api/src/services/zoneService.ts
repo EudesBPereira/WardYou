@@ -6,7 +6,7 @@ import { emitToFamily } from "../realtime.js";
 import { hasActiveUserConsent, hasActiveFamilyConsent } from "./consentService.js";
 
 const MANAGEMENT_ROLES = new Set<number>([ROLE.admin, ROLE.guardian]);
-const STATUS_DISABLED = 2;
+const STATUS_ACTIVE = 1;
 
 export interface UpsertZoneInput {
   familyId: string;
@@ -57,7 +57,7 @@ function validate(input: UpsertZoneInput) {
 
 async function requireMembership(familyId: string, userId: string, management: boolean) {
   const m = await prisma.family_members.findFirst({
-    where: { FamilyId: familyId, UserId: userId, Status: { not: STATUS_DISABLED } },
+    where: { FamilyId: familyId, UserId: userId, Status: STATUS_ACTIVE },
   });
   if (!m) throw new AppError("NotFamilyMember", "Você não pertence a esta família.", 403);
   if (management && !MANAGEMENT_ROLES.has(m.Role)) {
@@ -163,7 +163,7 @@ function haversineMeters(lat1: number, lon1: number, lat2: number, lon2: number)
  */
 export async function evaluateLocation(userId: string, latitude: number, longitude: number) {
   const memberships = await prisma.family_members.findMany({
-    where: { UserId: userId, Status: { not: STATUS_DISABLED } },
+    where: { UserId: userId, Status: STATUS_ACTIVE },
     select: { FamilyId: true },
   });
   const familyIds = [...new Set(memberships.map((m) => m.FamilyId))];

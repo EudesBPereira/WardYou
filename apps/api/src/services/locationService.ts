@@ -112,7 +112,7 @@ export async function recordLocation(userId: string, input: RecordLocationInput)
     const anterior = ultimoAviso.get(userId) ?? 0;
     if (agora - anterior >= LOCATION_NOTIFY_EVERY_MS) {
       const familias = await prisma.family_members.findMany({
-        where: { UserId: userId, Status: { not: STATUS.disabled } },
+        where: { UserId: userId, Status: STATUS.active },
         select: { FamilyId: true },
       });
       for (const f of familias) {
@@ -169,8 +169,11 @@ async function latestLocationsByUser(userIds: string[]): Promise<Map<string, Lat
  * `canViewLocation` flag travels on the wire so the UI can explain a hidden pin.
  */
 export async function getFamilyMap(userId: string) {
+  // Visualizador precisa ser membro ATIVO. Antes, bastava estar PENDENTE: quem
+  // tivesse o codigo de convite da familia (permanente, 8 caracteres, circula em
+  // WhatsApp) entrava como pendente e via o mapa inteiro sem aprovacao de ninguem.
   const myMemberships = await prisma.family_members.findMany({
-    where: { UserId: userId, Status: { not: STATUS.disabled } },
+    where: { UserId: userId, Status: STATUS.active },
     select: { FamilyId: true },
   });
   const familyIds = [...new Set(myMemberships.map((m) => m.FamilyId))];
@@ -189,14 +192,19 @@ export async function getFamilyMap(userId: string) {
     members.map(async (m) => {
       const base = mapMember(m);
       const loc = m.UserId ? latestByUser.get(m.UserId) : undefined;
+      // Membro ainda PENDENTE nao consentiu com nada: nao tem posicao exposta
+      // (o proprio usuario continua vendo a sua).
       const canViewLocation =
         !!m.UserId &&
         (m.UserId === userId ||
-          (await hasActiveUserConsent(m.UserId, "LocationSharing")) ||
-          (await hasActiveFamilyConsent(m.FamilyId, m.UserId, "LocationSharing")));
+          (m.Status === STATUS.active &&
+            ((await hasActiveUserConsent(m.UserId, "LocationSharing")) ||
+              (await hasActiveFamilyConsent(m.FamilyId, m.UserId, "LocationSharing")))));
       const show = canViewLocation && loc;
       return {
         ...base,
+        // O rotulo ("Rua X, Bairro") e localizacao: segue o mesmo portao.
+        lastLocationLabel: canViewLocation ? base.lastLocationLabel : null,
         latitude: show ? loc!.Latitude : null,
         longitude: show ? loc!.Longitude : null,
         accuracyMeters: show ? loc!.AccuracyMeters : null,
@@ -205,4 +213,34 @@ export async function getFamilyMap(userId: string) {
       };
     }),
   );
+}
+
+/**
+ * Aplica o portao de consentimento ao rotulo de ultimo lugar ("Rua X, Bairro")
+ * nas listas de membros que NAO passam por getFamilyMap (GET /families/members e
+ * GET /families/:id). O rotulo e localizacao em texto: sem este filtro, quem
+ * revogou o compartilhamento seguia com o endereco visivel na lista.
+ */
+export async function redactLocationLabels<T extends { userId: string | null; familyId: string; lastLocationLabel: string | null }>(
+  viewerId: string,
+  members: T[],
+): Promise<T[]> {
+  const cache = new Map<string, boolean>();
+  const out: T[] = [];
+  for (const m of members) {
+    if (!m.lastLocationLabel || !m.userId || m.userId === viewerId) {
+      out.push(m);
+      continue;
+    }
+    const key = `${m.familyId}:${m.userId}`;
+    let can = cache.get(key);
+    if (can === undefined) {
+      can =
+        (await hasActiveUserConsent(m.userId, "LocationSharing")) ||
+        (await hasActiveFamilyConsent(m.familyId, m.userId, "LocationSharing"));
+      cache.set(key, can);
+    }
+    out.push(can ? m : { ...m, lastLocationLabel: null });
+  }
+  return out;
 }

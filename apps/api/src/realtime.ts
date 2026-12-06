@@ -2,7 +2,7 @@ import type { Server as HttpServer } from "node:http";
 import { Server as IOServer } from "socket.io";
 import { prisma } from "./db.js";
 
-const STATUS_DISABLED = 2;
+const STATUS_ACTIVE = 1;
 
 let io: IOServer | null = null;
 
@@ -39,7 +39,9 @@ export function initRealtime(
     socket.join(`user:${userId}`);
     try {
       const memberships = await prisma.family_members.findMany({
-        where: { UserId: userId, Status: { not: STATUS_DISABLED } },
+        // So membros ATIVOS entram na sala: quem esta pendente de aprovacao (ou foi
+        // removido) nao pode escutar eventos da familia.
+        where: { UserId: userId, Status: STATUS_ACTIVE },
         select: { FamilyId: true },
       });
       for (const m of memberships) socket.join(`family:${m.FamilyId}`);
@@ -47,6 +49,16 @@ export function initRealtime(
       /* room join is best-effort */
     }
   });
+}
+
+/** Coloca os sockets ja conectados do usuario na sala da familia (aprovacao). */
+export function joinUserToFamilyRoom(userId: string, familyId: string) {
+  io?.in(`user:${userId}`).socketsJoin(`family:${familyId}`);
+}
+
+/** Tira os sockets ja conectados do usuario da sala da familia (remocao). */
+export function removeUserFromFamilyRoom(userId: string, familyId: string) {
+  io?.in(`user:${userId}`).socketsLeave(`family:${familyId}`);
 }
 
 export function emitToUser(userId: string, event: string, payload: unknown) {

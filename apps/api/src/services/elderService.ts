@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { prisma } from "../db.js";
 import { AppError } from "../lib/errors.js";
-import { ROLE } from "./familyService.js";
+import { ROLE, STATUS } from "./familyService.js";
 import { writeAudit, AUDIT_ACTION } from "./auditService.js";
 import { emitToUsers } from "../realtime.js";
 import { pushToUsers } from "./pushService.js";
@@ -34,7 +34,7 @@ function mapMedication(m: MedicationRow) {
 
 async function ensureManages(tutorUserId: string, elderUserId: string) {
   const managed = await prisma.family_members.findMany({
-    where: { UserId: tutorUserId, Role: { in: [...MANAGEMENT_ROLES] } },
+    where: { UserId: tutorUserId, Role: { in: [...MANAGEMENT_ROLES] }, Status: STATUS.active },
     select: { FamilyId: true },
   });
   const familyIds = [...new Set(managed.map((m) => m.FamilyId))];
@@ -53,7 +53,7 @@ async function ensureManages(tutorUserId: string, elderUserId: string) {
 /** Members the caller manages who can have elder care (role elder/member). */
 export async function getElders(userId: string) {
   const managed = await prisma.family_members.findMany({
-    where: { UserId: userId, Role: { in: [...MANAGEMENT_ROLES] } },
+    where: { UserId: userId, Role: { in: [...MANAGEMENT_ROLES] }, Status: STATUS.active },
     select: { FamilyId: true },
   });
   const familyIds = [...new Set(managed.map((m) => m.FamilyId))];
@@ -133,7 +133,7 @@ export async function getManagerUserIds(elderUserId: string): Promise<string[]> 
   const familyIds = [...new Set(elderMemberships.map((m) => m.FamilyId))];
   if (familyIds.length === 0) return [];
   const managers = await prisma.family_members.findMany({
-    where: { FamilyId: { in: familyIds }, UserId: { not: null }, Role: { in: [...MANAGEMENT_ROLES] } },
+    where: { FamilyId: { in: familyIds }, UserId: { not: null }, Role: { in: [...MANAGEMENT_ROLES] }, Status: STATUS.active },
     select: { UserId: true },
   });
   return [...new Set(managers.map((m) => m.UserId!).filter(Boolean))];
