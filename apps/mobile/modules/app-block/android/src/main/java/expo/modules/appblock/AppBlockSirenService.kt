@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.IBinder
+import android.util.Log
 
 /**
  * Foreground-service wrapper around AppBlockSirenPlayer (see that class for
@@ -62,10 +63,25 @@ class AppBlockSirenService : Service() {
     }
   }
 
+  /** True when startForeground() was refused by the OS (see onStartCommand). */
+  private var foregroundFailed = false
+
   override fun onBind(intent: Intent?): IBinder? = null
 
   override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-    startForeground(NOTIFICATION_ID, buildNotification())
+    try {
+      startForeground(NOTIFICATION_ID, buildNotification())
+    } catch (e: Exception) {
+      // Android 12+ ForegroundServiceStartNotAllowedException / SecurityException.
+      // Uncaught it crashes the whole process -- and with it the siren, which is
+      // the one thing that must NOT die. The player itself does not depend on
+      // this service (see start() above), so: stop the service WITHOUT silencing
+      // the siren (foregroundFailed makes onDestroy leave the player alone).
+      foregroundFailed = true
+      Log.w("wardyou-antifurto", "siren service startForeground falhou: " + e.javaClass.simpleName)
+      stopSelf()
+      return START_NOT_STICKY
+    }
     // START_STICKY restarts deliver a null intent with no playback state to
     // resume from (a fresh process has no MediaPlayer to recover) — the
     // notification alone is harmless in that case and the next explicit
@@ -77,7 +93,7 @@ class AppBlockSirenService : Service() {
     // Belt-and-braces: if something stops this service directly (rather than
     // via AppBlock.stopSiren()), don't leave the siren playing with no
     // foreground-service backing it.
-    AppBlockSirenPlayer.stop()
+    if (!foregroundFailed) AppBlockSirenPlayer.stop()
     super.onDestroy()
   }
 

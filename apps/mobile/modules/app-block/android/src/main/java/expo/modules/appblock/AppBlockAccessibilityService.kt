@@ -32,6 +32,8 @@ import android.view.accessibility.AccessibilityNodeInfo
  */
 class AppBlockAccessibilityService : AccessibilityService() {
   private var essentials: Set<String>? = null
+  private var essentialsAt: Long = 0L
+  private var browsersAt: Long = 0L
 
   // Apps capable of opening a web link — i.e. installed browsers, discovered
   // dynamically via PackageManager instead of a hardcoded list, so a browser
@@ -124,6 +126,34 @@ class AppBlockAccessibilityService : AccessibilityService() {
      *  host/URL itself (personal data) — only whether a read succeeded, and
      *  whether it matched a blocked rule. */
     private const val LOG_TAG = AppBlockModule.A11Y_LOG
+
+    /** How long the resolved essentials/browsers sets are trusted. They used to
+     *  be resolved ONCE per service lifetime: change the default launcher (or
+     *  install a browser) and the cached set went stale -- a Home-kick that
+     *  lands on a launcher that is NOT in the set is blocked and kicked Home
+     *  again, i.e. the infinite loop the essentials exist to prevent. */
+    private const val PACKAGE_CACHE_TTL_MS = 5 * 60 * 1000L
+
+    /** Never-block packages that PackageManager intent resolution does not
+     *  reliably return: the in-call UI (a SEPARATE package from the dialer on
+     *  AOSP/MIUI/Samsung -- an incoming call screen kicked to Home means the
+     *  child cannot answer, nor a guardian reach them), emergency/cell-broadcast
+     *  alerts (public warnings), and the runtime-permission dialogs (otherwise
+     *  an allowed app can never be granted a permission in firewall mode).
+     *  Non-installed names are harmless: this is only a set-membership test. */
+    private val ALWAYS_ALLOW_PACKAGES = setOf(
+      "com.android.incallui",
+      "com.samsung.android.incallui",
+      "com.google.android.dialer",
+      "com.android.phone",
+      "com.android.server.telecom",
+      "com.android.emergency",
+      "com.android.cellbroadcastreceiver",
+      "com.google.android.cellbroadcastreceiver",
+      "com.android.permissioncontroller",
+      "com.google.android.permissioncontroller",
+      "com.lbe.security.miui",
+    )
   }
 
   /** Throttle for the "is the shield still up?" check in onAccessibilityEvent. */
@@ -187,7 +217,23 @@ class AppBlockAccessibilityService : AccessibilityService() {
     super.onDestroy()
   }
 
+  /**
+   * Crash guard: any exception escaping onAccessibilityEvent kills the whole
+   * app process, and the system then parks a crashed accessibility service in
+   * "Crashed services" without re-binding it (see AppBlockBootReceiver doc) --
+   * enforcement stays dead until a force-stop/reboot. One bad event (a
+   * SharedPreferences hiccup, a node that went stale, an OEM quirk) must cost
+   * that single event, never the protection.
+   */
   override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+    try {
+      handleAccessibilityEvent(event)
+    } catch (e: Exception) {
+      Log.w(LOG_TAG, "evento de acessibilidade ignorado: " + e.javaClass.simpleName)
+    }
+  }
+
+  private fun handleAccessibilityEvent(event: AccessibilityEvent?) {
     // Receiving an event is the strongest possible proof this instance is
     // alive and enforcing — stronger than any lifecycle callback. Re-assert
     // the liveness marker so a missed onServiceConnected (package replace, see
@@ -295,10 +341,18 @@ class AppBlockAccessibilityService : AccessibilityService() {
   /** Never-block set: the launcher, dialer, Settings, system UI + our own app.
    *  Resolved once and cached (perf; onAccessibilityEvent fires constantly). */
   private fun essentialAllow(): Set<String> {
-    essentials?.let { return it }
+    val cachedEssentials = essentials
+    val nowMs = System.currentTimeMillis()
+    if (cachedEssentials != null && nowMs - essentialsAt < PACKAGE_CACHE_TTL_MS) return cachedEssentials
     val pm = applicationContext.packageManager
     val set = HashSet<String>()
+    set.addAll(ALWAYS_ALLOW_PACKAGES)
     set.add(applicationContext.packageName)
+    // EVERY installed launcher, not just the current default (see
+    // PACKAGE_CACHE_TTL_MS): a Home-kick that lands on a launcher outside this
+    // set loops forever. Deliberately NOT done for ACTION_DIAL: third-party
+    // apps (VoIP, messengers) also register for it and would become unblockable.
+    addAllHandlers(pm, Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), set)
     set.add("com.android.systemui")
     set.add("android")
     resolvePackage(pm, Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME))?.let { set.add(it) }
@@ -310,7 +364,20 @@ class AppBlockAccessibilityService : AccessibilityService() {
     // OEM skins (Samsung, Xiaomi, etc.) ship their own Settings package.
     resolvePackage(pm, Intent(Settings.ACTION_SETTINGS))?.let { set.add(it) }
     essentials = set
+    essentialsAt = nowMs
     return set
+  }
+
+  /** Adds the package of every activity able to handle `intent` to `into`. */
+  private fun addAllHandlers(pm: PackageManager, intent: Intent, into: MutableSet<String>) {
+    try {
+      for (ri in pm.queryIntentActivities(intent, 0)) {
+        val pkg = ri.activityInfo?.packageName
+        if (pkg != null) into.add(pkg)
+      }
+    } catch (e: Exception) {
+      // best-effort: the default-handler resolution below still runs
+    }
   }
 
   private fun resolvePackage(pm: PackageManager, intent: Intent): String? {
@@ -415,7 +482,9 @@ class AppBlockAccessibilityService : AccessibilityService() {
    *  is still IN SCOPE for the fallback heuristic below, just not guaranteed
    *  to match by resource id. Cached like essentialAllow(). */
   private fun browserPackages(): Set<String> {
-    browsers?.let { return it }
+    val cachedBrowsers = browsers
+    val nowMs = System.currentTimeMillis()
+    if (cachedBrowsers != null && nowMs - browsersAt < PACKAGE_CACHE_TTL_MS) return cachedBrowsers
     val pm = applicationContext.packageManager
     val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://example.com"))
     val set = try {
@@ -426,6 +495,7 @@ class AppBlockAccessibilityService : AccessibilityService() {
       HashSet()
     }
     browsers = set
+    browsersAt = nowMs
     return set
   }
 

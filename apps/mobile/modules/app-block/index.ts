@@ -129,6 +129,18 @@ export function requestScheduleExactAlarm(): void {
   // no-op
 }
 
+export function canUseFullScreenIntent(): boolean {
+  return true;
+}
+
+export function requestFullScreenIntentPermission(): void {
+  // no-op
+}
+
+export function isDeviceSecure(): boolean {
+  return true;
+}
+
 export interface PendingBlockRequest {
   type: "access" | "extra";
   packageName?: string;

@@ -144,8 +144,12 @@ object AppBlockOverlay {
         }
         val type = types[index]
         val name = typeName(type)
-        val view = build(service, pkg, label)
         try {
+          // build() inside the try: a failure constructing the panel (missing
+          // resource on an odd OEM/locale, etc.) used to escape this main-thread
+          // Runnable and crash the process; now it just falls through to the
+          // next window type / the Home-kick backstop.
+          val view = build(service, pkg, label)
           val lp = WindowManager.LayoutParams(
             WindowManager.LayoutParams.MATCH_PARENT,
             WindowManager.LayoutParams.MATCH_PARENT,
@@ -201,6 +205,12 @@ object AppBlockOverlay {
   private fun fireFullScreenIntent(context: Context, pkg: String, label: String): Boolean {
     return try {
       val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+      // Result, not intent: on Android 14+ USE_FULL_SCREEN_INTENT is revoked by
+      // default for apps Play does not classify as call/alarm; without it this
+      // last-resort path degrades to a plain heads-up and shows nothing.
+      if (Build.VERSION.SDK_INT >= 34 && !nm.canUseFullScreenIntent()) {
+        Log.w(LOG_TAG, "USE_FULL_SCREEN_INTENT NEGADA (Android 14+) -- ultimo recurso do painel nao funcionara")
+      }
       if (Build.VERSION.SDK_INT >= 26) {
         val ch = NotificationChannel(FSI_CHANNEL, "Bloqueio de apps", NotificationManager.IMPORTANCE_HIGH)
         nm.createNotificationChannel(ch)

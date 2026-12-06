@@ -51,6 +51,11 @@
        where OEMs suppress overlays and plain startActivity. -->
   <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
   <application>
+    <!-- Google Play Stalkerware policy (answer/9888380, answer/12955211): every
+         monitoring app must declare itself, in ALL version codes. Expected side
+         effect: Play Protect tells the device owner a monitoring app is
+         installed -- the child onboarding should anticipate that notice. -->
+    <meta-data android:name="isMonitoringTool" android:value="child_monitoring" />
     <service
       android:name=".AppBlockAccessibilityService"
       android:exported="true"

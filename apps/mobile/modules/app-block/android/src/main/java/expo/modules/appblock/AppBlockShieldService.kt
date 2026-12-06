@@ -9,6 +9,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.IBinder
+import android.util.Log
 
 /**
  * "Escudo" foreground service: a lightweight always-on FGS whose only job is
@@ -30,6 +31,7 @@ class AppBlockShieldService : Service() {
   companion object {
     private const val CHANNEL_ID = "wardyou_protection"
     private const val NOTIFICATION_ID = 4211
+    private const val LOG_TAG = "wardyou-shield"
     /** Enforcement state passed IN rather than read from AppBlockPrefs here,
      *  so a start() call never race-reads a write that's still in flight from
      *  AppBlockModule.setEnforcementState — the caller always has the freshest
@@ -92,7 +94,20 @@ class AppBlockShieldService : Service() {
     if (intent != null && intent.hasExtra(EXTRA_ENABLED)) {
       enforcementEnabled = intent.getBooleanExtra(EXTRA_ENABLED, true)
     }
-    startForeground(NOTIFICATION_ID, buildNotification())
+    try {
+      startForeground(NOTIFICATION_ID, buildNotification())
+    } catch (e: Exception) {
+      // Android 12+: ForegroundServiceStartNotAllowedException (e.g. a START_STICKY
+      // restart delivered while the app is in the background and not exempt) and
+      // SecurityException both land here. Uncaught, this takes down the WHOLE
+      // process -- which also hosts AppBlockAccessibilityService, and a crashed
+      // accessibility service is not re-bound by the system on its own (see
+      // AppBlockBootReceiver doc). Bail out of this service instead; the
+      // accessibility self-heal (<=1/min) and the watchdog tick try again.
+      Log.w(LOG_TAG, "startForeground falhou: " + e.javaClass.simpleName + " -- encerrando o escudo")
+      stopSelf()
+      return START_NOT_STICKY
+    }
     // Keep the system-side watchdog armed: if this process is killed anyway,
     // the alarm fires and brings the shield (and the process) back.
     AppBlockWatchdog.schedule(applicationContext)

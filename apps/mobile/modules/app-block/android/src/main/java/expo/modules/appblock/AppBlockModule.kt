@@ -158,10 +158,15 @@ class AppBlockModule : Module() {
 
     Function("openAccessibilitySettings") {
       val context = appContext.reactContext ?: return@Function Unit
-      val intent = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).apply {
-        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+      try {
+        val intent = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).apply {
+          addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        context.startActivity(intent)
+      } catch (e: Exception) {
+        // OEM/ROM without the standard screen: a thrown ActivityNotFoundException
+        // here would surface as a fatal JS error in a release build.
       }
-      context.startActivity(intent)
     }
 
     Function("setEnforcementState") { state: EnforcementStateRecord ->
@@ -350,6 +355,55 @@ class AppBlockModule : Module() {
       }
     }
 
+    // --- Full-screen intent (Android 14+) ---
+    // The SOS/antifurto wake-up and the last-resort blocked-app panel both ride
+    // on a full-screen-intent notification. Android 14 REVOKES
+    // USE_FULL_SCREEN_INTENT by default for apps Play does not classify as
+    // call/alarm; without it the notification is a plain heads-up and the app is
+    // never woken. Measured, not assumed: below API 34 it is always granted.
+    // Added 2026-12-06 -- nothing in the JS diagnostics consumed it yet.
+    Function("canUseFullScreenIntent") {
+      val context = context() ?: return@Function true
+      val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? android.app.NotificationManager
+        ?: return@Function true
+      if (Build.VERSION.SDK_INT >= 34) nm.canUseFullScreenIntent() else true
+    }
+
+    // Opens "Use full-screen notifications" for this app (API 34+ only).
+    Function("requestFullScreenIntentPermission") {
+      val context = appContext.reactContext ?: return@Function Unit
+      if (Build.VERSION.SDK_INT >= 34) {
+        try {
+          val intent = Intent(
+            Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT,
+            android.net.Uri.parse("package:${context.packageName}"),
+          ).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
+          context.startActivity(intent)
+        } catch (e: Exception) {
+          try {
+            val fallback = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+              data = android.net.Uri.parse("package:${context.packageName}")
+              addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(fallback)
+          } catch (e2: Exception) {
+            // give up silently
+          }
+        }
+      }
+      Unit
+    }
+
+    // Does the device have a secure lock (PIN/pattern/password/biometric)? The
+    // antifurto "lock the screen" is worthless on a phone with only swipe-to-
+    // unlock: the thief just swipes. Lets the JS diagnostics say so honestly.
+    Function("isDeviceSecure") {
+      val context = context() ?: return@Function true
+      val km = context.getSystemService(Context.KEYGUARD_SERVICE) as? android.app.KeyguardManager
+        ?: return@Function true
+      km.isDeviceSecure
+    }
+
     // MIUI/HyperOS (Xiaomi/Redmi/POCO) need two extra manual switches to keep
     // background services alive: Autostart + unrestricted battery. Detection
     // lets the JS layer show the guidance card only where it applies.
@@ -493,10 +547,15 @@ class AppBlockModule : Module() {
 
     Function("openUsageAccessSettings") {
       val context = appContext.reactContext ?: return@Function Unit
-      val intent = Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS).apply {
-        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+      try {
+        val intent = Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS).apply {
+          addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        context.startActivity(intent)
+      } catch (e: Exception) {
+        // Same as openAccessibilitySettings: never let a missing OEM screen
+        // become a JS exception.
       }
-      context.startActivity(intent)
     }
 
     // Per-package foreground minutes since local midnight, as a JSON string
@@ -592,6 +651,14 @@ class AppBlockModule : Module() {
       @Suppress("DEPRECATION")
       appOps.checkOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), context.packageName)
     }
+    // Some OEM builds report MODE_DEFAULT (not MODE_ALLOWED) for a user-granted
+    // usage access; in that case the permission check itself is authoritative
+    // (PACKAGE_USAGE_STATS is an appop-backed permission: GRANTED only when
+    // the user actually allowed it). Standard documented workaround.
+    if (mode == AppOpsManager.MODE_DEFAULT) {
+      return context.checkCallingOrSelfPermission(android.Manifest.permission.PACKAGE_USAGE_STATS) ==
+        android.content.pm.PackageManager.PERMISSION_GRANTED
+    }
     return mode == AppOpsManager.MODE_ALLOWED
   }
 
@@ -604,7 +671,15 @@ class AppBlockModule : Module() {
     }
     val start = cal.timeInMillis
     val end = System.currentTimeMillis()
-    val stats = usm.queryUsageStats(UsageStatsManager.INTERVAL_DAILY, start, end) ?: return "[]"
+    // A revoked-in-the-meantime grant or an OEM quirk throws SecurityException /
+    // RuntimeException here; this runs on the JS thread every minute, so an
+    // escape would be a fatal JS error. No data is better than a crash.
+    val stats = try {
+      usm.queryUsageStats(UsageStatsManager.INTERVAL_DAILY, start, end)
+    } catch (e: Exception) {
+      null
+    }
+    if (stats == null) return "[]"
     val totals = HashMap<String, Long>()
     for (s in stats) {
       if (s.totalTimeInForeground > 0) {

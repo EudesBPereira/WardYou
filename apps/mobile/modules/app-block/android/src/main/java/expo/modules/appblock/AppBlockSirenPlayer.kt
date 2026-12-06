@@ -153,7 +153,13 @@ object AppBlockSirenPlayer {
       val am = appContext.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
         ?: return false
       maxAlarmVolume = am.getStreamMaxVolume(AudioManager.STREAM_ALARM)
-      am.setStreamVolume(AudioManager.STREAM_ALARM, maxAlarmVolume, 0)
+      try {
+        am.setStreamVolume(AudioManager.STREAM_ALARM, maxAlarmVolume, 0)
+      } catch (e: Exception) {
+        // A refused volume change (DND/policy quirks on some OEMs) must not take
+        // the whole siren down with it: play at whatever the alarm volume is.
+        Log.w(LOG_TAG, "setStreamVolume recusado: " + e.javaClass.simpleName + " -- tocando no volume atual")
+      }
 
       val attrs = AudioAttributes.Builder()
         .setUsage(AudioAttributes.USAGE_ALARM)
@@ -168,6 +174,10 @@ object AppBlockSirenPlayer {
       }
       val afd = appContext.resources.openRawResourceFd(resId) ?: return false
       val player = MediaPlayer()
+      // Publicado ja: se setDataSource/prepare lancarem, o stopInternal() do
+      // catch abaixo precisa enxergar este player para libera-lo (antes ele
+      // vazava, porque so era atribuido depois do start()).
+      mediaPlayer = player
       try {
         player.setAudioAttributes(attrs)
         player.setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)

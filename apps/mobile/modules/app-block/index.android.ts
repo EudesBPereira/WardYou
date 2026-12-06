@@ -89,6 +89,10 @@ interface AppBlockNativeModule {
   setAntifurtoSoundEnabled?(enabled: boolean): void;
   canScheduleExactAlarms(): boolean;
   requestScheduleExactAlarm(): void;
+  /** Added 2026-12-06; absent on an older APK. */
+  canUseFullScreenIntent?(): boolean;
+  requestFullScreenIntentPermission?(): void;
+  isDeviceSecure?(): boolean;
   isIgnoringBatteryOptimizations(): boolean;
   requestIgnoreBatteryOptimizations(): void;
   isAggressiveOem(): boolean;
@@ -417,6 +421,40 @@ export function requestScheduleExactAlarm(): void {
     nativeModule?.requestScheduleExactAlarm();
   } catch {
     /* best-effort */
+  }
+}
+
+/** Whether full-screen-intent notifications are allowed for WardYou. Android
+ *  14+ revokes USE_FULL_SCREEN_INTENT by default for apps Play does not
+ *  classify as call/alarm; without it the SOS/antifurto wake-up (app opened over
+ *  the lock screen) and the last-resort blocked-app panel silently degrade to a
+ *  plain heads-up. Always true below Android 14, on a stale APK, or when it
+ *  could not be measured (never invents a problem the user cannot act on). */
+export function canUseFullScreenIntent(): boolean {
+  try {
+    return nativeModule?.canUseFullScreenIntent?.() ?? true;
+  } catch {
+    return true;
+  }
+}
+
+/** Opens "Use full-screen notifications" for WardYou (Android 14+ only). */
+export function requestFullScreenIntentPermission(): void {
+  try {
+    nativeModule?.requestFullScreenIntentPermission?.();
+  } catch {
+    /* best-effort */
+  }
+}
+
+/** Does the device have a secure lock (PIN/pattern/password/biometric)? The
+ *  antifurto screen lock only protects anything when this is true. `true` when
+ *  it could not be measured. */
+export function isDeviceSecure(): boolean {
+  try {
+    return nativeModule?.isDeviceSecure?.() ?? true;
+  } catch {
+    return true;
   }
 }
 

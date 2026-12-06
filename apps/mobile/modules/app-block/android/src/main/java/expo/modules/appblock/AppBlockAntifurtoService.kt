@@ -175,7 +175,19 @@ class AppBlockAntifurtoService : Service(), SensorEventListener {
   }
 
   override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-    startForeground(WATCH_NOTIFICATION_ID, buildWatchNotification())
+    try {
+      startForeground(WATCH_NOTIFICATION_ID, buildWatchNotification())
+    } catch (e: Exception) {
+      // Android 12+ ForegroundServiceStartNotAllowedException / SecurityException.
+      // Uncaught it kills the whole process (and the accessibility service that
+      // lives in it). Without foreground status the OS stops delivering
+      // accelerometer events to a background app anyway (Android 9+), so there
+      // is nothing useful to keep alive: stop, and let the watchdog tick
+      // (exact alarm = FGS-start exemption) bring the detector back.
+      Log.w(LOG_TAG, "startForeground falhou: " + e.javaClass.simpleName + " -- detector encerrado")
+      stopSelf()
+      return START_NOT_STICKY
+    }
     return START_STICKY
   }
 
@@ -319,6 +331,16 @@ class AppBlockAntifurtoService : Service(), SensorEventListener {
   private fun wakeAppForSos(context: Context, atMs: Long) {
     try {
       val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+      // Logar o RESULTADO, nao a intencao: no Android 14+ a permissao
+      // USE_FULL_SCREEN_INTENT e REVOGADA por padrao para apps que a Play nao
+      // classifica como ligacao/alarme, e sem ela esta notificacao vira um
+      // heads-up comum -- o app nao acorda e o SOS automatico nao sai.
+      if (Build.VERSION.SDK_INT >= 34 && !nm.canUseFullScreenIntent()) {
+        Log.w(LOG_TAG, "USE_FULL_SCREEN_INTENT NEGADA (Android 14+) -- app nao sera acordado sobre a tela")
+      }
+      if (!nm.areNotificationsEnabled()) {
+        Log.w(LOG_TAG, "notificacoes DESLIGADAS -- full-screen intent nao sera exibido")
+      }
       if (Build.VERSION.SDK_INT >= 26) {
         val ch = NotificationChannel(
           TRIGGER_CHANNEL_ID,
