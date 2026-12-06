@@ -6,12 +6,33 @@ import type { ExpoConfig, ConfigContext } from "expo/config";
 const androidMapsKey = process.env.GOOGLE_MAPS_ANDROID_KEY ?? "";
 const iosMapsKey = process.env.GOOGLE_MAPS_IOS_KEY ?? "";
 
+// Versao publica (versionName) e codigo de versao da Play (android.versionCode).
+// versionCode precisa ser um inteiro que SO CRESCE a cada upload (a Play recusa
+// repetido ou menor; teto 2.100.000.000). Regra: minutos UTC desde 2026-01-01
+// (~480 mil em dez/2026; so estoura em milenios), a menos que WARDYOU_VERSION_CODE
+// force um valor. scripts/build-aab.ps1 calcula o mesmo numero e o passa ao Gradle
+// (-PwardyouVersionCode), entao NAO precisa de prebuild a cada upload.
+// Ver docs/launch/impl/D.md.
+const VERSION_NAME = process.env.WARDYOU_VERSION_NAME ?? "1.0.0";
+const VERSION_CODE_EPOCH_MS = Date.UTC(2026, 0, 1);
+function resolveVersionCode(): number {
+  const forced = process.env.WARDYOU_VERSION_CODE;
+  if (forced) {
+    const n = Number(forced);
+    if (!Number.isInteger(n) || n < 1 || n > 2_100_000_000) {
+      throw new Error(`WARDYOU_VERSION_CODE invalido: "${forced}" (inteiro entre 1 e 2100000000)`);
+    }
+    return n;
+  }
+  return Math.floor((Date.now() - VERSION_CODE_EPOCH_MS) / 60_000);
+}
+
 export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
   name: "WardYou",
   slug: "wardyou",
   scheme: "wardyou",
-  version: "0.1.0",
+  version: VERSION_NAME,
   orientation: "portrait",
   icon: "./assets/icon.png",
   userInterfaceStyle: "light",
@@ -26,11 +47,12 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     },
     infoPlist: {
       // Keep broadcasting trip location while the app is backgrounded/closed.
-      UIBackgroundModes: ["location", "fetch"],
+      UIBackgroundModes: ["location", "fetch", "audio"],
     },
   },
   android: {
     package: "com.wardyou.app",
+    versionCode: resolveVersionCode(),
     googleServicesFile: process.env.GOOGLE_SERVICES_JSON ?? "./google-services.json",
     // Lets the app show the system "ignore battery optimizations" dialog so the
     // trip-tracking foreground service survives aggressive OEM power managers
@@ -78,6 +100,9 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   },
   plugins: [
     "expo-router",
+    // Assinatura de release (upload key), versionCode override e pin do CMake no
+    // build.gradle gerado. Ver plugins/withReleaseSigning.js.
+    "./plugins/withReleaseSigning",
     // Biometric app lock + SOS/antifurto dismiss. iOS needs a Face ID usage
     // string; Android's USE_BIOMETRIC permission is added by the plugin.
     [
@@ -88,7 +113,15 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     "expo-secure-store",
     "expo-web-browser",
     "expo-font",
-    "expo-audio",
+    // Android NAO usa o servico de midia do expo-audio: a sirene do antifurto e
+    // nativa (AppBlockSirenPlayer, FGS specialUse) e nada chama
+    // setActiveForLockScreen. `enableBackgroundPlayback: false` tira da build
+    // Android o AudioControlsService (FGS mediaPlayback) e a permissao
+    // FOREGROUND_SERVICE_MEDIA_PLAYBACK -- um tipo de FGS a menos para declarar
+    // na Play (GP-19). O iOS segue com audio em segundo plano: o "audio" foi
+    // posto em UIBackgroundModes acima, a mao, porque o plugin so o poe quando
+    // esta opcao e true.
+    ["expo-audio", { enableBackgroundPlayback: false }],
     // Push notifications (adds POST_NOTIFICATIONS on Android 13+, notification
     // colour). Delivery is via our own FCM HTTP v1 sender, not Expo push.
     // `icon` generates the `notification_icon` drawable (white WardYou shield

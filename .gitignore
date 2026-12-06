@@ -56,3 +56,16 @@ apps/mobile/modules/app-block/android/.gradle/
 *-adminsdk-*.json
 *client_secret*.json
 *oauth*client*.json
+
+# Assinatura de release e artefatos de loja (apps/mobile/scripts/create-upload-key.ps1 e build-aab.ps1).
+# keystore.properties guarda senha; o .jks e a upload key. NUNCA versionar.
+apps/mobile/android-signing/*
+!apps/mobile/android-signing/.gitignore
+!apps/mobile/android-signing/README.md
+keystore.properties
+*.keystore
+apps/mobile/release-out/
+
+# Parametros de deploy com segredo (deploy-prod.ps1 nunca grava aqui, mas por garantia)
+apps/api/infra/**/*.parameters.local.json
+apps/api/infra/**/*.secret*

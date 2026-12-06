@@ -1,0 +1,5 @@
+# TUDO aqui e segredo: keystore, senhas e backups. So este .gitignore e este
+# README sao versionados.
+*
+!.gitignore
+!README.md
