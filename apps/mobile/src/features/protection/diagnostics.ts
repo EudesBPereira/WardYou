@@ -1,4 +1,4 @@
-import { Platform } from "react-native";
+import { Linking, Platform } from "react-native";
 import * as Location from "expo-location";
 import * as Network from "expo-network";
 import * as AppBlock from "@modules/app-block";
@@ -40,6 +40,20 @@ export type IdProblema =
    *  Separado de "accessibility" porque o texto precisa falar do ANTIFURTO, e
    *  nao de limites de app -- quem arma o Modo Guarda pode nem ter criancas. */
   | "antifurtoLock"
+  /** Modo Guarda armado sem "Alarmes e lembretes": o AppBlockAntifurtoService
+   *  agenda o MESMO AppBlockWatchdog do escudo (onTaskRemoved), e sem alarme
+   *  exato o Android 12+ recusa o FGS que ele dispara para ressuscitar o
+   *  detector. Texto proprio: o `exactAlarm` fala da protecao da crianca. */
+  | "antifurtoRestart"
+  /** Modo Guarda armado no Android 14+ sem USE_FULL_SCREEN_INTENT (revogada
+   *  por padrao em builds da Play): a tela trava e a sirene toca, mas o app
+   *  nao acorda (AppBlockAntifurtoService.wakeAppForSos) e o SOS automatico
+   *  NAO sai. */
+  | "antifurtoSos"
+  /** Modo Guarda armado num aparelho sem PIN/senha/padrao: lockNow() "trava"
+   *  uma tela que destrava com um deslize -- a promessa do aparelho travado
+   *  nao existe. */
+  | "antifurtoInsecure"
   | "usageAccess"
   | "locationPermission"
   | "locationServices"
@@ -221,6 +235,29 @@ export async function diagnosticar({
         });
       }
     }
+    if (antifurtoArmado) {
+      // `critica`: sem senha de tela, "travar" e um deslize -- o mesmo
+      // aparelho destravado na mao do ladrao que o `antifurtoLock` previne.
+      if (!AppBlock.isDeviceSecure()) {
+        problemas.push({ id: "antifurtoInsecure", severidade: "critica", resolver: abrirAjustesSeguranca });
+      }
+      // `degrada`: trava e sirene seguem funcionando (nada antes de
+      // wakeAppForSos depende disso); o que se perde e o alerta a familia
+      // quando o app esta fechado.
+      if (!AppBlock.canUseFullScreenIntent()) {
+        problemas.push({
+          id: "antifurtoSos",
+          severidade: "degrada",
+          resolver: AppBlock.requestFullScreenIntentPermission,
+        });
+      }
+      // Mesmo julgamento do `exactAlarm` da crianca, abaixo: em OEM que mata o
+      // processo, "nao se recupera" e "nao protege". Um aviso so por aparelho:
+      // no aparelho da crianca o `exactAlarm` ja cobre a mesma causa.
+      if (!modoCrianca && !AppBlock.canScheduleExactAlarms()) {
+        problemas.push({ id: "antifurtoRestart", severidade: "critica", resolver: AppBlock.requestScheduleExactAlarm });
+      }
+    }
 
     // --- Sobrevivencia em segundo plano (vale para qualquer perfil)
     if (!AppBlock.isIgnoringBatteryOptimizations()) {
@@ -346,6 +383,10 @@ function abrirAjustesLocalizacao(): void {
     return;
   }
   abrirAjustesDoApp();
+}
+
+function abrirAjustesSeguranca(): void {
+  Linking.sendIntent("android.settings.SECURITY_SETTINGS").catch(() => abrirAjustesDoApp());
 }
 
 function abrirAjustesDoApp(): void {

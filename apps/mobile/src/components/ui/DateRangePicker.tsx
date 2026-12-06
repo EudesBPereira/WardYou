@@ -15,6 +15,7 @@ import {
   startOfWeek,
 } from "date-fns";
 import { Ionicons } from "@expo/vector-icons";
+import { useTranslation } from "react-i18next";
 import { colors } from "@/theme";
 import { cn } from "@/lib/cn";
 import { Text } from "./Text";
@@ -41,6 +42,7 @@ const WEEK_OPTS = { weekStartsOn: 1 as const };
  *  identically on web and Android. Tap a day to set the start; tap a later day
  *  to set the end; tapping again (or an earlier day) restarts the range. */
 export function DateRangePicker({ value, onChange, locale, minDate, disabled }: DateRangePickerProps) {
+  const { t } = useTranslation();
   const min = startOfDay(minDate ?? new Date());
   const [cursor, setCursor] = useState<Date>(startOfMonth(value.start ?? new Date()));
 
@@ -77,7 +79,7 @@ export function DateRangePicker({ value, onChange, locale, minDate, disabled }: 
       <View className="flex-row items-center justify-between px-1 pb-2">
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Previous month"
+          accessibilityLabel={t("common.previousMonth")}
           hitSlop={8}
           disabled={disabled}
           onPress={() => setCursor(addMonths(cursor, -1))}
@@ -90,7 +92,7 @@ export function DateRangePicker({ value, onChange, locale, minDate, disabled }: 
         </Text>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Next month"
+          accessibilityLabel={t("common.nextMonth")}
           hitSlop={8}
           disabled={disabled}
           onPress={() => setCursor(addMonths(cursor, 1))}

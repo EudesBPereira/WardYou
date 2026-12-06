@@ -85,7 +85,9 @@
     "needsAttention": "Attention requise",
     "seeAll": "Tout voir",
     "loadError": "Chargement impossible. Vérifiez votre connexion.",
-    "retry": "Réessayer"
+    "retry": "Réessayer",
+    "previousMonth": "Mois précédent",
+    "nextMonth": "Mois suivant"
   },
   "nav": {
     "home": "Accueil",
@@ -941,6 +943,21 @@
         "title": "Verrouillage antivol désactivé",
         "body": "Le Mode Garde est armé, mais sans l’accessibilité l’alarme sonne et l’écran n’est PAS verrouillé — le voleur garde un téléphone déverrouillé.",
         "oemHint": "Touchez et allez dans : Downloaded apps → Protection WardYou"
+      },
+      "antifurtoRestart": {
+        "title": "Le Mode Garde ne redémarre pas seul",
+        "body": "Sans « Alarmes et rappels », si le système arrête le Mode Garde il ne revient pas tout seul — le téléphone reste sans protection jusqu’à ce que vous rouvriez l’app.",
+        "oemHint": ""
+      },
+      "antifurtoSos": {
+        "title": "L’alerte automatique antivol ne partira pas",
+        "body": "Si le Mode Garde se déclenche app fermée, l’écran se verrouille et la sirène retentit, mais votre famille ne reçoit PAS l’alerte. Autorisez les notifications plein écran pour WardYou.",
+        "oemHint": ""
+      },
+      "antifurtoInsecure": {
+        "title": "Téléphone sans verrouillage d’écran",
+        "body": "Le Mode Garde verrouille l’écran, mais sans code, mot de passe ou schéma un simple glissement le déverrouille. Définissez un verrouillage d’écran dans les Réglages du téléphone.",
+        "oemHint": ""
       }
     }
   }

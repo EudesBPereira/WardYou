@@ -12,5 +12,14 @@ export const env = {
 /** Whether a real backend is configured. */
 export const hasApi = env.apiBaseUrl.length > 0;
 
-/** Use mock repositories when no API is set, or when explicitly forced via env. */
-export const useMocks = !hasApi || env.useMocks;
+/**
+ * Use mock repositories when no API is set, or when explicitly forced via env —
+ * mas SO em desenvolvimento. Num build de release (`__DEV__ === false`) os mocks
+ * ficam sempre desligados: uma build gerada sem `EXPO_PUBLIC_API_BASE_URL`
+ * (ex.: `.env` ausente na maquina de build) antes caia SILENCIOSAMENTE em dados
+ * falsos, com login aceitando qualquer e-mail/senha. Agora falha de forma
+ * visivel (erro de rede) em vez de fingir que funciona.
+ * `typeof` porque os testes rodam em Node puro, onde `__DEV__` nao existe.
+ */
+const isDevBuild = typeof __DEV__ !== "undefined" && __DEV__;
+export const useMocks = isDevBuild && (!hasApi || env.useMocks);

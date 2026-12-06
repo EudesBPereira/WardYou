@@ -85,7 +85,9 @@
     "needsAttention": "Needs attention",
     "seeAll": "See all",
     "loadError": "Couldn't load. Check your connection.",
-    "retry": "Try again"
+    "retry": "Try again",
+    "previousMonth": "Previous month",
+    "nextMonth": "Next month"
   },
   "nav": {
     "home": "Home",
@@ -941,6 +943,21 @@
         "title": "Anti-theft lock is off",
         "body": "Guard Mode is armed, but without accessibility the alarm sounds and the screen is NOT locked — a thief keeps an unlocked phone.",
         "oemHint": "Tap and go to: Downloaded apps → WardYou Protection"
+      },
+      "antifurtoRestart": {
+        "title": "Guard Mode won't restart on its own",
+        "body": "Without \"Alarms & reminders\", if the system stops Guard Mode it won't come back by itself — the phone stays unprotected until you reopen the app.",
+        "oemHint": ""
+      },
+      "antifurtoSos": {
+        "title": "Anti-theft automatic alert won't go out",
+        "body": "If Guard Mode fires while the app is closed, the screen locks and the siren sounds, but your family will NOT get the alert. Allow full-screen notifications for WardYou.",
+        "oemHint": ""
+      },
+      "antifurtoInsecure": {
+        "title": "Phone has no screen lock",
+        "body": "Guard Mode locks the screen, but without a PIN, password or pattern a swipe unlocks it. Set a screen lock in the phone's Settings.",
+        "oemHint": ""
       }
     }
   }

@@ -85,7 +85,9 @@
     "needsAttention": "Necesita atención",
     "seeAll": "Ver todos",
     "loadError": "No se pudo cargar. Revisa tu conexión.",
-    "retry": "Reintentar"
+    "retry": "Reintentar",
+    "previousMonth": "Mes anterior",
+    "nextMonth": "Mes siguiente"
   },
   "nav": {
     "home": "Inicio",
@@ -941,6 +943,21 @@
         "title": "Bloqueo antirrobo desactivado",
         "body": "El Modo Guardia está activado, pero sin accesibilidad la alarma suena y la pantalla NO se bloquea — el ladrón se queda con el teléfono desbloqueado.",
         "oemHint": "Toca y ve a: Downloaded apps → Protección WardYou"
+      },
+      "antifurtoRestart": {
+        "title": "El Modo Guardia no se recupera solo",
+        "body": "Sin \"Alarmas y recordatorios\", si el sistema detiene el Modo Guardia no vuelve por sí solo — el teléfono queda desprotegido hasta que vuelvas a abrir la app.",
+        "oemHint": ""
+      },
+      "antifurtoSos": {
+        "title": "La alerta automática del antirrobo no saldrá",
+        "body": "Si el Modo Guardia se activa con la app cerrada, la pantalla se bloquea y la sirena suena, pero tu familia NO recibe la alerta. Permite las notificaciones a pantalla completa para WardYou.",
+        "oemHint": ""
+      },
+      "antifurtoInsecure": {
+        "title": "Teléfono sin bloqueo de pantalla",
+        "body": "El Modo Guardia bloquea la pantalla, pero sin PIN, contraseña o patrón basta con deslizar para desbloquear. Configura un bloqueo de pantalla en los Ajustes del teléfono.",
+        "oemHint": ""
       }
     }
   }

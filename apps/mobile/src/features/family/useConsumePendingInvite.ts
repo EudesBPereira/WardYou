@@ -29,6 +29,10 @@ export async function consumeFamilyInvite(qc: QueryClient): Promise<void> {
   try {
     await apiClient.post("/api/v1/families/join", { inviteCode: code.trim().toUpperCase() });
     qc.invalidateQueries({ queryKey: ["family"] });
+    // Entrar numa familia muda o appProfile ("onboarding" -> "pending"/...). O
+    // perfil tem staleTime de 5 min; sem invalidar, o AuthGate mantinha o
+    // usuario no onboarding mesmo com o servidor ja dizendo "pending".
+    qc.invalidateQueries({ queryKey: ["profile"] });
   } catch {
     /* invalid/expired/already-a-member — nothing actionable to show here */
   }

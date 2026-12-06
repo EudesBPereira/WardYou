@@ -157,8 +157,14 @@ export default function FamilyMemberDetailScreen() {
         }
       />
 
-      {isLoading || !member || isSelf ? (
+      {isLoading || isSelf ? (
         <ActivityIndicator className="mt-10" color={colors.brand[500]} />
+      ) : !member ? (
+        <Card className="mt-2 items-center py-8">
+          <Text variant="body" color="muted" className="text-center">
+            {t("common.loadError")}
+          </Text>
+        </Card>
       ) : (
         <>
           {/* Last known location */}

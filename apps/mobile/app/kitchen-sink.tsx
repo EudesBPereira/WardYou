@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Redirect } from "expo-router";
 import { View, ScrollView } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import {
@@ -34,7 +35,14 @@ const NAV_LABELS: Record<TabKey, string> = {
   settings: "Settings",
 };
 
-export default function KitchenSink() {
+// Galeria so para desenvolvimento: em release, abrir wardyou://kitchen-sink nao pode
+// expor textos hardcoded em ingles/componentes de teste ao usuario.
+export default function KitchenSinkRoute() {
+  if (!__DEV__) return <Redirect href="/" />;
+  return <KitchenSink />;
+}
+
+function KitchenSink() {
   const [toggle1, setToggle1] = useState(true);
   const [toggle2, setToggle2] = useState(false);
   const [tab, setTab] = useState<TabKey>("home");

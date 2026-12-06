@@ -263,7 +263,10 @@ export default function SosScreen() {
         // fechava um e o proximo da fila aparecia. A causa raiz (duplicacao no
         // disparo) foi fechada no servidor; isto cobre o que ja existe e
         // qualquer duplicata que escape no futuro.
-        onPress: () => activeSos.forEach((s) => close.mutate(s.id)),
+        onPress: () =>
+          activeSos.forEach((s) =>
+            close.mutate(s.id, { onError: () => Alert.alert(t("sos.title"), t("common.genericError")) }),
+          ),
       },
     ]);
   }
@@ -297,7 +300,9 @@ export default function SosScreen() {
               label={t("sos.onMyWay")}
               variant="danger"
               icon="walk-outline"
-              onPress={() => acknowledge.mutate(s.id)}
+              onPress={() =>
+                acknowledge.mutate(s.id, { onError: () => Alert.alert(t("sos.title"), t("common.genericError")) })
+              }
               loading={acknowledge.isPending}
             />
           )}

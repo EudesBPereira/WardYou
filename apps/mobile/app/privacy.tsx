@@ -17,7 +17,7 @@ import {
 
 export default function PrivacyScreen() {
   const { t } = useTranslation();
-  const { data: summary, isLoading } = usePrivacySummary();
+  const { data: summary, isLoading, refetch } = usePrivacySummary();
   const { data: actions } = useMyActions();
   const exportData = useExportData();
   const revokeAll = useRevokeAllConsents();
@@ -52,8 +52,12 @@ export default function PrivacyScreen() {
         text: t("privacy.revokeAll"),
         style: "destructive",
         onPress: async () => {
-          const r = await revokeAll.mutateAsync();
-          Alert.alert(t("privacy.revokeAll"), t("privacy.revokeDone", { n: r.revokedUserConsents + r.revokedFamilyConsents }));
+          try {
+            const r = await revokeAll.mutateAsync();
+            Alert.alert(t("privacy.revokeAll"), t("privacy.revokeDone", { n: r.revokedUserConsents + r.revokedFamilyConsents }));
+          } catch {
+            Alert.alert(t("privacy.revokeAll"), t("common.genericError"));
+          }
         },
       },
     ]);
@@ -66,8 +70,12 @@ export default function PrivacyScreen() {
         text: t("privacy.delete"),
         style: "destructive",
         onPress: async () => {
-          await requestDeletion.mutateAsync();
-          Alert.alert(t("privacy.delete"), t("privacy.deleteDone"));
+          try {
+            await requestDeletion.mutateAsync();
+            Alert.alert(t("privacy.delete"), t("privacy.deleteDone"));
+          } catch {
+            Alert.alert(t("privacy.delete"), t("common.genericError"));
+          }
         },
       },
     ]);
@@ -84,8 +92,16 @@ export default function PrivacyScreen() {
     <ScreenContainer>
       <ScreenHeader title={t("privacy.title")} subtitle={t("privacy.subtitle")} onBack={() => router.back()} />
 
-      {isLoading || !summary ? (
+      {isLoading ? (
         <ActivityIndicator className="mt-10" color={colors.brand[500]} />
+      ) : !summary ? (
+        // Falha de rede: antes isto girava para sempre, sem saida.
+        <Card className="mt-2 items-center gap-3 py-8">
+          <Text variant="body" color="muted" className="text-center">
+            {t("common.loadError")}
+          </Text>
+          <Button label={t("common.retry")} variant="secondary" fullWidth={false} onPress={() => refetch()} />
+        </Card>
       ) : (
         <>
           {/* Data summary */}

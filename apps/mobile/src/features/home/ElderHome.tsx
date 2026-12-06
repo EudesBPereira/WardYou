@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { View, Pressable, ActivityIndicator } from "react-native";
+import { View, Pressable, ActivityIndicator, Alert } from "react-native";
 import { router } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { Ionicons } from "@expo/vector-icons";
@@ -84,7 +84,11 @@ export function ElderHome() {
 
       {/* Daily check-in — a single tap to tell caregivers "I'm okay today". */}
       <Card
-        onPress={checkInStatus?.checkedInToday ? undefined : () => checkIn.mutate(undefined)}
+        onPress={
+          checkInStatus?.checkedInToday
+            ? undefined
+            : () => checkIn.mutate(undefined, { onError: () => Alert.alert(t("elderHome.checkInTitle"), t("common.genericError")) })
+        }
         className={`mt-4 flex-row items-center gap-3 ${checkInStatus?.checkedInToday ? "border border-safe-500/30" : ""}`}
       >
         <View className={`h-12 w-12 items-center justify-center rounded-2xl ${checkInStatus?.checkedInToday ? "bg-safe-50" : "bg-brand-50"}`}>
@@ -141,7 +145,12 @@ export function ElderHome() {
                     accessibilityRole="button"
                     accessibilityLabel={t("elderHome.medTakeAction", { name: med.name })}
                     disabled={markTaken.isPending}
-                    onPress={() => markTaken.mutate({ medicationId: med.medicationId, time: med.time })}
+                    onPress={() =>
+                      markTaken.mutate(
+                        { medicationId: med.medicationId, time: med.time },
+                        { onError: () => Alert.alert(t("elderHome.medsTitle"), t("common.genericError")) },
+                      )
+                    }
                     className="rounded-2xl bg-safe-500 px-5 py-3 active:opacity-80"
                   >
                     <Text variant="label" color="inverse">

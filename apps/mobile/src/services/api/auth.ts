@@ -3,6 +3,7 @@ import * as Linking from "expo-linking";
 import { apiClient, ApiError } from "./client";
 import { env, useMocks } from "@/lib/env";
 import { useSession } from "@/stores/session";
+import { storage } from "@/lib/storage";
 import type {
   AuthResponse,
   LoginRequest,
@@ -88,10 +89,18 @@ export const authApi = {
   },
 
   async logout(): Promise<void> {
-    const refreshToken = useSession.getState().session?.refreshToken;
+    const session = useSession.getState().session;
+    const refreshToken = session?.refreshToken;
     try {
       if (!useMocks && refreshToken) {
-        await apiClient.post("/api/v1/auth/logout", { refreshToken });
+        // deviceId: o servidor limpa o PushToken deste aparelho. Sem ele, quem
+        // entrasse com outra conta no mesmo telefone continuava recebendo os
+        // pushes da conta anterior -- inclusive SOS. Mesma chave que
+        // usePushRegistration grava ao registrar o token.
+        const deviceId = session?.userId
+          ? await storage.getItem(`wardyou_push_device_${session.userId}`).catch(() => null)
+          : null;
+        await apiClient.post("/api/v1/auth/logout", deviceId ? { refreshToken, deviceId } : { refreshToken });
       }
     } finally {
       await useSession.getState().clear();

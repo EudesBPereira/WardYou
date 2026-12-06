@@ -36,6 +36,17 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     // trip-tracking foreground service survives aggressive OEM power managers
     // (Xiaomi & co. kill optimized apps' services when the app is swiped away).
     permissions: ["android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"],
+    // Pulled in by plugin defaults (expo-audio, expo-image-picker, expo-sensors)
+    // but never used: we only PLAY audio, pick avatars from the library (no
+    // camera), and read the accelerometer (no step counter). A Play reviewer of
+    // a monitoring app reads an unused microphone/camera as a red flag.
+    // READ_EXTERNAL_STORAGE stays: pickAvatar asks for it on Android < 13.
+    blockedPermissions: [
+      "android.permission.RECORD_AUDIO",
+      "android.permission.CAMERA",
+      "android.permission.ACTIVITY_RECOGNITION",
+      "android.permission.WRITE_EXTERNAL_STORAGE",
+    ],
     // App Links: verified https://app.wardyou.com/... deep links (requires the
     // assetlinks.json file hosted at that domain).
     intentFilters: [

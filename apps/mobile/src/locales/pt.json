@@ -85,7 +85,9 @@
     "needsAttention": "Precisa de atenção",
     "seeAll": "Ver todos",
     "loadError": "Não foi possível carregar. Verifique sua conexão.",
-    "retry": "Tentar de novo"
+    "retry": "Tentar de novo",
+    "previousMonth": "Mês anterior",
+    "nextMonth": "Próximo mês"
   },
   "nav": {
     "home": "Início",
@@ -941,6 +943,21 @@
         "title": "Trava do antifurto desligada",
         "body": "O Modo Guarda está armado, mas sem a acessibilidade o alarme toca e a tela NÃO é bloqueada — o ladrão fica com o aparelho destravado.",
         "oemHint": "Toque e vá em: Downloaded apps → Proteção WardYou"
+      },
+      "antifurtoRestart": {
+        "title": "Modo Guarda não se recupera sozinho",
+        "body": "Sem \"Alarmes e lembretes\", se o sistema encerrar o Modo Guarda ele não volta sozinho — o telefone fica desprotegido até você reabrir o app.",
+        "oemHint": ""
+      },
+      "antifurtoSos": {
+        "title": "Alerta automático do antifurto não vai sair",
+        "body": "Se o Modo Guarda disparar com o app fechado, a tela trava e a sirene toca, mas sua família NÃO recebe o alerta. Permita as notificações em tela cheia para o WardYou.",
+        "oemHint": ""
+      },
+      "antifurtoInsecure": {
+        "title": "Telefone sem bloqueio de tela",
+        "body": "O Modo Guarda trava a tela, mas sem PIN, senha ou padrão basta deslizar para destravar. Defina um bloqueio de tela nos Ajustes do aparelho.",
+        "oemHint": ""
       }
     }
   }

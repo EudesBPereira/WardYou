@@ -72,6 +72,15 @@ const queryClient = new QueryClient({
   },
 });
 
+// As chaves de query NAO levam o userId (["profile","me"], ["family",...]). Sem
+// isto, logout + login de OUTRA conta no mesmo aparelho mostrava o perfil e a
+// familia da conta anterior (profile tem staleTime de 5 min, entao nem refazia
+// a busca) e o AuthGate roteava pelo appProfile errado. Qualquer troca de
+// usuario -- inclusive sair (userId -> undefined) -- descarta o cache inteiro.
+useSession.subscribe((state, prev) => {
+  if (state.session?.userId !== prev.session?.userId) queryClient.clear();
+});
+
 // Safety net only: if a read from SecureStore ever wedges, don't hold the user
 // on the splash forever — fall through to the app (AuthGate handles a missing
 // session by routing to login).

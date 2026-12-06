@@ -145,8 +145,14 @@ export default function TripDetailScreen() {
         onBack={() => router.back()}
       />
 
-      {isLoading || !trip ? (
+      {isLoading ? (
         <ActivityIndicator className="mt-10" color={colors.brand[500]} />
+      ) : !trip ? (
+        <Card className="mt-2 items-center py-8">
+          <Text variant="body" color="muted" className="text-center">
+            {t("common.loadError")}
+          </Text>
+        </Card>
       ) : (
         <>
           {/* Antes do cartao de status da viagem: "voce esta sendo acompanhado?"

@@ -93,7 +93,7 @@ export default function ElderDetailScreen() {
   function addTime() {
     if (!form) return;
     const v = form.timeDraft.trim();
-    if (!/^\d{2}:\d{2}$/.test(v)) {
+    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(v)) {
       Alert.alert(t("elder.med.times"), "HH:mm");
       return;
     }
@@ -111,10 +111,15 @@ export default function ElderDetailScreen() {
     const list = meds.map(toInput);
     if (form.index === null) list.push(entry);
     else list[form.index] = entry;
-    save.mutate(list, { onSuccess: () => setForm(null) });
+    save.mutate(list, {
+      onSuccess: () => setForm(null),
+      onError: () => Alert.alert(t("elder.medications"), t("common.genericError")),
+    });
   }
   function remove(index: number) {
-    save.mutate(meds.filter((_, i) => i !== index).map(toInput));
+    save.mutate(meds.filter((_, i) => i !== index).map(toInput), {
+      onError: () => Alert.alert(t("elder.medications"), t("common.genericError")),
+    });
   }
 
   const inputClass = "rounded-2xl bg-surface-alt px-4 py-3 text-ink font-body";
