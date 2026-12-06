@@ -93,7 +93,7 @@ class AppBlockSirenService : Service() {
     // Belt-and-braces: if something stops this service directly (rather than
     // via AppBlock.stopSiren()), don't leave the siren playing with no
     // foreground-service backing it.
-    if (!foregroundFailed) AppBlockSirenPlayer.stop()
+    if (!foregroundFailed) AppBlockSirenPlayer.stop(this)
     super.onDestroy()
   }
 

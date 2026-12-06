@@ -125,11 +125,26 @@ class AppBlockAntifurtoService : Service(), SensorEventListener {
      *  esbarrao. */
     private const val CONFIRM_WINDOW_MS = 500L
 
-    // Minimum time between the detector's OWN triggers — separate from the
-    // 5s "janela de arrependimento" the siren itself runs (AppBlockSirenPlayer
-    // .startDelayed): this just stops one continuous shake from re-triggering
-    // handleTrigger() many times per second while an alarm is already armed.
-    private const val COOLDOWN_MS = 5_000L
+    // Silencio do detector APOS um disparo CONFIRMADO (M4). Era 5s (COOLDOWN_MS),
+    // so o bastante para uma sacudida continua nao disparar varias vezes por
+    // segundo -- mas um ladrao correndo sustenta aceleracao por muito mais que
+    // 5s, e a cada 5s saia nonce novo, nova full-screen intent e nova trava de
+    // tela, empilhando alarmes sobre o que ja esta tocando. 30s cobre a fuga
+    // inicial; a sirene em si (AppBlockSirenPlayer) segue tocando durante e
+    // depois dessa janela, e se o aparelho continuar sendo arrancado apos ela,
+    // um novo disparo e legitimo. Nao afeta o PRIMEIRO disparo: lastTriggerAt
+    // so e gravado quando a confirmacao passa. Separado da janela de
+    // arrependimento de 5s da sirene (GRACE_MS).
+    private const val RETRIGGER_QUIET_MS = 30_000L
+
+    // Heartbeat do sensor (M2): a cada HEARTBEAT_MS confere se chegou alguma
+    // amostra nos ultimos SENSOR_SILENCE_MS. No caminho wake-up com batching de
+    // 1s as amostras chegam em lote ~1x/s, entao 60s de silencio e folga larga;
+    // silencio maior que isso com o servico vivo = o registro morreu (HAL
+    // reiniciou, sensor hub travou, OEM cortou o listener) e a deteccao esta
+    // cega sem ninguem saber.
+    private const val HEARTBEAT_MS = 30_000L
+    private const val SENSOR_SILENCE_MS = 60_000L
 
     // Janela de arrependimento antes da sirene tocar — espelha GRACE_SECONDS
     // em AntifurtoAlarmOverlay.tsx. Duplicated as a constant (not shared
@@ -190,6 +205,23 @@ class AppBlockAntifurtoService : Service(), SensorEventListener {
   private var wakeLock: PowerManager.WakeLock? = null
   private var detectionPath = "nenhum"
 
+  // M2: o que foi registrado em onCreate, para o heartbeat refazer EXATAMENTE
+  // o mesmo registro (mesmo sensor, mesma taxa, mesmo batching).
+  private var activeSensor: Sensor? = null
+  private var activeLatencyUs = 0
+  private var activeWakeUp = false
+  /** elapsedRealtime da ultima amostra recebida (ou do registro, ate chegar a
+   *  primeira). Escrito na main thread (callback do sensor) e lido no heartbeat
+   *  (tambem main looper) -- sem necessidade de sincronizar. */
+  private var lastSampleAt = 0L
+  private var lastHeartbeatAt = 0L
+  private val heartbeat = object : Runnable {
+    override fun run() {
+      checkSensorAlive()
+      lockHandler.postDelayed(this, HEARTBEAT_MS)
+    }
+  }
+
   override fun onBind(intent: Intent?): IBinder? = null
 
   override fun onCreate() {
@@ -216,6 +248,10 @@ class AppBlockAntifurtoService : Service(), SensorEventListener {
       }
       if (ok) {
         detectionPath = "sensor-wakeup"
+        activeSensor = wakeUpSensor
+        activeLatencyUs = latencyUs
+        activeWakeUp = true
+        startHeartbeat()
         Log.i(
           LOG_TAG,
           "caminho de deteccao: sensor-wakeup (acelerometro que acorda a CPU) batchUs=$latencyUs " +
@@ -236,6 +272,9 @@ class AppBlockAntifurtoService : Service(), SensorEventListener {
       return
     }
     sm.registerListener(this, accelerometer, SensorManager.SENSOR_DELAY_UI)
+    activeSensor = accelerometer
+    activeWakeUp = false
+    startHeartbeat()
     try {
       val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager
       val lock = pm?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "wardyou:antifurto")
@@ -287,7 +326,62 @@ class AppBlockAntifurtoService : Service(), SensorEventListener {
     super.onTaskRemoved(rootIntent)
   }
 
+  private fun startHeartbeat() {
+    val agora = SystemClock.elapsedRealtime()
+    lastSampleAt = agora
+    lastHeartbeatAt = agora
+    lockHandler.removeCallbacks(heartbeat)
+    lockHandler.postDelayed(heartbeat, HEARTBEAT_MS)
+  }
+
+  /**
+   * M2: o servico pode estar VIVO com o sensor MUDO (HAL do sensor reiniciou,
+   * hub travou, OEM derrubou o listener) -- o foreground service segue la, a
+   * notificacao diz "vigiando", e nada detecta. Se ficou SENSOR_SILENCE_MS sem
+   * nenhuma amostra, desregistra e registra de novo pelo MESMO caminho de
+   * onCreate. O wakelock (caminho 2) nao e tocado: continua seguro.
+   */
+  private fun checkSensorAlive() {
+    val agora = SystemClock.elapsedRealtime()
+    // Se o proprio heartbeat atrasou muito, a CPU dormiu (caminho wake-up sem
+    // wakelock): o silencio medido inclui o sono e as amostras do lote ainda
+    // podem estar na fila de entrega. Rearmar por isso seria alarme falso do
+    // heartbeat; recomeca a contagem e confere de novo no proximo ciclo.
+    val atrasoHeartbeat = agora - lastHeartbeatAt
+    lastHeartbeatAt = agora
+    if (atrasoHeartbeat > HEARTBEAT_MS * 2) {
+      Log.i(LOG_TAG, "heartbeat atrasado ${atrasoHeartbeat / 1000}s (CPU dormiu) -- conferencia adiada")
+      return
+    }
+    val mudoMs = agora - lastSampleAt
+    if (mudoMs <= SENSOR_SILENCE_MS) return
+    val sm = sensorManager
+    val sensor = activeSensor
+    if (sm == null || sensor == null) return
+    try {
+      sm.unregisterListener(this)
+    } catch (e: Exception) {
+      // ignore: vamos registrar de novo de qualquer jeito
+    }
+    val ok = try {
+      if (activeWakeUp) sm.registerListener(this, sensor, SAMPLING_PERIOD_US, activeLatencyUs)
+      else sm.registerListener(this, sensor, SensorManager.SENSOR_DELAY_UI)
+    } catch (e: Exception) {
+      Log.w(LOG_TAG, "re-registro do sensor lancou " + e.javaClass.simpleName)
+      false
+    }
+    // Zera a contagem mesmo se falhou: tenta de novo daqui a SENSOR_SILENCE_MS,
+    // nao a cada 30s (evita martelar o SensorManager e inundar o log).
+    lastSampleAt = agora
+    if (ok) {
+      Log.w(LOG_TAG, "sensor mudo ha ${mudoMs / 1000}s -- re-registrado caminho=$detectionPath")
+    } else {
+      Log.e(LOG_TAG, "sensor mudo ha ${mudoMs / 1000}s -- re-registro RECUSADO caminho=$detectionPath")
+    }
+  }
+
   override fun onDestroy() {
+    lockHandler.removeCallbacks(heartbeat)
     try {
       sensorManager?.unregisterListener(this)
     } catch (e: Exception) {
@@ -311,6 +405,7 @@ class AppBlockAntifurtoService : Service(), SensorEventListener {
   }
 
   override fun onSensorChanged(event: SensorEvent) {
+    lastSampleAt = SystemClock.elapsedRealtime() // M2: prova de vida para o heartbeat
     val gX = event.values[0] / SensorManager.STANDARD_GRAVITY
     val gY = event.values[1] / SensorManager.STANDARD_GRAVITY
     val gZ = event.values[2] / SensorManager.STANDARD_GRAVITY
@@ -331,7 +426,7 @@ class AppBlockAntifurtoService : Service(), SensorEventListener {
     }
 
     if (magnitude < THRESHOLD_G) return
-    if (now - lastTriggerAt < COOLDOWN_MS) return
+    if (now - lastTriggerAt < RETRIGGER_QUIET_MS) return
 
     // CONFIRMACAO, nao pico isolado.
     //

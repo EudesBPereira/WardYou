@@ -187,6 +187,33 @@ object AppBlockPrefs {
   fun isAntifurtoSoundEnabled(context: Context): Boolean =
     prefs(context).getBoolean(KEY_ANTIFURTO_SOUND_ENABLED, true)
 
+  // --- Volume do STREAM_ALARM antes da sirene (A5) ---
+  // A sirene forca o volume de alarme ao maximo e, ate 2026-12-06, nunca o
+  // devolvia: o despertador do dono ficava no talo para sempre. O valor
+  // anterior mora AQUI e nao em memoria porque o processo pode morrer com a
+  // sirene tocando (OEM agressivo, crash) -- sem copia duravel nao haveria
+  // o que restaurar depois. -1 = nada salvo. O save usa commit() (sincrono)
+  // pelo mesmo motivo: apply() grava em disco depois, e e justamente o
+  // processo morrer logo apos subir o volume que queremos cobrir.
+  private const val KEY_SIREN_PREV_VOLUME = "siren_prev_alarm_volume"
+
+  /** Grava o volume anterior SO se ainda nao houver um salvo: numa reentrada
+   *  (sirene reiniciada, processo ressuscitado) o volume atual ja e o maximo
+   *  que NOS pusemos, e sobrescrever perderia o valor real do dono. */
+  @Synchronized
+  fun saveSirenPrevVolumeIfAbsent(context: Context, volume: Int): Boolean {
+    val p = prefs(context)
+    if (p.getInt(KEY_SIREN_PREV_VOLUME, -1) >= 0) return false
+    p.edit().putInt(KEY_SIREN_PREV_VOLUME, volume).commit()
+    return true
+  }
+
+  fun sirenPrevVolume(context: Context): Int = prefs(context).getInt(KEY_SIREN_PREV_VOLUME, -1)
+
+  fun clearSirenPrevVolume(context: Context) {
+    prefs(context).edit().remove(KEY_SIREN_PREV_VOLUME).apply()
+  }
+
   // --- Antifurto trigger nonce (E16 / 06 A3) ---
   // The deep link wardyou://antifurto-triggered fires the SOS and locks the
   // screen, so ANY app or web page able to open a wardyou:// URL could raise a
