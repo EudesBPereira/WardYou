@@ -284,22 +284,24 @@ async function ensureBatteryOptimizationExemption(): Promise<void> {
   }
 }
 
+/**
+ * So VERIFICA a permissao -- nunca pede.
+ *
+ * Esta funcao era chamada de `ensureTripLocationTracking`, que roda dentro de um
+ * `useEffect` montado na raiz (useTripLocationBroadcast). Pedir localizacao ali,
+ * principalmente a de SEGUNDO PLANO, e o que a Play proibe (GP-16): o pedido
+ * saia sem nenhuma tela de divulgacao e sem gesto do usuario. Agora o pedido
+ * (com a divulgacao `backgroundLocation`) vive em `requestLocationAlways()`,
+ * chamado ao entrar/criar a viagem ou pelo cartao de compartilhamento
+ * (diagnostics: `locationPermission` / `locationBackground`).
+ *
+ * Segundo plano ainda e o que faz o rastreamento sobreviver ao app fechado; sem
+ * ele o servico inicia mesmo assim (funciona com o app aberto) e o diagnostico
+ * mostra `locationBackground` com o botao que pede, de forma explicada.
+ */
 async function requestPermissions(): Promise<boolean> {
   const fg = await Location.getForegroundPermissionsAsync();
-  let fgGranted = fg.status === "granted";
-  if (!fgGranted && fg.canAskAgain) {
-    fgGranted = (await Location.requestForegroundPermissionsAsync()).status === "granted";
-  }
-  if (!fgGranted) return false;
-
-  // Background ("Allow all the time") is what lets tracking survive the app being
-  // killed. We still start the service without it (works while foregrounded), but
-  // ask so the whole-trip rule actually holds.
-  const bg = await Location.getBackgroundPermissionsAsync();
-  if (bg.status !== "granted" && bg.canAskAgain) {
-    await Location.requestBackgroundPermissionsAsync();
-  }
-  return true;
+  return fg.status === "granted";
 }
 
 /**

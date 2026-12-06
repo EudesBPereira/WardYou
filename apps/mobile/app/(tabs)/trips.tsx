@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { View, ActivityIndicator, Alert } from "react-native";
+import { View, ActivityIndicator } from "react-native";
 import { router } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { Ionicons } from "@expo/vector-icons";
@@ -15,10 +15,12 @@ import {
 } from "@/components/ui";
 import { colors } from "@/theme";
 import { type MockTrip } from "@/lib/mockData";
-import { useTrips, useCreateTrip, useJoinTrip } from "@/features/trips/queries";
+import { useTrips, useCreateTrip } from "@/features/trips/queries";
+import { pendingTripInvite } from "@/features/trips/pendingTripInvite";
 import { CreateTripModal } from "@/features/trips/CreateTripModal";
 import { ProfileButton } from "@/components/ProfileButton";
 import { TripSharingStatusCard } from "@/features/trips/TripSharingStatusCard";
+import { requestLocationAlways } from "@/services/location/locationService";
 import { useTripSharingHealth } from "@/features/trips/useTripSharingHealth";
 import type { CreateTripRequest } from "@/services/api/types";
 
@@ -67,7 +69,6 @@ export default function TripsScreen() {
   const { t } = useTranslation();
   const { data: trips = [], isLoading } = useTrips();
   const createTrip = useCreateTrip();
-  const joinTrip = useJoinTrip();
   const [createOpen, setCreateOpen] = useState(false);
   const [quickOpen, setQuickOpen] = useState(false);
   const [joinOpen, setJoinOpen] = useState(false);
@@ -80,6 +81,9 @@ export default function TripsScreen() {
     try {
       await createTrip.mutateAsync(req);
       setCreateOpen(false);
+      // Gesto do usuario: aqui (e nao num efeito) e o momento de pedir a
+      // localizacao, ja com a divulgacao do segundo plano na frente.
+      void requestLocationAlways();
     } catch {
       /* keep modal open */
     }
@@ -90,19 +94,20 @@ export default function TripsScreen() {
     try {
       const trip = await createTrip.mutateAsync(req);
       setQuickOpen(false);
+      void requestLocationAlways();
       router.navigate(`/trips/${trip.id}` as never);
     } catch {
       /* keep modal open */
     }
   }
 
+  // K7: entrar numa viagem exige aceite explicito. Guarda o codigo e abre a tela
+  // de aceite (app/travel/consent), que mostra o que e compartilhado, so entao
+  // chama a API e pede a localizacao em segundo plano.
   async function handleJoin(code: string) {
-    try {
-      await joinTrip.mutateAsync(code.trim().toUpperCase());
-      setJoinOpen(false);
-    } catch {
-      Alert.alert(t("trips.joinByCode"), t("trips.join.invalid"));
-    }
+    setJoinOpen(false);
+    await pendingTripInvite.set(code.trim().toUpperCase());
+    router.push("/travel/consent" as never);
   }
 
   return (
@@ -187,7 +192,6 @@ export default function TripsScreen() {
         placeholder={t("trips.join.placeholder")}
         confirmLabel={t("trips.joinByCode")}
         autoCapitalize="characters"
-        loading={joinTrip.isPending}
         onConfirm={handleJoin}
         onClose={() => setJoinOpen(false)}
       />

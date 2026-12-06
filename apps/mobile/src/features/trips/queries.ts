@@ -9,6 +9,7 @@ import type {
   TripInviteDto,
   TripMapDto,
   TripMemberDto,
+  TripType,
   UpdateTripRequest,
 } from "@/services/api/types";
 import { mockTrips, mockMembers, mockMemberCoords, type MockTrip } from "@/lib/mockData";
@@ -201,14 +202,40 @@ export function useJoinTrip() {
   const qc = useQueryClient();
   return useMutation({
     // Accept a travel invite code. Server adds the user as an active member.
+    // K7: o servidor exige `consent: true` (400 TRIP_CONSENT_REQUIRED). Isto so
+    // pode ser chamado DEPOIS da tela de aceite (app/travel/consent) -- nenhuma
+    // tela chama mais direto; ver acceptTripInvite em useConsumePendingTripInvite.
     mutationFn: (inviteCode: string) =>
       apiClient.post(`/api/v1/travels/invites/${encodeURIComponent(inviteCode)}/accept`, {
         shareLiveLocation: true,
         shareBatteryStatus: true,
         receiveSosAlerts: true,
+        consent: true,
       }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["trips"] });
     },
+  });
+}
+
+/** O que o convite mostra antes do aceite (GET /travels/invites/:code). */
+export interface TripInvitePreviewDto {
+  travelGroupId: string;
+  travelName: string;
+  type: TripType;
+  startsAt: string;
+  endsAt: string;
+  allowMembersToSeeEachOther: boolean;
+  isActive: boolean;
+  isExpired: boolean;
+}
+
+export function useTripInvitePreview(code: string | null) {
+  return useQuery({
+    queryKey: ["trips", "invite-preview", code],
+    enabled: !!code && !useMocks,
+    retry: false,
+    queryFn: () =>
+      apiClient.get<TripInvitePreviewDto>(`/api/v1/travels/invites/${encodeURIComponent((code ?? "").trim().toUpperCase())}`),
   });
 }

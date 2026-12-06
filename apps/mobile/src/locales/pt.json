@@ -59,7 +59,117 @@
     "codeSubtitleChild": "Peça o código de convite ao responsável e cole abaixo.",
     "codeSubtitleElder": "Peça o código de convite a quem cuida de você e cole abaixo.",
     "codePlaceholder": "Código do convite",
-    "codeAction": "Entrar"
+    "codeAction": "Entrar",
+    "minorTitle": "Só para maiores de 18",
+    "minorBody": "Quem tem menos de 18 anos não pode ser o responsável. Escolha \"Este aparelho é de uma criança\" ou peça a um adulto para configurar a família."
+  },
+  "legal": {
+    "accept": "Li e aceito os <terms>Termos de Uso</terms> e a <privacy>Política de Privacidade</privacy>.",
+    "acceptA11y": "Aceitar os Termos de Uso e a Política de Privacidade",
+    "acceptRequired": "Marque a caixa acima para criar a conta.",
+    "birthYear": "Ano de nascimento",
+    "birthYearPlaceholder": "Ex.: 1990",
+    "birthYearHelp": "Usamos só para saber se a conta é de uma pessoa menor de 18 anos. Menores precisam do consentimento de um responsável.",
+    "birthYearInvalid": "Informe o ano de nascimento com 4 dígitos (ex.: 1990).",
+    "invited": "Você recebeu um convite para entrar em uma família. Crie sua conta para continuar.",
+    "invitedAs": "Você foi convidado(a) para entrar na família como {{role}}. Crie sua conta para continuar."
+  },
+  "elderConsent": {
+    "title": "Antes de começar",
+    "intro": "Quem cuida de você só vê o que você permitir. Escolha abaixo, com calma.",
+    "locationTitle": "Mostrar onde estou",
+    "locationBody": "As pessoas da sua família que cuidam de você poderão ver no mapa onde você está, o tempo todo, mesmo com o app fechado. Você pode desligar quando quiser.",
+    "healthTitle": "Meus remédios",
+    "healthBody": "Quem cuida de você poderá cadastrar seus remédios e horários e ver se você tomou. Você pode desligar quando quiser.",
+    "footerOn": "Você pode mudar isso quando quiser, em Ajustes, na opção de compartilhamento.",
+    "footerOff": "Nada será compartilhado por enquanto. Você pode mudar isso depois, em Ajustes.",
+    "confirm": "Confirmar minha escolha",
+    "awaiting": "Aguardando o aceite de {{name}}. Ele(a) precisa autorizar no próprio aparelho antes de você cadastrar ou ver os remédios."
+  },
+  "childNotice": {
+    "title": "O WardYou está ligado neste celular",
+    "intro": "Seu pai, sua mãe ou seu responsável instalou o WardYou para ajudar a manter você seguro(a). Enquanto ele funciona, aparece um aviso fixo: \"Proteção WardYou ativa\".",
+    "seeTitle": "O que seu responsável consegue ver",
+    "see": [
+      "Onde você está, no mapa, mesmo com o app fechado.",
+      "Quanta bateria o celular tem.",
+      "Quais apps estão instalados e quanto tempo você usou cada um no dia.",
+      "As tarefas que você fez e o tempo extra que ganhou.",
+      "Quando você aperta o SOS."
+    ],
+    "noSeeTitle": "O que seu responsável NÃO consegue ver",
+    "noSee": [
+      "Suas mensagens e conversas.",
+      "Suas fotos e vídeos.",
+      "O que está escrito nas páginas que você abre.",
+      "Suas senhas.",
+      "A lista dos sites que você visitou."
+    ],
+    "doTitle": "O que o app pode fazer neste celular",
+    "do": [
+      "Bloquear apps ou sites que seu responsável não liberou.",
+      "Limitar o tempo de uso e marcar a hora de descansar.",
+      "Mostrar uma tela avisando quando algo está bloqueado. Se achar que foi engano, toque em \"pedir liberação\" e converse com seu responsável."
+    ],
+    "sosTitle": "O botão de SOS",
+    "sosBody": "Se você estiver com medo ou em perigo, segure o botão SOS. Sua família recebe um aviso com o lugar onde você está.",
+    "sosWarning": "Atenção: o SOS avisa a sua família, não a polícia. Se for uma emergência de verdade, peça ajuda a um adulto por perto ou ligue 190 (polícia) ou 192 (ambulância).",
+    "rightsTitle": "Seus direitos",
+    "rights": [
+      "Você tem o direito de saber o que está sendo compartilhado. Por isso existe este aviso.",
+      "Você pode conversar com seu responsável sobre as regras e pedir para mudar alguma.",
+      "O WardYou não usa os seus dados para propaganda e não vende nada sobre você.",
+      "Se alguém usar o WardYou para te machucar, assustar ou vigiar de um jeito que te faça mal, conte a um adulto de confiança ou ligue Disque 100. A ligação é gratuita."
+    ],
+    "contact": "Dúvidas? Peça ao seu responsável para falar com a gente em wardyou.com/contato.",
+    "understood": "Entendi",
+    "link": "O que meu responsável vê"
+  },
+  "parentalConsent": {
+    "title": "Consentimento do responsável",
+    "intro": "Para aprovar {{name}} como criança, o WardYou precisa do seu consentimento específico, como pai, mãe ou responsável legal. Leia com atenção.",
+    "collectsTitle": "O que será coletado e controlado no celular da criança",
+    "collects": [
+      "Localização contínua, inclusive com o app fechado.",
+      "Nível de bateria do aparelho.",
+      "Lista de apps instalados e tempo de uso de cada um.",
+      "Regras de bloqueio de apps e sites, limites de tempo e horários de descanso.",
+      "Tarefas cumpridas e tempo extra concedido.",
+      "Alertas de SOS enviados pela criança."
+    ],
+    "rightsTitle": "Seus direitos como responsável",
+    "rights": "Você pode ver, corrigir ou revogar este consentimento e pedir a exclusão dos dados a qualquer momento, em Ajustes > Privacidade ou pelo site wardyou.com. Os dados da criança não são usados para propaganda nem vendidos.",
+    "declaration": "Declaro que sou pai, mãe ou responsável legal de {{name}} e dou meu consentimento específico para o tratamento desses dados."
+  },
+  "approve": {
+    "title": "Aprovar {{name}}",
+    "requested": "Pediu para entrar como {{role}}. Confirme ou troque.",
+    "noRole": "{{name}} não disse quem é. Escolha o papel para continuar.",
+    "chooseRole": "Quem é essa pessoa na família?",
+    "requestedTag": "pedido",
+    "elderNote": "{{name}} vai precisar aceitar, no próprio aparelho, o compartilhamento de localização e dos remédios. Até lá você não vê nada disso.",
+    "adultNote": "{{name}} é adulto(a) e decide sozinho(a) se compartilha a própria localização. Você não consente por ele(a).",
+    "minorDeclared": "Esta pessoa declarou ter menos de 18 anos no cadastro. É preciso o consentimento de um responsável.",
+    "confirmPrompt": "Autentique para consentir e aprovar",
+    "consentAndApprove": "Consentir e aprovar",
+    "pickRoleHint": "Escolha um papel para aprovar.",
+    "declareHint": "Marque a declaração acima para aprovar."
+  },
+  "tripConsent": {
+    "title": "Entrar na viagem",
+    "intro": "Ao entrar, as pessoas desta viagem poderão acompanhar você. Escolha o que quer compartilhar:",
+    "location": "Minha localização ao vivo",
+    "locationHint": "Seu ponto no mapa da viagem, mesmo com o app fechado, enquanto a viagem durar.",
+    "battery": "Nível da bateria",
+    "batteryHint": "Mostra quanta bateria o seu celular tem.",
+    "sos": "Alertas de SOS",
+    "sosHint": "Você recebe os alertas de SOS dos outros viajantes.",
+    "until": "O compartilhamento termina quando a viagem terminar: {{date}}.",
+    "seenByAll": "Todos os participantes da viagem veem uns aos outros no mapa.",
+    "seenByOrganizer": "Só quem organizou a viagem vê você no mapa.",
+    "revoke": "Você pode sair da viagem a qualquer momento e o compartilhamento para.",
+    "accept": "Aceitar e entrar",
+    "decline": "Agora não"
   },
   "pendingApproval": {
     "title": "Conta em análise",
@@ -87,7 +197,16 @@
     "loadError": "Não foi possível carregar. Verifique sua conexão.",
     "retry": "Tentar de novo",
     "previousMonth": "Mês anterior",
-    "nextMonth": "Próximo mês"
+    "nextMonth": "Próximo mês",
+    "ago": {
+      "now": "agora",
+      "minutes_one": "há {{count}} min",
+      "minutes_other": "há {{count}} min",
+      "hours_one": "há {{count}} h",
+      "hours_other": "há {{count}} h",
+      "days_one": "há {{count}} dia",
+      "days_other": "há {{count}} dias"
+    }
   },
   "nav": {
     "home": "Início",
@@ -110,10 +229,62 @@
     "statusTitle": "Todos seguros",
     "statusSubtitle_one": "{{count}} membro compartilhando localização",
     "statusSubtitle_other": "{{count}} membros compartilhando localização",
+    "hero": {
+      "someone": "Alguém",
+      "sosNamed": "{{name}} acionou o SOS",
+      "sos": "Alguém da família acionou o SOS",
+      "sosTap": "toque para ver onde",
+      "sosAcked": "Alguém já está a caminho",
+      "protectionOff": "A proteção do celular de {{name}} está desligada",
+      "protectionOffBody": "Toque para ver o que fazer.",
+      "protectionPartial": "A proteção do celular de {{name}} está incompleta",
+      "protectionPartialBody": "Falta uma permissão. Toque para ver qual.",
+      "notSetUp": "O celular de {{name}} ainda não foi configurado",
+      "notSetUpBody": "Sem isso, o WardYou não protege. Toque para ver o passo a passo.",
+      "noSignal": "Sem sinal de {{name}} há muito tempo",
+      "noSignalBody": "O celular pode estar desligado, sem internet ou sem bateria.",
+      "noFamily": "Crie sua família para começar",
+      "noFamilyBody": "Depois é só convidar quem você quer proteger.",
+      "alone": "Sua família ainda está só com você",
+      "aloneBody": "Convide alguém para começar a acompanhar.",
+      "nobodySharing": "Ninguém está compartilhando a localização agora",
+      "nobodySharingBody": "Peça para a família manter a localização ligada.",
+      "ok": "Todos com sinal",
+      "okBody": "{{sharing}} de {{total}} compartilhando a localização"
+    },
+    "firstSteps": {
+      "title": "Primeiros passos",
+      "progress": "{{done}} de {{total}}",
+      "dismiss": "Dispensar",
+      "createFamily": {
+        "title": "Criar sua família",
+        "body": "Dê um nome à família. É rápido.",
+        "action": "Criar família"
+      },
+      "addMember": {
+        "title": "Adicionar quem você quer proteger",
+        "body": "Convide uma criança, um idoso ou outro adulto pelo código.",
+        "action": "Convidar alguém"
+      },
+      "setupPhone": {
+        "title": "Configurar o celular dessa pessoa",
+        "body": "Instale o WardYou no celular dela, entre com o código e siga os passos de proteção.",
+        "action": "Ver como configurar"
+      }
+    },
+    "awaiting": {
+      "title": "Aguardando você ({{count}})",
+      "aChild": "Uma criança",
+      "extraTime": "{{name}} pediu +{{n}} min de tempo extra",
+      "task": "{{name}} concluiu: {{task}}",
+      "taskReward": "Vale +{{n}} min de tempo",
+      "decline": "Recusar"
+    },
     "membersTitle": "Sua família",
     "seeAll": "Ver todos",
     "pending": {
-      "title": "{{count}} pedido(s) de entrada",
+      "title_one": "{{count}} pedido de entrada",
+      "title_other": "{{count}} pedidos de entrada",
       "body": "Toque para aprovar na aba Família"
     },
     "traveler": {
@@ -153,7 +324,11 @@
       "title": "Convidar para sua família",
       "subtitle": "Compartilhe um link para adicionar um membro",
       "action": "Compartilhar link de convite",
-      "shareMessage": "Entre na minha família no WardYou.\n\nCódigo: {{code}}\n\n{{link}}"
+      "shareMessage": "Entre na minha família no WardYou.\n\nCódigo: {{code}}\n\n{{link}}",
+      "roleTitle": "Quem você quer convidar?",
+      "roleSubtitle": "O link já leva o papel: a pessoa cria a conta e o app já sabe se é criança, idoso ou adulto.",
+      "shareMessageChild": "Oi! Instale o WardYou por este link e crie a conta. O app já vai saber que este é o celular de uma criança.\n\nCódigo: {{code}}\n\n{{link}}",
+      "shareMessageElder": "Oi! Instale o WardYou por este link e crie a conta. O app já vai saber que este é o celular de um idoso, com tela simples e botão de SOS.\n\nCódigo: {{code}}\n\n{{link}}"
     },
     "create": {
       "title": "Criar família",
@@ -163,7 +338,9 @@
     "pending": {
       "title": "Aguardando aprovação",
       "subtitle": "Pediu para entrar na família",
-      "subtitleRole": "Pediu para entrar como {{role}}"
+      "subtitleRole": "Pediu para entrar como {{role}}",
+      "subtitleNoRole": "Pediu para entrar. Escolha quem é.",
+      "review": "Revisar"
     },
     "empty": {
       "title": "Nenhuma família ainda",
@@ -195,7 +372,8 @@
       "elder": "Cuidado com idoso",
       "elderBody": "Medicações e acompanhamento",
       "changeRole": "Alterar papel",
-      "changeRoleBody": "Define a experiência do app deste membro"
+      "changeRoleBody": "Define a experiência do app deste membro",
+      "roleNeedsConsent": "{{name}} é adulto(a) e não pode virar criança ou idoso sem o aceite dele(a). Para isso, convide {{name}} de novo escolhendo o papel certo e aprove o pedido."
     },
     "presenceTracking": {
       "notificationTitle": "Compartilhando localização com a família",
@@ -309,7 +487,7 @@
     "holdHint": "Segure para evitar acionamentos acidentais.",
     "sendError": "Não foi possível enviar o alerta. Tente novamente.",
     "activeTitle": "SOS ativo",
-    "activeBody": "Sua família foi avisada. Cancele quando estiver em segurança.",
+    "activeBody": "Quando estiver em segurança, encerre o alerta.",
     "cancelActive": "Cancelar SOS",
     "cancelConfirm": "Cancelar o alerta de emergência ativo?",
     "config": {
@@ -319,23 +497,50 @@
     "incomingTitleNamed": "{{name}} acionou o SOS",
     "incomingBody": "Um familiar pediu ajuda. Confirme que você viu para avisá-lo de que está a caminho.",
     "incomingAcknowledged": "Você confirmou que viu. Quem acionou já foi avisado.",
-    "onMyWay": "Estou indo"
+    "onMyWay": "Estou indo",
+    "incomingWhen": "{{ago}} · {{time}}",
+    "incomingBattery": "Bateria {{n}}%",
+    "incomingNoLocation": "A posição ainda não chegou. Toque em Ver no mapa para a última posição conhecida.",
+    "incomingAckedByMe": "Você avisou que está indo.",
+    "incomingAckedByOther": "{{name}} já avisou que está indo.",
+    "incomingAckedByOtherUnknown": "Alguém da família já avisou que está indo.",
+    "call": "Ligar",
+    "callNamed": "Ligar para {{name}}",
+    "seeOnMap": "Ver no mapa",
+    "sending": "Enviando o alerta…",
+    "sentTo_one": "Enviado para {{count}} pessoa",
+    "sentTo_other": "Enviado para {{count}} pessoas",
+    "sentUnknown": "Alerta enviado",
+    "sentNobody": "Ninguém recebeu este alerta",
+    "sentNobodyBody": "Você não tem ninguém na família para receber. Só quem estiver em um trajeto com você é avisado. Em perigo, ligue 190 (polícia), 192 (SAMU) ou 193 (bombeiros).",
+    "sentAckedBy": "{{name}} viu e está indo",
+    "sentAckedUnknown": "Alguém da família viu e está indo",
+    "call190": "Ligar 190 (polícia)",
+    "noFamilyTitle": "Ninguém da família vai receber este alerta",
+    "noFamilyBody": "Você ainda não está em uma família no WardYou. Em perigo, ligue 190 (polícia), 192 (SAMU) ou 193 (bombeiros).",
+    "emergencyNotice": "O WardYou avisa sua família. Em emergência, ligue 190 (polícia), 192 (SAMU) ou 193 (bombeiros).",
+    "emergency": {
+      "police": "Polícia",
+      "samu": "SAMU",
+      "fire": "Bombeiros",
+      "callLabel": "Ligar {{number}} ({{service}})"
+    }
   },
   "antifurto": {
     "title": "Modo antifurto",
     "armTitle": "Modo Guarda",
     "armSubtitle": "Detecta arrancada/corrida, dispara alarme e bloqueia a tela",
     "alarmTitle": "Alarme ativado",
-    "alarmBody": "Movimento brusco detectado. Sua família já foi avisada.",
+    "alarmBody": "Movimento brusco detectado. Enviando o alerta à sua família…",
     "offlineTitle": "Sem conexão",
     "offlineBody": "O aparelho está offline — a localização pode não chegar até a conexão voltar. Mantenha os dados móveis ligados.",
     "openSettings": "Abrir configurações de rede",
     "lockPromptTitle": "Bloqueio de tela no roubo",
-    "lockPromptBody": "Para o Modo Guarda bloquear a tela após uma arrancada (só a sua digital ou PIN do aparelho desbloqueia), ative o serviço de acessibilidade do WardYou nas configurações.",
+    "lockPromptBody": "Para o Modo Guarda bloquear a tela após uma arrancada (só a sua digital ou PIN do aparelho desbloqueia), ative a proteção de administrador do aparelho para o WardYou.",
     "lockPromptEnable": "Ativar agora",
     "lockPromptLater": "Armar sem bloqueio",
     "lockDisabledTitle": "Bloqueio de tela inativo",
-    "lockDisabledBody": "O alarme dispara, mas a tela não será bloqueada no roubo. Toque para ativar o serviço de acessibilidade do WardYou.",
+    "lockDisabledBody": "O alarme dispara, mas a tela não será bloqueada no roubo. Toque para ativar a proteção de administrador do aparelho.",
     "biometricUnlock": "Desligar com a digital",
     "biometricPrompt": "Autentique para desligar o alarme",
     "needsDeviceAuthTitle": "Bloqueio de tela necessário",
@@ -368,12 +573,27 @@
     "premium": "WardYou Premium",
     "seePlans": "Ver planos",
     "logout": "Sair da conta",
-    "confirmLogout": "Autentique para sair da conta"
+    "confirmLogout": "Autentique para sair da conta",
+    "helpSection": "Ajuda e sobre",
+    "terms": "Termos de Uso",
+    "privacyPolicy": "Política de Privacidade",
+    "kidsNotice": "Aviso para crianças",
+    "contactUs": "Fale conosco",
+    "childLogoutHint": "Para sair da conta, peça ao seu responsável."
   },
   "consent": {
+    "child": {
+      "title": "Gerenciado pelo seu responsável",
+      "body": "Seu responsável vê onde você está para cuidar de você. Quem decide isso é ele(a), e não dá para desligar por aqui. Se quiser mudar, converse com o seu responsável.",
+      "cannotRevoke": "Fale com o seu responsável: só ele(a) pode desligar o compartilhamento de localização.",
+      "seeNotice": "O que meu responsável vê"
+    },
     "family": {
-      "title": "Permissões da família",
-      "subtitle": "Conceda permissões em nome dos membros"
+      "title": "Consentimentos das crianças",
+      "subtitle": "Você decide em nome das crianças sob sua responsabilidade",
+      "on": "ligado",
+      "off": "desligado",
+      "adultNote": "Adultos e idosos ligam e desligam o próprio compartilhamento, no aparelho deles. Ninguém consente por eles."
     },
     "title": "Central de consentimento",
     "subtitle": "Controle o que você compartilha",
@@ -388,7 +608,7 @@
     "types": {
       "LocationSharing": {
         "title": "Compartilhar localização",
-        "body": "Permite que sua família veja sua localização o tempo todo, mesmo com o app fechado, durante viagens e emergências."
+        "body": "Permite que sua família veja sua localização o tempo todo, inclusive com o app fechado. Fica desligado até você ligar, e você pode desligar quando quiser."
       },
       "PreciseLocation": {
         "title": "Localização precisa",
@@ -417,6 +637,10 @@
       "DataAccess": {
         "title": "Acesso aos dados",
         "body": "Permite o processamento dos seus dados conforme a política."
+      },
+      "HealthData": {
+        "title": "Dados de saúde (remédios)",
+        "body": "Permite que quem cuida de você cadastre seus remédios e veja se você tomou."
       }
     },
     "confirmRevoke": "Autentique para revogar o consentimento"
@@ -462,6 +686,90 @@
     "inactive": "Inativa",
     "taskPendingApproval": "Aguardando aprovação",
     "weekdays": "S,T,Q,Q,S,S,D",
+    "weekdaysFull": "Segunda,Terça,Quarta,Quinta,Sexta,Sábado,Domingo",
+    "pendingNote": "Nota: {{note}}",
+    "picker": {
+      "hour": "Hora",
+      "minute": "Minuto",
+      "hourValue": "Hora {{n}}",
+      "minuteValue": "Minuto {{n}}"
+    },
+    "confirm": {
+      "title": "Excluir “{{name}}”?",
+      "body": "Esta ação não pode ser desfeita."
+    },
+    "deleteChild": {
+      "section": "Conta de {{name}}",
+      "button": "Excluir a conta de {{name}}",
+      "hint": "Apaga a conta, a localização, o histórico de uso, as tarefas e as regras dela. Não pode ser desfeito.",
+      "confirmTitle": "Excluir a conta de {{name}}?",
+      "confirmBody": "Todos os dados de {{name}} serão apagados agora: conta, localização, uso de apps, tarefas e regras. O celular dela deixa de estar protegido. Isto não pode ser desfeito.",
+      "confirmAction": "Excluir para sempre",
+      "authPrompt": "Confirme para excluir a conta de {{name}}",
+      "done": "A conta de {{name}} foi excluída.",
+      "errorOtherFamilies": "{{name}} também participa de outra família. Peça aos responsáveis de lá para removê-la antes.",
+      "errorNotChild": "Só é possível excluir aqui a conta de uma criança da sua família."
+    },
+    "duration": {
+      "h": "{{h}} h",
+      "hm": "{{h}} h {{m}} min"
+    },
+    "a11y": {
+      "limitDown": "Diminuir o limite diário",
+      "limitUp": "Aumentar o limite diário",
+      "allowApp": "Liberar {{app}}",
+      "removeApp": "Remover {{app}} da lista",
+      "removeAppBody": "O app sai da lista e fica bloqueado no celular da criança até você decidir de novo."
+    },
+    "guard": {
+      "on": {
+        "title": "Proteção ativa",
+        "body": "Os limites e bloqueios estão valendo no celular de {{name}}."
+      },
+      "partial": {
+        "title": "Proteção incompleta",
+        "body": "Falta o acesso de uso no celular de {{name}}. Abra o WardYou nele para concluir."
+      },
+      "off": {
+        "title": "SEM proteção",
+        "body": "A acessibilidade está desligada no celular de {{name}}: limites e bloqueios não estão sendo aplicados."
+      },
+      "offline": {
+        "title": "Sem sinal do celular",
+        "body": "Não recebemos sinal do celular de {{name}} agora, então não dá para confirmar a proteção."
+      }
+    },
+    "editor": {
+      "new": "Novo bloqueio",
+      "edit": "Editar bloqueio",
+      "hint": "Defina o nome, o horário e os dias.",
+      "name": "Nome",
+      "days": "Dias da semana",
+      "sameTime": "O início e o fim não podem ser iguais.",
+      "noDays": "Escolha pelo menos um dia.",
+      "timeCard": "{{label}}: {{time}}. Toque para alterar.",
+      "editHint": "Toque para editar"
+    },
+    "essentials": {
+      "title": "O que {{name}} pode usar desde já?",
+      "subtitle": "Tudo que você não liberar fica bloqueado.",
+      "suggested": "Sugeridos para começar",
+      "others": "Outros apps do aparelho",
+      "empty": "Ainda não recebemos a lista de apps. Abra o WardYou no celular de {{name}} e volte aqui.",
+      "confirm_one": "Liberar {{count}} app",
+      "confirm_other": "Liberar {{count}} apps",
+      "confirmNone": "Continuar sem liberar nada",
+      "cardTitle": "Libere o básico",
+      "cardBody": "Tudo começa bloqueado. Escolha os apps essenciais de {{name}}: telefone, mensagens, escola e mapas.",
+      "cardAction": "Escolher apps",
+      "group": {
+        "phone": "Telefone",
+        "messages": "Mensagens",
+        "school": "Escola",
+        "maps": "Mapas",
+        "camera": "Câmera"
+      }
+    },
     "requests": {
       "title": "Aguardando você",
       "extraTitle": "Pediu +{{min}} min de tela",
@@ -603,6 +911,10 @@
     "namePlaceholder": "Nome do medicamento",
     "noMeds": "Nenhum medicamento cadastrado.",
     "noTimes": "Sem horário",
+    "removeMedBody": "O lembrete deixa de aparecer no celular da pessoa.",
+    "pickTimeTitle": "Horário do remédio",
+    "addTimeButton": "Adicionar horário",
+    "removeTime": "Remover o horário {{time}}",
     "checkIn": {
       "doneToday": "Check-in feito hoje",
       "notYetToday": "Ainda sem check-in hoje",
@@ -666,17 +978,38 @@
     },
     "export": "Exportar meus dados",
     "exportBody": "Baixe uma cópia em JSON",
-    "exportReady": "Exportação pronta (veja o console no navegador).",
+    "exportReady": "Exportação pronta. O arquivo foi baixado.",
     "revokeAll": "Revogar todos os consentimentos",
     "revokeBody": "Desativa todas as permissões ativas",
     "revokeConfirm": "Revogar todos os consentimentos ativos?",
     "revokeDone": "{{n}} consentimento(s) revogado(s).",
     "recentActivity": "Atividade recente",
     "noActivity": "Nenhuma atividade registrada.",
-    "delete": "Solicitar exclusão da conta",
+    "delete": "Excluir minha conta",
     "deleteConfirm": "Deseja solicitar a exclusão da sua conta? Nossa equipe processará o pedido.",
     "deleteDone": "Pedido de exclusão registrado.",
-    "deleteNote": "A exclusão é processada manualmente conforme a LGPD."
+    "deleteNote": "A exclusão é processada manualmente conforme a LGPD.",
+    "deleteSection": "Excluir conta",
+    "deleteWhatTitle": "O que será apagado",
+    "deleteWhatBody": "Seu perfil, suas localizações, consentimentos, zonas, viagens, tarefas, medicamentos e os aparelhos ligados à conta. Você sai de todas as famílias.",
+    "deleteKeptBody": "Ficam apenas registros que a lei exige guardar (como o registro de acessos) e o histórico de SOS, sem sua localização e sem seus dados pessoais.",
+    "deleteIrreversible": "Não dá para desfazer. Se você for a única pessoa responsável por uma família com crianças, exclua primeiro as contas das crianças ou convide outro responsável.",
+    "deleteWebLink": "Sem acesso ao app? Peça a exclusão pelo site",
+    "deleteAuth": "Autentique para excluir a conta",
+    "deleteTitle": "Excluir minha conta",
+    "deletePasswordPrompt": "Digite a senha da sua conta para confirmar. Se você entra só com o Google e nunca criou uma senha, deixe em branco.",
+    "deletePasswordPlaceholder": "Senha",
+    "deleteConfirmButton": "Excluir definitivamente",
+    "deleteNoPasswordTitle": "Excluir sem senha?",
+    "deleteNoPasswordBody": "Sua conta será apagada para sempre e não dá para recuperar. Só continue se você entra com o Google e esta é mesmo a sua conta.",
+    "deleteError": {
+      "wrongPassword": "Senha incorreta. Tente de novo.",
+      "passwordRequired": "Sua conta tem senha. Digite-a para continuar.",
+      "childrenWithoutGuardian": "Você é a única pessoa responsável por crianças nesta família. Exclua primeiro as contas das crianças ou convide outro responsável.",
+      "tooMany": "Muitas tentativas. Espere alguns minutos e tente de novo.",
+      "network": "Sem conexão. Verifique a internet e tente de novo.",
+      "generic": "Não foi possível excluir a conta agora. Tente de novo."
+    }
   },
   "audit": {
     "action": {
@@ -764,6 +1097,7 @@
     "popupBody": "Em \"Outras permissões\", permita \"Exibir janelas pop-up em segundo plano\".",
     "open": "Abrir configurações",
     "done": "Tudo pronto",
+    "doneLater": "Concluir por agora",
     "diagOk": "Tela de bloqueio testada e funcionando neste aparelho. ✓",
     "diagFail": "A tela de bloqueio não conseguiu aparecer ({{detail}}). Conceda a permissão de sobreposição acima."
   },
@@ -780,7 +1114,20 @@
     "familyBody": "Veja quem está cuidando de você",
     "medTake": "Tomei",
     "medTaken": "Tomado ✓ Sua família foi avisada.",
-    "medTakeAction": "Confirmar que tomou {{name}}"
+    "medTakeAction": "Confirmar que tomou {{name}}",
+    "sosHint": "Segure o botão até o círculo completar",
+    "sosSent": "Pedido de ajuda enviado",
+    "sosNoFamily": "Você ainda não faz parte de uma família no WardYou, então ninguém recebe este alerta. Em emergência, ligue 192 (SAMU) ou 190 (Polícia).",
+    "medLate": "Atrasado",
+    "lateTitle_one": "{{count}} remédio atrasado",
+    "lateTitle_other": "{{count}} remédios atrasados",
+    "lateBody": "Tome {{name}} (era às {{time}}) e toque em Tomei.",
+    "family": {
+      "title": "Quem cuida de você",
+      "subtitle": "Pessoas da sua família no WardYou",
+      "empty": "Ainda não há ninguém na sua família.",
+      "readOnly": "Só quem cuida de você pode alterar a família."
+    }
   },
   "childTasks": {
     "title": "Minhas tarefas",
@@ -848,6 +1195,172 @@
   },
   "map": {
     "recenter": "Centralizar no mapa"
+  },
+  "disclosure": {
+    "common": {
+      "agree": "Concordo e continuar",
+      "notNow": "Agora não"
+    },
+    "accessibility": {
+      "title": "Ativar a Proteção WardYou",
+      "intro": "O responsável usa o WardYou para definir quais apps e sites podem ser usados neste aparelho e por quanto tempo. Para aplicar essas regras, o WardYou precisa do serviço de acessibilidade do Android.",
+      "doesTitle": "O que ele faz",
+      "does1": "Vê qual app está aberto, para bloquear os que não estão liberados ou que passaram do horário ou do limite.",
+      "does2": "Nos navegadores, lê só o endereço do site (a barra de endereço) para bloquear os sites que o responsável escolheu.",
+      "does3": "Impede que o WardYou seja desativado ou desinstalado sem o responsável saber.",
+      "notTitle": "O que ele NÃO faz",
+      "not": "Não lê o conteúdo das páginas, mensagens, senhas nem o que é digitado. Nada disso sai do aparelho: a comparação é feita aqui mesmo.",
+      "note": "Uma notificação permanente “Proteção WardYou ativa” mostra que este aparelho é supervisionado."
+    },
+    "usageAccess": {
+      "title": "Tempo de tela e lista de apps",
+      "intro": "Para o responsável ver e ajustar o tempo de tela, o WardYou precisa do acesso de uso do Android.",
+      "doesTitle": "O que é enviado ao responsável",
+      "does1": "A lista de apps instalados neste aparelho.",
+      "does2": "Quanto tempo cada app foi usado por dia.",
+      "notTitle": "O que NÃO é lido",
+      "not": "O conteúdo do que é feito dentro dos apps não é lido.",
+      "note": "Esses dados saem do aparelho e vão apenas para os responsáveis da família no WardYou. Não são usados para anúncios nem vendidos."
+    },
+    "backgroundLocation": {
+      "title": "Compartilhar sua localização com a família",
+      "intro": "O WardYou coleta dados de localização, mesmo quando o app está fechado ou não está em uso, para:",
+      "does1": "enviar alertas de chegada e saída das zonas seguras (casa, escola);",
+      "does2": "mostrar sua posição no mapa da família;",
+      "does3": "acompanhar os trajetos compartilhados;",
+      "does4": "enviar sua localização junto com um SOS.",
+      "notTitle": "Quem vê e como é usada",
+      "not": "Só os membros da sua família no WardYou veem sua localização. Ela não é usada para anúncios nem vendida.",
+      "note": "Enquanto o compartilhamento estiver ligado, uma notificação fica visível. Você pode desligar quando quiser em Configurações → Consentimentos. Na próxima tela, escolha “Permitir o tempo todo”."
+    },
+    "deviceAdmin": {
+      "title": "Impedir que o WardYou seja removido",
+      "intro": "Ativando o administrador do aparelho, o WardYou não pode ser desinstalado sem que o responsável saiba.",
+      "doesTitle": "O que ele faz",
+      "does1": "Impede a desinstalação do WardYou sem o responsável saber.",
+      "does2": "Pode travar a tela do aparelho.",
+      "notTitle": "O que ele NÃO faz",
+      "not": "O WardYou não apaga dados nem muda a senha do aparelho. Para remover, o responsável desativa a proteção pelo app dele."
+    },
+    "antifurtoDeviceAdmin": {
+      "title": "Travar a tela no roubo",
+      "intro": "Com o Modo Guarda armado, se alguém arrancar o celular da sua mão, o WardYou pode travar a tela na hora, e só a sua digital ou o seu PIN desbloqueiam. Para isso ele usa o administrador do aparelho, apenas para o comando “bloquear tela”.",
+      "notTitle": "O que ele NÃO faz",
+      "not": "Neste uso o WardYou não apaga dados, não muda sua senha, não lê o que há na tela e não envia nada a ninguém.",
+      "note": "Você pode desativar quando quiser em Ajustes → Segurança → Apps de administração do dispositivo. Enquanto estiver ativo, o Android pede que você o desative antes de desinstalar o WardYou."
+    },
+    "restrictedSettings": {
+      "title": "Se a opção aparecer cinza",
+      "intro": "Em alguns aparelhos com Android 13 ou mais novo, quando o WardYou não foi instalado pela Play Store, o Android deixa a acessibilidade acinzentada, com o aviso “Configuração restrita”. Se isso acontecer, libere assim:",
+      "step1": "Abra Ajustes → Apps → WardYou (o botão abaixo leva direto).",
+      "step2": "Toque nos três pontinhos (⋮) no canto superior direito.",
+      "step3": "Toque em “Permitir configurações restritas” e confirme.",
+      "step4": "Volte e ative o WardYou em Acessibilidade.",
+      "note": "Se a opção de ativar já aparece normal (não está cinza), não precisa fazer nada disto: toque em Continuar.",
+      "cta": "Continuar",
+      "openAppDetails": "Abrir detalhes do app"
+    },
+    "pushPriming": {
+      "title": "Receba o SOS da família na hora",
+      "intro": "Ative as notificações para receber o SOS da sua família na hora, mesmo com o app fechado. Elas também avisam quando alguém chega ou sai de uma zona e quando há um pedido esperando a sua resposta.",
+      "exampleTitle": "SOS de Ana",
+      "exampleBody": "Ana precisa de ajuda agora. Toque para ver onde ela está.",
+      "note": "Na próxima tela, toque em “Permitir”.",
+      "cta": "Ativar notificações"
+    },
+    "locationPriming": {
+      "title": "Para o SOS e o mapa saberem onde você está",
+      "intro": "O WardYou usa a localização do aparelho, enquanto o app está aberto, para anexar sua posição ao SOS, mostrar você no mapa e criar zonas seguras. Você escolhe com quem compartilha em Consentimentos.",
+      "note": "Na próxima tela, escolha “Ao usar o app”.",
+      "cta": "Continuar"
+    }
+  },
+  "childSetup": {
+    "later": "Agora não",
+    "openWizard": "Abrir o passo a passo",
+    "measuring": "Verificando este aparelho…",
+    "offline": "Sem conexão. Alguns itens só podem ser verificados com internet.",
+    "progress": "Passo {{current}} de {{total}}",
+    "progressReview": "{{total}} passos",
+    "stepDone": "{{title}}: pronto",
+    "howLabel": "O que fazer",
+    "skip": "Pular por agora",
+    "back": "Voltar para: {{title}}",
+    "intro": {
+      "title": "Configurar o celular de {{name}}",
+      "titleNoName": "Configurar este celular",
+      "body": "Este passo a passo deixa o WardYou protegendo este aparelho. Cada tela pede uma permissão e explica por quê. Leva uns 5 minutos.",
+      "handTitle": "Faça isso com o celular na mão",
+      "handBody": "Quem configura é o responsável, com o aparelho da criança em mãos. Algumas telas são do Android e pedem toque direto neste celular.",
+      "start": "Começar"
+    },
+    "done": {
+      "title": "Tudo pronto",
+      "body": "O WardYou está protegendo este aparelho. Os responsáveis acompanham tudo pelo app deles.",
+      "finish": "Concluir"
+    },
+    "review": {
+      "title": "Ficaram itens para depois",
+      "body": "Você pulou {{count}} item(ns). Enquanto isso não for resolvido, parte da proteção não funciona. Dá para voltar aqui pelo cartão de proteção da tela inicial.",
+      "fix": "Configurar",
+      "finishAnyway": "Concluir mesmo assim"
+    },
+    "step": {
+      "accessibility": {
+        "title": "Ligar a Proteção WardYou",
+        "why": "É ela que enxerga qual app está aberto e bloqueia o que não foi liberado. Sem ela, os limites e bloqueios só aparecem na tela e não são aplicados.",
+        "how": "Você verá um aviso do que será usado e, depois, a tela de Acessibilidade do Android. Procure “Proteção WardYou”, ligue e confirme. No Android 13 ou mais novo a opção pode aparecer cinza: um aviso explica como liberar.",
+        "action": "Ligar a acessibilidade"
+      },
+      "usageAccess": {
+        "title": "Contar o tempo de tela",
+        "why": "Sem o acesso de uso, o WardYou não sabe quanto tempo cada app foi usado e o limite diário nunca é atingido.",
+        "how": "Depois do aviso, procure WardYou na lista de apps e ligue “Permitir acesso de uso”.",
+        "action": "Permitir acesso de uso"
+      },
+      "overlay": {
+        "title": "Mostrar a tela de bloqueio por cima dos apps",
+        "why": "Sem a sobreposição, a tela de “app bloqueado” pode não ficar por cima do app aberto, e a criança consegue continuar tocando nele.",
+        "how": "Na tela que abrir, procure WardYou e ligue “Permitir exibir sobre outros apps”.",
+        "action": "Permitir sobreposição"
+      },
+      "deviceAdmin": {
+        "title": "Impedir que o WardYou seja desinstalado",
+        "why": "Sem o administrador do aparelho, basta segurar o ícone e tocar em Desinstalar para desfazer toda a proteção.",
+        "how": "Depois do aviso, toque em “Ativar este administrador do aparelho”. Para remover no futuro, desative a proteção pelo app do responsável.",
+        "action": "Ativar administrador"
+      },
+      "battery": {
+        "title": "Impedir que a bateria desligue a proteção",
+        "why": "Para economizar bateria, o sistema pode encerrar o WardYou em segundo plano. Isso derruba a proteção sem aviso.",
+        "how": "Na tela que abrir, escolha “Permitir” (ou “Sem restrições”).",
+        "action": "Liberar bateria"
+      },
+      "exactAlarm": {
+        "title": "Deixar a proteção voltar sozinha",
+        "why": "Se o sistema encerrar a proteção, é o alarme exato que a traz de volta sem ninguém abrir o app.",
+        "how": "Ligue “Alarmes e lembretes” para o WardYou na tela que abrir.",
+        "action": "Permitir alarmes"
+      },
+      "location": {
+        "title": "Ver onde o aparelho está",
+        "why": "Com a localização, o responsável vê o aparelho no mapa, recebe aviso de chegada e saída das zonas e o SOS leva a posição.",
+        "how": "Primeiro escolha “Ao usar o app”. Depois o WardYou mostra um aviso e pede “Permitir o tempo todo”, para a posição continuar com o app fechado. Se o GPS do aparelho estiver desligado, ligue-o primeiro.",
+        "action": "Permitir localização"
+      },
+      "push": {
+        "title": "Receber avisos",
+        "why": "Sem notificações, os avisos de SOS e as respostas aos pedidos de mais tempo não chegam a este aparelho.",
+        "how": "Mostramos um exemplo do aviso e, depois, o Android pergunta. Toque em “Permitir”.",
+        "action": "Ativar notificações"
+      },
+      "oemShield": {
+        "title": "Blindagem do fabricante",
+        "why": "Alguns fabricantes (Xiaomi, Huawei, Oppo, Vivo…) encerram apps em segundo plano por conta própria. Estes ajustes manuais mantêm a proteção de pé.",
+        "how": "Siga o passo a passo da próxima tela: início automático, travar nos recentes e janelas em segundo plano. O app não consegue conferir isto sozinho.",
+        "action": "Abrir a blindagem"
+      }
+    }
   },
   "protection": {
     "level": {
@@ -934,6 +1447,11 @@
         "body": "SOS, alertas de zona e pedidos de liberação não vão chegar neste aparelho.",
         "oemHint": ""
       },
+      "pushUndetermined": {
+        "title": "Notificações ainda não ativadas",
+        "body": "Sem elas, SOS, alertas de zona e pedidos de liberação não chegam a este aparelho. Toque para ativar.",
+        "oemHint": ""
+      },
       "network": {
         "title": "Sem conexão",
         "body": "O aparelho está offline. A proteção volta sozinha quando a internet voltar.",
@@ -941,7 +1459,7 @@
       },
       "antifurtoLock": {
         "title": "Trava do antifurto desligada",
-        "body": "O Modo Guarda está armado, mas sem a acessibilidade o alarme toca e a tela NÃO é bloqueada — o ladrão fica com o aparelho destravado.",
+        "body": "O Modo Guarda está armado, mas sem a proteção de administrador do aparelho a tela não é bloqueada. O alarme toca, mas o ladrão fica com o aparelho destravado.",
         "oemHint": "Toque e vá em: Downloaded apps → Proteção WardYou"
       },
       "antifurtoRestart": {

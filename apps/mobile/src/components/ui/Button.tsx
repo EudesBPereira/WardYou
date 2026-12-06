@@ -9,8 +9,10 @@ type Size = "sm" | "md" | "lg";
 
 const container: Record<Variant, string> = {
   primary: "bg-brand-500 active:bg-brand-600",
-  safe: "bg-safe-500 active:bg-safe-600",
-  danger: "bg-danger-500 active:bg-danger-600",
+  // Texto branco precisa de 4.5:1: safe-500/danger-500 davam 2.6:1 e 3.9:1.
+  // safe-700 (5.9:1) e danger-600 (5.4:1) mantem a mesma familia de cor.
+  safe: "bg-safe-700 active:bg-safe-800",
+  danger: "bg-danger-600 active:bg-danger-700",
   secondary: "bg-surface border border-border active:bg-surface-alt",
   ghost: "bg-transparent active:bg-surface-alt",
 };

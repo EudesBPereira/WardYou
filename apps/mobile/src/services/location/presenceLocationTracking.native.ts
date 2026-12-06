@@ -3,7 +3,14 @@ import * as Battery from "expo-battery";
 import * as IntentLauncher from "expo-intent-launcher";
 import * as Location from "expo-location";
 import * as TaskManager from "expo-task-manager";
-import { nativeLog } from "@modules/app-block";
+import {
+  nativeLog,
+  getAccessibilityStatus,
+  isDeviceAdminActive,
+  hasUsageAccess,
+  setLocationControlActive,
+  type AccessibilityStatus,
+} from "@modules/app-block";
 import Constants from "expo-constants";
 import { env } from "@/lib/env";
 import { storage } from "@/lib/storage";
@@ -107,6 +114,31 @@ async function refreshSession(session: StoredSession): Promise<StoredSession | n
   }
 }
 
+/** Estado das protecoes do aparelho, anexado ao relatorio de posicao (K6/E14).
+ *  E o sinal "por silencio" que falta: um app fechado nao envia heartbeat, mas
+ *  esta tarefa roda com o app fechado -- e e ela que avisa o servidor que a
+ *  acessibilidade/administrador/acesso de uso cairam. */
+interface PresenceProtection {
+  a11y: AccessibilityStatus;
+  deviceAdmin: boolean;
+  usageAccess: boolean;
+}
+
+/** Le as tres leituras nativas; `undefined` se qualquer uma falhar -- nunca
+ *  quebra o envio da posicao por causa de um diagnostico. Barato (so le o
+ *  sistema), entao vai em todo envio, de qualquer perfil. */
+function readProtection(): PresenceProtection | undefined {
+  try {
+    return {
+      a11y: getAccessibilityStatus(),
+      deviceAdmin: isDeviceAdminActive(),
+      usageAccess: hasUsageAccess(),
+    };
+  } catch {
+    return undefined;
+  }
+}
+
 interface PostCoords {
   latitude: number;
   longitude: number;
@@ -116,6 +148,7 @@ interface PostCoords {
 /** `0` = a requisição nem teve resposta (rede indisponível) — mesma
  *  distinção de postTripLocation em tripLocationTracking.native.ts. */
 async function postPresenceLocation(token: string, coords: PostCoords): Promise<number> {
+  const protection = readProtection();
   try {
     const res = await fetch(`${env.apiBaseUrl}/api/v1/locations`, {
       method: "POST",
@@ -124,6 +157,7 @@ async function postPresenceLocation(token: string, coords: PostCoords): Promise<
         latitude: coords.latitude,
         longitude: coords.longitude,
         accuracyMeters: coords.accuracy,
+        ...(protection ? { protection } : {}),
       }),
     });
     return res.status;
@@ -234,6 +268,9 @@ export async function ensurePresenceLocationTracking(
   notification: TrackingNotification,
 ): Promise<void> {
   await storage.setItem(ARMED_KEY, enabled ? "1" : "0");
+  // Espelha para o nativo: a notificacao fixa do aparelho da crianca lista
+  // "localizacao" entre os controles ativos (ECA Digital art. 17).
+  setLocationControlActive(enabled);
   if (!enabled) {
     await stopPresenceLocationTracking();
     return;
@@ -290,6 +327,7 @@ async function startTrackingService(notification: TrackingNotification): Promise
 
 export async function stopPresenceLocationTracking(): Promise<void> {
   await storage.setItem(ARMED_KEY, "0");
+  setLocationControlActive(false);
   try {
     const started = await Location.hasStartedLocationUpdatesAsync(TASK_NAME);
     if (started) await Location.stopLocationUpdatesAsync(TASK_NAME);

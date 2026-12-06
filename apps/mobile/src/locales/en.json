@@ -59,7 +59,117 @@
     "codeSubtitleChild": "Ask your guardian for the invite code and paste it below.",
     "codeSubtitleElder": "Ask whoever cares for you for the invite code and paste it below.",
     "codePlaceholder": "Invite code",
-    "codeAction": "Join"
+    "codeAction": "Join",
+    "minorTitle": "Adults only (18+)",
+    "minorBody": "People under 18 can't be the guardian. Choose \"This device belongs to a child\" or ask an adult to set up the family."
+  },
+  "legal": {
+    "accept": "I have read and accept the <terms>Terms of Use</terms> and the <privacy>Privacy Policy</privacy>.",
+    "acceptA11y": "Accept the Terms of Use and the Privacy Policy",
+    "acceptRequired": "Tick the box above to create your account.",
+    "birthYear": "Year of birth",
+    "birthYearPlaceholder": "E.g. 1990",
+    "birthYearHelp": "We only use this to know whether the account belongs to someone under 18. Minors need a parent's or guardian's consent.",
+    "birthYearInvalid": "Enter your year of birth with 4 digits (e.g. 1990).",
+    "invited": "You have been invited to join a family. Create your account to continue.",
+    "invitedAs": "You have been invited to join the family as {{role}}. Create your account to continue."
+  },
+  "elderConsent": {
+    "title": "Before we start",
+    "intro": "The people who care for you only see what you allow. Choose below, at your own pace.",
+    "locationTitle": "Show where I am",
+    "locationBody": "The family members who care for you will be able to see on the map where you are, all the time, even with the app closed. You can turn this off whenever you like.",
+    "healthTitle": "My medications",
+    "healthBody": "The people who care for you will be able to add your medications and times and see whether you took them. You can turn this off whenever you like.",
+    "footerOn": "You can change this whenever you like, in Settings, under sharing.",
+    "footerOff": "Nothing will be shared for now. You can change this later in Settings.",
+    "confirm": "Confirm my choice",
+    "awaiting": "Waiting for {{name}} to agree. They need to allow it on their own device before you can add or see their medications."
+  },
+  "childNotice": {
+    "title": "WardYou is turned on on this phone",
+    "intro": "Your parent or guardian installed WardYou to help keep you safe. While it is running, a steady notice shows up: \"WardYou protection active\".",
+    "seeTitle": "What your guardian can see",
+    "see": [
+      "Where you are, on the map, even when the app is closed.",
+      "How much battery the phone has.",
+      "Which apps are installed and how long you used each one today.",
+      "The tasks you did and the extra time you earned.",
+      "When you press SOS."
+    ],
+    "noSeeTitle": "What your guardian can NOT see",
+    "noSee": [
+      "Your messages and chats.",
+      "Your photos and videos.",
+      "What is written on the pages you open.",
+      "Your passwords.",
+      "The list of websites you visited."
+    ],
+    "doTitle": "What the app can do on this phone",
+    "do": [
+      "Block apps or websites your guardian has not allowed.",
+      "Limit screen time and set a rest time.",
+      "Show a screen saying when something is blocked. If you think it was a mistake, tap \"ask for access\" and talk to your guardian."
+    ],
+    "sosTitle": "The SOS button",
+    "sosBody": "If you are scared or in danger, hold the SOS button. Your family gets an alert with the place where you are.",
+    "sosWarning": "Careful: SOS alerts your family, not the police. If it is a real emergency, ask a nearby adult for help or call your local emergency number (for example 911 in the US, 999 in the UK, 112 in Europe).",
+    "rightsTitle": "Your rights",
+    "rights": [
+      "You have the right to know what is being shared. That is why this notice exists.",
+      "You can talk to your guardian about the rules and ask to change some of them.",
+      "WardYou does not use your data for advertising and does not sell anything about you.",
+      "If someone uses WardYou to hurt you, scare you or watch you in a way that makes you feel bad, tell a trusted adult or call a child helpline in your country."
+    ],
+    "contact": "Questions? Ask your guardian to contact us at wardyou.com/en/contact.",
+    "understood": "Got it",
+    "link": "What my guardian sees"
+  },
+  "parentalConsent": {
+    "title": "Parental consent",
+    "intro": "To approve {{name}} as a child, WardYou needs your specific consent as parent or legal guardian. Please read carefully.",
+    "collectsTitle": "What will be collected and controlled on the child's phone",
+    "collects": [
+      "Continuous location, including when the app is closed.",
+      "The device's battery level.",
+      "The list of installed apps and the time spent on each.",
+      "App and website blocking rules, time limits and rest hours.",
+      "Tasks completed and extra time granted.",
+      "SOS alerts sent by the child."
+    ],
+    "rightsTitle": "Your rights as a guardian",
+    "rights": "You can view, correct or withdraw this consent and ask for your data to be deleted at any time, in Settings > Privacy or on wardyou.com. The child's data is not used for advertising and is not sold.",
+    "declaration": "I declare that I am the parent or legal guardian of {{name}} and give my specific consent to the processing of this data."
+  },
+  "approve": {
+    "title": "Approve {{name}}",
+    "requested": "Asked to join as {{role}}. Confirm or change.",
+    "noRole": "{{name}} did not say who they are. Choose a role to continue.",
+    "chooseRole": "Who is this person in the family?",
+    "requestedTag": "requested",
+    "elderNote": "{{name}} will need to agree, on their own device, to share their location and medications. Until then you will not see either.",
+    "adultNote": "{{name}} is an adult and decides alone whether to share their own location. You do not consent on their behalf.",
+    "minorDeclared": "This person said they are under 18 when signing up. A guardian's consent is required.",
+    "confirmPrompt": "Authenticate to consent and approve",
+    "consentAndApprove": "Consent and approve",
+    "pickRoleHint": "Choose a role to approve.",
+    "declareHint": "Tick the declaration above to approve."
+  },
+  "tripConsent": {
+    "title": "Join the trip",
+    "intro": "By joining, the people on this trip will be able to follow you. Choose what you want to share:",
+    "location": "My live location",
+    "locationHint": "Your spot on the trip map, even with the app closed, for as long as the trip lasts.",
+    "battery": "Battery level",
+    "batteryHint": "Shows how much battery your phone has.",
+    "sos": "SOS alerts",
+    "sosHint": "You receive SOS alerts from the other travelers.",
+    "until": "Sharing ends when the trip ends: {{date}}.",
+    "seenByAll": "All trip participants can see each other on the map.",
+    "seenByOrganizer": "Only the person who organized the trip sees you on the map.",
+    "revoke": "You can leave the trip at any time and sharing stops.",
+    "accept": "Accept and join",
+    "decline": "Not now"
   },
   "pendingApproval": {
     "title": "Account under review",
@@ -87,7 +197,16 @@
     "loadError": "Couldn't load. Check your connection.",
     "retry": "Try again",
     "previousMonth": "Previous month",
-    "nextMonth": "Next month"
+    "nextMonth": "Next month",
+    "ago": {
+      "now": "just now",
+      "minutes_one": "{{count}} min ago",
+      "minutes_other": "{{count}} min ago",
+      "hours_one": "{{count}} h ago",
+      "hours_other": "{{count}} h ago",
+      "days_one": "{{count}} day ago",
+      "days_other": "{{count}} days ago"
+    }
   },
   "nav": {
     "home": "Home",
@@ -110,10 +229,62 @@
     "statusTitle": "Everyone's safe",
     "statusSubtitle_one": "{{count}} member sharing location",
     "statusSubtitle_other": "{{count}} members sharing location",
+    "hero": {
+      "someone": "Someone",
+      "sosNamed": "{{name}} triggered SOS",
+      "sos": "Someone in the family triggered SOS",
+      "sosTap": "tap to see where",
+      "sosAcked": "Someone is already on the way",
+      "protectionOff": "Protection on {{name}}'s phone is off",
+      "protectionOffBody": "Tap to see what to do.",
+      "protectionPartial": "Protection on {{name}}'s phone is incomplete",
+      "protectionPartialBody": "A permission is missing. Tap to see which.",
+      "notSetUp": "{{name}}'s phone hasn't been set up yet",
+      "notSetUpBody": "Without that, WardYou doesn't protect. Tap for the steps.",
+      "noSignal": "No signal from {{name}} for a long time",
+      "noSignalBody": "The phone may be off, offline or out of battery.",
+      "noFamily": "Create your family to get started",
+      "noFamilyBody": "Then just invite the people you want to protect.",
+      "alone": "Your family is just you for now",
+      "aloneBody": "Invite someone to start keeping track.",
+      "nobodySharing": "Nobody is sharing location right now",
+      "nobodySharingBody": "Ask your family to keep location on.",
+      "ok": "Everyone has a signal",
+      "okBody": "{{sharing}} of {{total}} sharing location"
+    },
+    "firstSteps": {
+      "title": "First steps",
+      "progress": "{{done}} of {{total}}",
+      "dismiss": "Dismiss",
+      "createFamily": {
+        "title": "Create your family",
+        "body": "Give the family a name. It's quick.",
+        "action": "Create family"
+      },
+      "addMember": {
+        "title": "Add the people you want to protect",
+        "body": "Invite a child, an older adult or another adult with a code.",
+        "action": "Invite someone"
+      },
+      "setupPhone": {
+        "title": "Set up their phone",
+        "body": "Install WardYou on their phone, sign in with the code and follow the protection steps.",
+        "action": "See how to set up"
+      }
+    },
+    "awaiting": {
+      "title": "Waiting for you ({{count}})",
+      "aChild": "A child",
+      "extraTime": "{{name}} asked for +{{n}} min of extra time",
+      "task": "{{name}} finished: {{task}}",
+      "taskReward": "Worth +{{n}} min of screen time",
+      "decline": "Decline"
+    },
     "membersTitle": "Your family",
     "seeAll": "See all",
     "pending": {
-      "title": "{{count}} join request(s)",
+      "title_one": "{{count}} join request",
+      "title_other": "{{count}} join requests",
       "body": "Tap to approve in the Family tab"
     },
     "traveler": {
@@ -153,7 +324,11 @@
       "title": "Invite to your family",
       "subtitle": "Share a link to add a member",
       "action": "Share invite link",
-      "shareMessage": "Join my family on WardYou.\n\nCode: {{code}}\n\n{{link}}"
+      "shareMessage": "Join my family on WardYou.\n\nCode: {{code}}\n\n{{link}}",
+      "roleTitle": "Who do you want to invite?",
+      "roleSubtitle": "The link already carries the role: the person creates an account and the app knows whether they are a child, an elder or an adult.",
+      "shareMessageChild": "Hi! Install WardYou from this link and create an account. The app will already know this is a child's phone.\n\nCode: {{code}}\n\n{{link}}",
+      "shareMessageElder": "Hi! Install WardYou from this link and create an account. The app will already know this is an elder's phone, with a simple screen and an SOS button.\n\nCode: {{code}}\n\n{{link}}"
     },
     "create": {
       "title": "Create family",
@@ -163,7 +338,9 @@
     "pending": {
       "title": "Awaiting approval",
       "subtitle": "Requested to join the family",
-      "subtitleRole": "Wants to join as {{role}}"
+      "subtitleRole": "Wants to join as {{role}}",
+      "subtitleNoRole": "Asked to join. Choose who they are.",
+      "review": "Review"
     },
     "empty": {
       "title": "No family yet",
@@ -195,7 +372,8 @@
       "elder": "Elder care",
       "elderBody": "Medications and follow-up",
       "changeRole": "Change role",
-      "changeRoleBody": "Sets this member's app experience"
+      "changeRoleBody": "Sets this member's app experience",
+      "roleNeedsConsent": "{{name}} is an adult and can't become a child or elder without their own consent. To do that, invite {{name}} again choosing the right role and approve the request."
     },
     "presenceTracking": {
       "notificationTitle": "Sharing location with family",
@@ -309,7 +487,7 @@
     "holdHint": "Hold to prevent accidental triggers.",
     "sendError": "Couldn't send the alert. Please try again.",
     "activeTitle": "SOS active",
-    "activeBody": "Your family has been notified. Cancel once you're safe.",
+    "activeBody": "When you're safe, end the alert.",
     "cancelActive": "Cancel SOS",
     "cancelConfirm": "Cancel the active emergency alert?",
     "config": {
@@ -319,23 +497,50 @@
     "incomingTitleNamed": "{{name}} triggered an SOS",
     "incomingBody": "A family member asked for help. Confirm you have seen it so they know you are on the way.",
     "incomingAcknowledged": "You confirmed you saw it. They have been told.",
-    "onMyWay": "On my way"
+    "onMyWay": "On my way",
+    "incomingWhen": "{{ago}} · {{time}}",
+    "incomingBattery": "Battery {{n}}%",
+    "incomingNoLocation": "The position hasn't arrived yet. Tap See on map for the last known position.",
+    "incomingAckedByMe": "You said you're on your way.",
+    "incomingAckedByOther": "{{name}} already said they're on their way.",
+    "incomingAckedByOtherUnknown": "Someone in the family already said they're on their way.",
+    "call": "Call",
+    "callNamed": "Call {{name}}",
+    "seeOnMap": "See on map",
+    "sending": "Sending the alert…",
+    "sentTo_one": "Sent to {{count}} person",
+    "sentTo_other": "Sent to {{count}} people",
+    "sentUnknown": "Alert sent",
+    "sentNobody": "Nobody received this alert",
+    "sentNobodyBody": "You have nobody in your family to receive it. Only people on a trip with you are notified. In danger, call your local emergency number.",
+    "sentAckedBy": "{{name}} saw it and is on the way",
+    "sentAckedUnknown": "Someone in the family saw it and is on the way",
+    "call190": "Call emergency number",
+    "noFamilyTitle": "Nobody in a family will receive this alert",
+    "noFamilyBody": "You're not in a WardYou family yet. In danger, call your local emergency number.",
+    "emergencyNotice": "WardYou alerts your family. In an emergency, call your local emergency number.",
+    "emergency": {
+      "police": "Police",
+      "samu": "Ambulance",
+      "fire": "Fire",
+      "callLabel": "Call {{number}} ({{service}})"
+    }
   },
   "antifurto": {
     "title": "Anti-theft mode",
     "armTitle": "Guard mode",
     "armSubtitle": "Detects a snatch/run, fires the alarm and locks the screen",
     "alarmTitle": "Alarm triggered",
-    "alarmBody": "Sudden movement detected. Your family has already been notified.",
+    "alarmBody": "Sudden movement detected. Sending the alert to your family…",
     "offlineTitle": "No connection",
     "offlineBody": "The device is offline — location may not arrive until connectivity returns. Keep mobile data on.",
     "openSettings": "Open network settings",
     "lockPromptTitle": "Screen lock on theft",
-    "lockPromptBody": "For Guard Mode to lock the screen after a snatch (only your fingerprint or device PIN unlocks it), enable the WardYou accessibility service in settings.",
+    "lockPromptBody": "For Guard Mode to lock the screen after a snatch (only your fingerprint or device PIN unlocks it), turn on WardYou's device administrator protection.",
     "lockPromptEnable": "Enable now",
     "lockPromptLater": "Arm without lock",
     "lockDisabledTitle": "Screen lock inactive",
-    "lockDisabledBody": "The alarm still fires, but the screen won't lock on theft. Tap to enable the WardYou accessibility service.",
+    "lockDisabledBody": "The alarm still fires, but the screen won't lock on theft. Tap to turn on the device administrator protection.",
     "biometricUnlock": "Turn off with fingerprint",
     "biometricPrompt": "Authenticate to turn off the alarm",
     "needsDeviceAuthTitle": "Screen lock required",
@@ -368,12 +573,27 @@
     "premium": "WardYou Premium",
     "seePlans": "See plans",
     "logout": "Sign out",
-    "confirmLogout": "Authenticate to sign out"
+    "confirmLogout": "Authenticate to sign out",
+    "helpSection": "Help and about",
+    "terms": "Terms of Use",
+    "privacyPolicy": "Privacy Policy",
+    "kidsNotice": "Notice for children",
+    "contactUs": "Contact us",
+    "childLogoutHint": "To sign out, ask your guardian."
   },
   "consent": {
+    "child": {
+      "title": "Managed by your guardian",
+      "body": "Your guardian sees where you are to take care of you. They decide this, and it can't be turned off here. If you want to change it, talk to your guardian.",
+      "cannotRevoke": "Talk to your guardian: only they can turn off location sharing.",
+      "seeNotice": "What my guardian sees"
+    },
     "family": {
-      "title": "Family permissions",
-      "subtitle": "Grant permissions on behalf of members"
+      "title": "Children's consents",
+      "subtitle": "You decide on behalf of the children in your care",
+      "on": "on",
+      "off": "off",
+      "adultNote": "Adults and elders turn their own sharing on and off, on their own device. Nobody consents for them."
     },
     "title": "Consent center",
     "subtitle": "Control what you share",
@@ -388,7 +608,7 @@
     "types": {
       "LocationSharing": {
         "title": "Share location",
-        "body": "Lets your family see your location all the time, even with the app closed, during trips and emergencies."
+        "body": "Lets your family see your location all the time, including when the app is closed. It stays off until you turn it on, and you can turn it off whenever you like."
       },
       "PreciseLocation": {
         "title": "Precise location",
@@ -417,6 +637,10 @@
       "DataAccess": {
         "title": "Data access",
         "body": "Allows processing of your data per the policy."
+      },
+      "HealthData": {
+        "title": "Health data (medications)",
+        "body": "Lets the people who care for you add your medications and see whether you took them."
       }
     },
     "confirmRevoke": "Authenticate to revoke consent"
@@ -462,6 +686,90 @@
     "inactive": "Inactive",
     "taskPendingApproval": "Awaiting approval",
     "weekdays": "M,T,W,T,F,S,S",
+    "weekdaysFull": "Monday,Tuesday,Wednesday,Thursday,Friday,Saturday,Sunday",
+    "pendingNote": "Note: {{note}}",
+    "picker": {
+      "hour": "Hour",
+      "minute": "Minute",
+      "hourValue": "Hour {{n}}",
+      "minuteValue": "Minute {{n}}"
+    },
+    "confirm": {
+      "title": "Delete “{{name}}”?",
+      "body": "This can't be undone."
+    },
+    "deleteChild": {
+      "section": "{{name}}'s account",
+      "button": "Delete {{name}}'s account",
+      "hint": "Deletes the account, location, usage history, tasks and rules. This can't be undone.",
+      "confirmTitle": "Delete {{name}}'s account?",
+      "confirmBody": "All of {{name}}'s data will be deleted now: account, location, app usage, tasks and rules. Their phone will no longer be protected. This can't be undone.",
+      "confirmAction": "Delete forever",
+      "authPrompt": "Confirm to delete {{name}}'s account",
+      "done": "{{name}}'s account was deleted.",
+      "errorOtherFamilies": "{{name}} is also in another family. Ask that family's guardians to remove them first.",
+      "errorNotChild": "Only a child account in your family can be deleted here."
+    },
+    "duration": {
+      "h": "{{h}} h",
+      "hm": "{{h}} h {{m}} min"
+    },
+    "a11y": {
+      "limitDown": "Decrease the daily limit",
+      "limitUp": "Increase the daily limit",
+      "allowApp": "Allow {{app}}",
+      "removeApp": "Remove {{app}} from the list",
+      "removeAppBody": "The app leaves the list and stays blocked on the child's phone until you decide again."
+    },
+    "guard": {
+      "on": {
+        "title": "Protection on",
+        "body": "Limits and blocks are in effect on {{name}}'s phone."
+      },
+      "partial": {
+        "title": "Protection incomplete",
+        "body": "Usage access is missing on {{name}}'s phone. Open WardYou on it to finish."
+      },
+      "off": {
+        "title": "NOT protected",
+        "body": "Accessibility is off on {{name}}'s phone: limits and blocks are not being applied."
+      },
+      "offline": {
+        "title": "No signal from the phone",
+        "body": "We aren't getting a signal from {{name}}'s phone right now, so we can't confirm protection."
+      }
+    },
+    "editor": {
+      "new": "New block",
+      "edit": "Edit block",
+      "hint": "Set the name, the time and the days.",
+      "name": "Name",
+      "days": "Days of the week",
+      "sameTime": "Start and end can't be the same.",
+      "noDays": "Pick at least one day.",
+      "timeCard": "{{label}}: {{time}}. Tap to change.",
+      "editHint": "Tap to edit"
+    },
+    "essentials": {
+      "title": "What can {{name}} use right away?",
+      "subtitle": "Anything you don't allow stays blocked.",
+      "suggested": "Suggested to start",
+      "others": "Other apps on the device",
+      "empty": "We haven't received the app list yet. Open WardYou on {{name}}'s phone and come back here.",
+      "confirm_one": "Allow {{count}} app",
+      "confirm_other": "Allow {{count}} apps",
+      "confirmNone": "Continue without allowing anything",
+      "cardTitle": "Allow the basics",
+      "cardBody": "Everything starts blocked. Pick {{name}}'s essential apps: phone, messages, school and maps.",
+      "cardAction": "Choose apps",
+      "group": {
+        "phone": "Phone",
+        "messages": "Messages",
+        "school": "School",
+        "maps": "Maps",
+        "camera": "Camera"
+      }
+    },
     "requests": {
       "title": "Waiting for you",
       "extraTitle": "Asked for +{{min}} min of screen time",
@@ -603,6 +911,10 @@
     "namePlaceholder": "Medication name",
     "noMeds": "No medications yet.",
     "noTimes": "No time set",
+    "removeMedBody": "The reminder stops showing on the person's phone.",
+    "pickTimeTitle": "Medication time",
+    "addTimeButton": "Add a time",
+    "removeTime": "Remove the {{time}} time",
     "checkIn": {
       "doneToday": "Checked in today",
       "notYetToday": "Not checked in yet today",
@@ -666,17 +978,38 @@
     },
     "export": "Export my data",
     "exportBody": "Download a JSON copy",
-    "exportReady": "Export ready (see the browser console).",
+    "exportReady": "Export ready. The file was downloaded.",
     "revokeAll": "Revoke all consents",
     "revokeBody": "Turns off every active permission",
     "revokeConfirm": "Revoke all active consents?",
     "revokeDone": "{{n}} consent(s) revoked.",
     "recentActivity": "Recent activity",
     "noActivity": "No activity recorded.",
-    "delete": "Request account deletion",
+    "delete": "Delete my account",
     "deleteConfirm": "Request deletion of your account? Our team will process the request.",
     "deleteDone": "Deletion request recorded.",
-    "deleteNote": "Deletion is processed manually per data-protection law."
+    "deleteNote": "Deletion is processed manually per data-protection law.",
+    "deleteSection": "Delete account",
+    "deleteWhatTitle": "What will be erased",
+    "deleteWhatBody": "Your profile, locations, consents, zones, trips, tasks, medications and the devices linked to the account. You leave every family.",
+    "deleteKeptBody": "Only records the law requires us to keep (such as the access log) and SOS history stay, without your location or personal data.",
+    "deleteIrreversible": "This can't be undone. If you're the only guardian of a family with children, delete the children's accounts first or invite another guardian.",
+    "deleteWebLink": "Can't access the app? Request deletion on the website",
+    "deleteAuth": "Authenticate to delete the account",
+    "deleteTitle": "Delete my account",
+    "deletePasswordPrompt": "Enter your account password to confirm. If you only sign in with Google and never created a password, leave it blank.",
+    "deletePasswordPlaceholder": "Password",
+    "deleteConfirmButton": "Delete permanently",
+    "deleteNoPasswordTitle": "Delete without a password?",
+    "deleteNoPasswordBody": "Your account will be erased forever and can't be recovered. Only continue if you sign in with Google and this really is your account.",
+    "deleteError": {
+      "wrongPassword": "Wrong password. Try again.",
+      "passwordRequired": "Your account has a password. Enter it to continue.",
+      "childrenWithoutGuardian": "You're the only guardian of children in this family. Delete the children's accounts first or invite another guardian.",
+      "tooMany": "Too many attempts. Wait a few minutes and try again.",
+      "network": "No connection. Check your internet and try again.",
+      "generic": "Couldn't delete the account right now. Try again."
+    }
   },
   "audit": {
     "action": {
@@ -764,6 +1097,7 @@
     "popupBody": "Under \"Other permissions\", allow \"Display pop-up windows while running in the background\".",
     "open": "Open settings",
     "done": "All set",
+    "doneLater": "Finish for now",
     "diagOk": "Blocked screen tested and working on this device. ✓",
     "diagFail": "The blocked screen couldn't appear ({{detail}}). Grant the overlay permission above."
   },
@@ -780,7 +1114,20 @@
     "familyBody": "See who is looking after you",
     "medTake": "Taken",
     "medTaken": "Taken ✓ Your family was notified.",
-    "medTakeAction": "Confirm you took {{name}}"
+    "medTakeAction": "Confirm you took {{name}}",
+    "sosHint": "Hold the button until the circle is full",
+    "sosSent": "Help request sent",
+    "sosNoFamily": "You're not part of a family in WardYou yet, so nobody receives this alert. In an emergency, call your local emergency number.",
+    "medLate": "Late",
+    "lateTitle_one": "{{count}} late medication",
+    "lateTitle_other": "{{count}} late medications",
+    "lateBody": "Take {{name}} (it was due at {{time}}) and tap Taken.",
+    "family": {
+      "title": "Who looks after you",
+      "subtitle": "People in your family on WardYou",
+      "empty": "There's nobody in your family yet.",
+      "readOnly": "Only the people who look after you can change the family."
+    }
   },
   "childTasks": {
     "title": "My tasks",
@@ -848,6 +1195,172 @@
   },
   "map": {
     "recenter": "Recenter map"
+  },
+  "disclosure": {
+    "common": {
+      "agree": "Agree and continue",
+      "notNow": "Not now"
+    },
+    "accessibility": {
+      "title": "Turn on WardYou Protection",
+      "intro": "The parent or guardian uses WardYou to choose which apps and websites can be used on this device and for how long. To apply these rules, WardYou needs Android's accessibility service.",
+      "doesTitle": "What it does",
+      "does1": "Sees which app is open, to block apps that aren't allowed or that are outside the allowed time or limit.",
+      "does2": "In browsers, reads only the website address (the address bar) to block the sites the guardian chose.",
+      "does3": "Prevents WardYou from being turned off or uninstalled without the guardian knowing.",
+      "notTitle": "What it does NOT do",
+      "not": "It doesn't read page content, messages, passwords or what is typed. None of this leaves the device: the check happens right here.",
+      "note": "A permanent \"WardYou Protection is active\" notification shows this device is supervised."
+    },
+    "usageAccess": {
+      "title": "Screen time and app list",
+      "intro": "So the guardian can see and adjust screen time, WardYou needs Android's usage access.",
+      "doesTitle": "What is sent to the guardian",
+      "does1": "The list of apps installed on this device.",
+      "does2": "How long each app was used per day.",
+      "notTitle": "What is NOT read",
+      "not": "What is done inside the apps is not read.",
+      "note": "This data leaves the device and goes only to the guardians of the family in WardYou. It is never used for ads or sold."
+    },
+    "backgroundLocation": {
+      "title": "Share your location with your family",
+      "intro": "WardYou collects location data, even when the app is closed or not in use, to:",
+      "does1": "send arrival and departure alerts for safe zones (home, school);",
+      "does2": "show your position on the family map;",
+      "does3": "follow the trips you share;",
+      "does4": "send your location along with an SOS.",
+      "notTitle": "Who sees it and how it is used",
+      "not": "Only members of your WardYou family can see your location. It is never used for ads or sold.",
+      "note": "While sharing is on, a notification stays visible. You can turn it off anytime in Settings → Consents. On the next screen, choose \"Allow all the time\"."
+    },
+    "deviceAdmin": {
+      "title": "Prevent WardYou from being removed",
+      "intro": "When device admin is on, WardYou can't be uninstalled without the guardian knowing.",
+      "doesTitle": "What it does",
+      "does1": "Prevents WardYou from being uninstalled without the guardian knowing.",
+      "does2": "Can lock the device screen.",
+      "notTitle": "What it does NOT do",
+      "not": "WardYou does not erase data or change the device password. To remove it, the guardian turns off protection from their app."
+    },
+    "antifurtoDeviceAdmin": {
+      "title": "Lock the screen if your phone is snatched",
+      "intro": "With Guard Mode armed, if someone snatches your phone, WardYou can lock the screen immediately, so only your fingerprint or PIN unlocks it. To do this it uses the device administrator, only for the \"lock screen\" action.",
+      "notTitle": "What it does NOT do",
+      "not": "For this purpose WardYou does not erase data, change your password, read what is on your screen or send anything to anyone.",
+      "note": "You can turn it off anytime in Settings → Security → Device admin apps. While it is on, Android asks you to turn it off before uninstalling WardYou."
+    },
+    "restrictedSettings": {
+      "title": "If the option looks greyed out",
+      "intro": "On some devices with Android 13 or newer, when WardYou wasn't installed from the Play Store, Android greys out accessibility and shows \"Restricted setting\". If that happens, unlock it like this:",
+      "step1": "Open Settings → Apps → WardYou (the button below goes straight there).",
+      "step2": "Tap the three dots (⋮) at the top right.",
+      "step3": "Tap \"Allow restricted settings\" and confirm.",
+      "step4": "Go back and turn on WardYou in Accessibility.",
+      "note": "If the option to turn it on already looks normal (not greyed out), you don't need any of this: tap Continue.",
+      "cta": "Continue",
+      "openAppDetails": "Open app details"
+    },
+    "pushPriming": {
+      "title": "Get your family's SOS right away",
+      "intro": "Turn on notifications to get your family's SOS right away, even with the app closed. They also tell you when someone arrives at or leaves a zone and when a request is waiting for your answer.",
+      "exampleTitle": "SOS from Ana",
+      "exampleBody": "Ana needs help now. Tap to see where she is.",
+      "note": "On the next screen, tap \"Allow\".",
+      "cta": "Turn on notifications"
+    },
+    "locationPriming": {
+      "title": "So SOS and the map know where you are",
+      "intro": "WardYou uses the device's location, while the app is open, to attach your position to an SOS, show you on the map and create safe zones. You choose who you share with in Consents.",
+      "note": "On the next screen, choose \"While using the app\".",
+      "cta": "Continue"
+    }
+  },
+  "childSetup": {
+    "later": "Not now",
+    "openWizard": "Open the step-by-step",
+    "measuring": "Checking this device…",
+    "offline": "No connection. Some items can only be checked online.",
+    "progress": "Step {{current}} of {{total}}",
+    "progressReview": "{{total}} steps",
+    "stepDone": "{{title}}: done",
+    "howLabel": "What to do",
+    "skip": "Skip for now",
+    "back": "Back to: {{title}}",
+    "intro": {
+      "title": "Set up {{name}}'s phone",
+      "titleNoName": "Set up this phone",
+      "body": "This step-by-step gets WardYou protecting this device. Each screen asks for one permission and explains why. It takes about 5 minutes.",
+      "handTitle": "Do this with the phone in your hand",
+      "handBody": "The guardian sets this up, holding the child's device. Some screens are Android's own and need a tap directly on this phone.",
+      "start": "Start"
+    },
+    "done": {
+      "title": "All set",
+      "body": "WardYou is protecting this device. Guardians follow everything from their own app.",
+      "finish": "Finish"
+    },
+    "review": {
+      "title": "Some items are left for later",
+      "body": "You skipped {{count}} item(s). Until they are fixed, part of the protection doesn't work. You can come back here from the protection card on the home screen.",
+      "fix": "Set up",
+      "finishAnyway": "Finish anyway"
+    },
+    "step": {
+      "accessibility": {
+        "title": "Turn on WardYou Protection",
+        "why": "It's what sees which app is open and blocks what isn't allowed. Without it, limits and blocks only show on screen and aren't enforced.",
+        "how": "You'll see a notice of what will be used and then Android's Accessibility screen. Find \"WardYou Protection\", turn it on and confirm. On Android 13 or newer the option may look greyed out: a notice explains how to unlock it.",
+        "action": "Turn on accessibility"
+      },
+      "usageAccess": {
+        "title": "Count screen time",
+        "why": "Without usage access, WardYou doesn't know how long each app was used and the daily limit is never reached.",
+        "how": "After the notice, find WardYou in the app list and turn on \"Allow usage access\".",
+        "action": "Allow usage access"
+      },
+      "overlay": {
+        "title": "Show the blocked screen on top of apps",
+        "why": "Without the overlay, the \"app blocked\" screen may not appear on top of the open app, and the child can keep tapping it.",
+        "how": "On the screen that opens, find WardYou and turn on \"Allow display over other apps\".",
+        "action": "Allow overlay"
+      },
+      "deviceAdmin": {
+        "title": "Prevent WardYou from being uninstalled",
+        "why": "Without the device administrator, holding the icon and tapping Uninstall is enough to undo all the protection.",
+        "how": "After the notice, tap \"Activate this device admin app\". To remove it in the future, turn off protection from the guardian's app.",
+        "action": "Activate administrator"
+      },
+      "battery": {
+        "title": "Stop battery saving from shutting protection down",
+        "why": "To save battery, the system may close WardYou in the background. That drops the protection without warning.",
+        "how": "On the screen that opens, choose \"Allow\" (or \"Unrestricted\").",
+        "action": "Allow in battery settings"
+      },
+      "exactAlarm": {
+        "title": "Let protection restart by itself",
+        "why": "If the system closes the protection, the exact alarm is what brings it back without anyone opening the app.",
+        "how": "Turn on \"Alarms & reminders\" for WardYou on the screen that opens.",
+        "action": "Allow alarms"
+      },
+      "location": {
+        "title": "See where the device is",
+        "why": "With location, the guardian sees the device on the map, gets arrival and departure alerts for zones, and SOS carries the position.",
+        "how": "First choose \"While using the app\". Then WardYou shows a notice and asks for \"Allow all the time\", so the position keeps working with the app closed. If the device's GPS is off, turn it on first.",
+        "action": "Allow location"
+      },
+      "push": {
+        "title": "Receive alerts",
+        "why": "Without notifications, SOS alerts and answers to extra-time requests don't reach this device.",
+        "how": "We show an example of the alert and then Android asks. Tap \"Allow\".",
+        "action": "Turn on notifications"
+      },
+      "oemShield": {
+        "title": "Manufacturer shield",
+        "why": "Some manufacturers (Xiaomi, Huawei, Oppo, Vivo…) close background apps on their own. These manual settings keep the protection alive.",
+        "how": "Follow the next screen: autostart, lock in recents and background pop-ups. The app can't check these by itself.",
+        "action": "Open the shield"
+      }
+    }
   },
   "protection": {
     "level": {
@@ -934,6 +1447,11 @@
         "body": "SOS, zone alerts and unlock requests won't reach this device.",
         "oemHint": ""
       },
+      "pushUndetermined": {
+        "title": "Notifications not turned on yet",
+        "body": "Without them, SOS alerts, zone alerts and approval requests won't reach this device. Tap to turn them on.",
+        "oemHint": ""
+      },
       "network": {
         "title": "No connection",
         "body": "The device is offline. Protection resumes on its own once the internet is back.",
@@ -941,7 +1459,7 @@
       },
       "antifurtoLock": {
         "title": "Anti-theft lock is off",
-        "body": "Guard Mode is armed, but without accessibility the alarm sounds and the screen is NOT locked — a thief keeps an unlocked phone.",
+        "body": "Guard Mode is armed, but without the device administrator protection the screen is not locked. The alarm sounds, but a thief keeps an unlocked phone.",
         "oemHint": "Tap and go to: Downloaded apps → WardYou Protection"
       },
       "antifurtoRestart": {

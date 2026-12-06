@@ -8,6 +8,7 @@ import Animated, {
   useReducedMotion,
 } from "react-native-reanimated";
 import { colors } from "@/theme";
+import { useInheritedAccessibleLabel } from "./labelContext";
 
 const TRACK_W = 52;
 const TRACK_H = 32;
@@ -18,6 +19,9 @@ export interface ToggleProps {
   value: boolean;
   onValueChange: (value: boolean) => void;
   disabled?: boolean;
+  /** DE QUE e este interruptor. Sem isto o leitor de tela diz so "interruptor,
+   *  ativado". Dentro do `trailing` de um ListItem o titulo dele e herdado
+   *  (labelContext); fora de um, passe o rotulo -- em dev um aviso lembra. */
   accessibilityLabel?: string;
 }
 
@@ -28,6 +32,13 @@ export function Toggle({
   accessibilityLabel,
 }: ToggleProps) {
   const reduced = useReducedMotion();
+  const inheritedLabel = useInheritedAccessibleLabel();
+  const label = accessibilityLabel ?? inheritedLabel;
+  useEffect(() => {
+    if (__DEV__ && !label) {
+      console.warn("[Toggle] sem accessibilityLabel (nem ListItem pai): o leitor de tela nao diz o que ele controla.");
+    }
+  }, [label]);
 
   // Optimistic flip: the knob moves the instant it's tapped, then reconciles
   // with the controlled `value` once the server round trip lands — so a switch
@@ -84,7 +95,7 @@ export function Toggle({
     <Pressable
       accessibilityRole="switch"
       accessibilityState={{ checked: shown, disabled }}
-      accessibilityLabel={accessibilityLabel}
+      accessibilityLabel={label}
       disabled={disabled}
       onPress={handlePress}
       hitSlop={8}

@@ -9,6 +9,9 @@ export function useActiveSos() {
     queryKey: ["sos", "active"],
     enabled: !useMocks,
     queryFn: () => apiClient.get<SosEventDto[]>("/api/v1/sos/active"),
+    // Quem aciona precisa ver "Pedro viu e esta indo" mesmo que o evento
+    // realtime/push se perca (app em segundo plano, socket caido).
+    refetchInterval: 20_000,
   });
 }
 

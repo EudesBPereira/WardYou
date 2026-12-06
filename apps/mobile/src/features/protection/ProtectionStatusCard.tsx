@@ -3,8 +3,12 @@ import { useCallback, useEffect, useState } from "react";
 import { AppState, Platform, Pressable, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useTranslation } from "react-i18next";
-import { Card, Text } from "@/components/ui";
+import { router } from "expo-router";
+import { Button, Card, Text } from "@/components/ui";
 import { colors } from "@/theme";
+import { useLocationGrantNonce } from "@/services/location/locationService";
+import { usePushGrantNonce } from "@/services/push/pushService";
+import { pendingSteps } from "@/features/childSetup/setupRules";
 import { diagnosticar, type Diagnostico, type NivelProtecao } from "./diagnostics";
 
 const ICONE: Record<NivelProtecao, keyof typeof Ionicons.glyphMap> = {
@@ -16,10 +20,10 @@ const ICONE: Record<NivelProtecao, keyof typeof Ionicons.glyphMap> = {
 
 function tomDoNivel(nivel: NivelProtecao) {
   switch (nivel) {
-    case "completa": return { cor: colors.safe[500], fundo: colors.safe[50] };
-    case "limitada": return { cor: colors.warning[500], fundo: colors.warning[100] };
-    case "acao":     return { cor: colors.danger[500], fundo: colors.danger[50] };
-    case "offline":  return { cor: colors["ink-subtle"], fundo: colors["surface-alt"] };
+    case "completa": return { cor: colors.safe[500], texto: colors.safe[700], fundo: colors.safe[50] };
+    case "limitada": return { cor: colors.warning[500], texto: colors.warning[700], fundo: colors.warning[100] };
+    case "acao":     return { cor: colors.danger[500], texto: colors.danger[600], fundo: colors.danger[50] };
+    case "offline":  return { cor: colors["ink-subtle"], texto: colors["ink-subtle"], fundo: colors["surface-alt"] };
   }
 }
 
@@ -49,9 +53,15 @@ export function ProtectionStatusCard({ modoCrianca }: { modoCrianca: boolean }) 
   const { t } = useTranslation();
   const [diag, setDiag] = useState<Diagnostico | null>(null);
 
+  // Re-mede logo apos um pedido de permissao de localizacao/notificacao (o
+  // priming ou o botao do proprio item), em vez de esperar o proximo ciclo de 15s.
+  const locNonce = useLocationGrantNonce((n) => n.nonce);
+  const pushNonce = usePushGrantNonce((n) => n.nonce);
+
   const medir = useCallback(() => {
     diagnosticar({ modoCrianca, antifurtoArmado: armado }).then(setDiag).catch(() => setDiag(null));
-  }, [modoCrianca, armado]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [modoCrianca, armado, locNonce, pushNonce]);
 
   // Remede ao voltar do segundo plano E em intervalo fixo.
   //
@@ -116,7 +126,7 @@ export function ProtectionStatusCard({ modoCrianca }: { modoCrianca: boolean }) 
           <Ionicons name={ICONE[nivel]} size={24} color={tom.cor} />
         </View>
         <View className="flex-1">
-          <Text variant="title" style={{ color: tom.cor }}>
+          <Text variant="title" style={{ color: tom.texto }}>
             {t(`protection.level.${nivel}`)}
           </Text>
           <Text variant="caption" color="muted">
@@ -162,6 +172,18 @@ export function ProtectionStatusCard({ modoCrianca }: { modoCrianca: boolean }) 
             </Pressable>
           ))}
         </View>
+      ) : null}
+
+      {/* Celular da crianca com pendencia: o passo a passo (uma permissao por
+          tela, na ordem que mais derruba protecao) e o caminho recomendado; a
+          lista acima continua sendo a verdade medida. */}
+      {modoCrianca && Platform.OS === "android" && pendingSteps(problemas.map((p) => p.id)).length > 0 ? (
+        <Button
+          label={t("childSetup.openWizard")}
+          icon="list"
+          variant="secondary"
+          onPress={() => router.push("/child-setup" as never)}
+        />
       ) : null}
     </Card>
   );

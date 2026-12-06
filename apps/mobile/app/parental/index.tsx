@@ -11,6 +11,7 @@ import {
   usePendingCompletions,
   useDecideCompletion,
 } from "@/features/parental/queries";
+import { protectionKey } from "@/features/parental/protectionState";
 
 function ApproveRejectRow({
   title,
@@ -31,24 +32,24 @@ function ApproveRejectRow({
       title={title}
       subtitle={subtitle}
       trailing={
-        <View className="flex-row items-center gap-1">
+        <View className="flex-row items-center gap-2">
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={t("common.reject")}
             disabled={busy}
             onPress={onReject}
-            className="h-9 w-9 items-center justify-center rounded-full bg-surface-alt active:opacity-70"
+            className="h-11 w-11 items-center justify-center rounded-full bg-surface-alt active:opacity-70"
           >
-            <Ionicons name="close" size={18} color={colors.danger[500]} />
+            <Ionicons name="close" size={20} color={colors.danger[600]} />
           </Pressable>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={t("common.approve")}
             disabled={busy}
             onPress={onApprove}
-            className="h-9 w-9 items-center justify-center rounded-full bg-safe-50 active:opacity-70"
+            className="h-11 w-11 items-center justify-center rounded-full bg-safe-50 active:opacity-70"
           >
-            <Ionicons name="checkmark" size={18} color={colors.safe[600]} />
+            <Ionicons name="checkmark" size={20} color={colors.safe[700]} />
           </Pressable>
         </View>
       }
@@ -91,6 +92,9 @@ export default function ParentalScreen() {
   const decideCompletion = useDecideCompletion();
 
   const hasPending = extraTime.length > 0 || completions.length > 0;
+  // Com dois filhos, "+15 min de tempo extra" sem dizer DE QUEM nao da para decidir.
+  const nameOf = (userId: string) => children.find((c) => c.userId === userId)?.fullName;
+  const join = (...parts: (string | undefined | null)[]) => parts.filter(Boolean).join(" · ");
 
   return (
     <ScreenContainer>
@@ -107,7 +111,7 @@ export default function ParentalScreen() {
                 {i > 0 ? <View className="h-px bg-border" /> : null}
                 <ApproveRejectRow
                   title={t("parental.extraTime", { n: r.requestedMinutes })}
-                  subtitle={t("parental.extraTimeSubtitle")}
+                  subtitle={join(nameOf(r.childUserId), t("parental.extraTimeSubtitle"))}
                   busy={decideExtra.isPending}
                   onApprove={() => decideExtra.mutate({ requestId: r.id, approve: true })}
                   onReject={() => decideExtra.mutate({ requestId: r.id, approve: false })}
@@ -119,7 +123,11 @@ export default function ParentalScreen() {
                 {(i > 0 || extraTime.length > 0) ? <View className="h-px bg-border" /> : null}
                 <ApproveRejectRow
                   title={c.title}
-                  subtitle={t("parental.taskReward", { n: c.rewardMinutes })}
+                  subtitle={join(
+                    nameOf(c.childUserId),
+                    t("parental.taskReward", { n: c.rewardMinutes }),
+                    c.childNote ? t("parental.pendingNote", { note: c.childNote }) : null,
+                  )}
                   busy={decideCompletion.isPending}
                   onApprove={() => decideCompletion.mutate({ completionId: c.id, approve: true })}
                   onReject={() => decideCompletion.mutate({ completionId: c.id, approve: false })}
@@ -186,8 +194,14 @@ function estadoProtecao(
   c: { isConnected: boolean; hasAccessibility: boolean; hasUsageAccess: boolean },
   t: (k: string) => string,
 ): string {
-  if (!c.isConnected) return t("parental.disconnected");
-  if (!c.hasAccessibility) return t("parental.protectionOff");
-  if (!c.hasUsageAccess) return t("parental.protectionPartial");
-  return t("parental.protectionOn");
+  switch (protectionKey(c)) {
+    case "offline":
+      return t("parental.disconnected");
+    case "off":
+      return t("parental.protectionOff");
+    case "partial":
+      return t("parental.protectionPartial");
+    default:
+      return t("parental.protectionOn");
+  }
 }

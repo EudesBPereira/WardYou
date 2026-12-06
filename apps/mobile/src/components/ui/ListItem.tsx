@@ -4,6 +4,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { cn } from "@/lib/cn";
 import { colors } from "@/theme";
 import { Text } from "./Text";
+import { AccessibleLabelProvider } from "./labelContext";
 
 type IconTone = "brand" | "safe" | "danger" | "warning" | "neutral";
 
@@ -79,7 +80,7 @@ export function ListItem({
           legivel; conteudo curto (Badge, "42%") nao e afetado. */}
       {trailing ? (
         <View className="shrink items-end" style={{ maxWidth: "55%" }}>
-          {trailing}
+          <AccessibleLabelProvider label={title}>{trailing}</AccessibleLabelProvider>
         </View>
       ) : null}
       {chevron ? (

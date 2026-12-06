@@ -57,6 +57,28 @@ export function useRevokeAllConsents() {
   });
 }
 
+/**
+ * Exclusao REAL da propria conta (K4): `DELETE /privacy/account`. Conta com
+ * senha exige `password` (ausente -> 400 PASSWORD_REQUIRED, errada -> 403
+ * INVALID_PASSWORD); conta so-Google aceita sem. 204 = apagada; quem chama
+ * limpa a sessao e volta ao login.
+ */
+export function useDeleteMyAccount() {
+  return useMutation({
+    mutationFn: (password?: string) =>
+      apiClient.del<void>("/api/v1/privacy/account", password ? { password } : {}),
+  });
+}
+
+/** Responsavel exclui a conta de uma CRIANCA sua (K4): sem senha extra, o
+ *  chamador pede biometria antes. Erros: 403/409 NOT_A_CHILD_ACCOUNT/CHILD_IN_OTHER_FAMILIES. */
+export function useDeleteChildAccount() {
+  return useMutation({
+    mutationFn: (childUserId: string) => apiClient.del<void>(`/api/v1/privacy/account/${childUserId}`),
+  });
+}
+
+/** Legado: so registra auditoria, NAO exclui. Mantido por compatibilidade. */
 export function useRequestDeletion() {
   return useMutation({ mutationFn: () => apiClient.post<{ requested: boolean }>("/api/v1/privacy/delete-account-request", {}) });
 }

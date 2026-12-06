@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { View, Alert, AppState, Platform } from "react-native";
+import { View, Alert, AppState, Platform, ActivityIndicator } from "react-native";
 import { useLocalSearchParams } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { Ionicons } from "@expo/vector-icons";
@@ -10,16 +10,24 @@ import {
   Card,
   ListItem,
   Toggle,
-  Button,
   HoldButton,
 } from "@/components/ui";
 import * as AppBlock from "@modules/app-block";
+import { requestAntifurtoLock } from "@/features/disclosure/flows";
 import { getBiometricSupport } from "@/services/auth/biometrics";
 import { confirmSensitive } from "@/services/auth/confirmSensitive";
-import { getPositionSafe } from "@/services/location/locationService";
-import { useMyFamilies, useReportLocation } from "@/features/family/queries";
-import { useActiveSos, useTriggerSos, useCloseSos, useIncomingSos, useAcknowledgeSos } from "@/features/sos/queries";
+import { getPositionSafe, getBatteryPercent } from "@/services/location/locationService";
+import { useMyFamilies, useFamilyMembers, useReportLocation } from "@/features/family/queries";
+import { useActiveSos, useTriggerSos, useCloseSos, useIncomingSos } from "@/features/sos/queries";
+import { useSession } from "@/stores/session";
+import { IncomingSosCard } from "@/features/sos/IncomingSosCard";
+import { ActiveSosCard } from "@/features/sos/ActiveSosCard";
+import { EmergencyNotice } from "@/features/sos/EmergencyNotice";
+import { useSosAckStore } from "@/features/sos/ackStore";
+import { sentRecipientCount } from "@/features/sos/sosCard";
+import type { SosEventDto } from "@/services/api/types";
 import { useAntifurtoStore } from "@/stores/antifurto";
+import { hasNativeTriggerGrant } from "@/features/sos/nativeTriggerGrant";
 import { useRushDetection } from "@/features/sos/useRushDetection";
 import { AntifurtoAlarmOverlay } from "@/features/sos/AntifurtoAlarmOverlay";
 
@@ -35,7 +43,9 @@ export default function SosScreen() {
   const trigger = useTriggerSos();
   const close = useCloseSos();
   const { data: incomingSos = [] } = useIncomingSos();
-  const acknowledge = useAcknowledgeSos();
+  const { data: familyMembers = [], isSuccess: membersLoaded } = useFamilyMembers();
+  const myUserId = useSession((s) => s.session?.userId ?? null);
+  const localAcks = useSosAckStore((s) => s.acks);
   const reportLocation = useReportLocation();
 
   const { armed, soundEnabled, hydrated, setArmed, setSoundEnabled } = useAntifurtoStore();
@@ -79,6 +89,10 @@ export default function SosScreen() {
   useEffect(() => {
     const raw = params.nativeTriggeredAt;
     if (!raw || handledNativeTriggerRef.current === raw) return;
+    // E16: o parametro de URL sozinho NAO prova nada (qualquer link
+    // wardyou:///sos?nativeTriggeredAt=... o escreveria). So vale se a rota
+    // antifurto-triggered validou o nonce nativo para este mesmo instante.
+    if (!hasNativeTriggerGrant(raw)) return;
     handledNativeTriggerRef.current = raw;
     const at = Number(raw);
     setAlarmShouldFireSos(true);
@@ -110,7 +124,27 @@ export default function SosScreen() {
     return () => sub.remove();
   }, []);
 
-  const active = activeSos[0];
+  // /sos/active so devolve alertas ainda "ativos": depois que alguem diz "estou
+  // indo" o alerta pode sumir da lista e o dono perderia o botao de encerrar.
+  // O push `sos_acknowledged` deixa o id em memoria; enquanto ele nao for
+  // encerrado/expirado (SosUpdated limpa), seguimos mostrando o alerta.
+  const ackedOwn: SosEventDto | undefined = (() => {
+    const entry = Object.entries(localAcks)
+      .filter(([id, a]) => !activeSos.some((s) => s.id === id) && Date.now() - a.at < 6 * 3_600_000)
+      .sort((a, b) => b[1].at - a[1].at)[0];
+    return entry
+      ? { id: entry[0], status: "acknowledged", triggeredAt: new Date(entry[1].at).toISOString() }
+      : undefined;
+  })();
+  const active = activeSos[0] ?? ackedOwn;
+
+  // Quem pode receber meu alerta: membros ativos da familia, exceto eu. Sem
+  // isso o alerta nao chega a ninguem (so a companheiros de um trajeto ativo).
+  const otherActiveMembers = familyMembers.filter(
+    (m) => m.membershipStatus === "active" && (!m.userId || m.userId !== myUserId),
+  ).length;
+  const noFamily = families.length === 0 || (membersLoaded && otherActiveMembers === 0);
+  const recipients = sentRecipientCount(active, membersLoaded ? otherActiveMembers : null);
 
   async function fireSos() {
     // O alerta tem que SAIR, aconteca o que acontecer com o GPS. Antes, isto
@@ -127,11 +161,18 @@ export default function SosScreen() {
       fix,
       new Promise<null>((resolve) => setTimeout(() => resolve(null), LOCATION_HEADSTART_MS)),
     ]);
+    // Bateria de quem pede socorro, para o card de quem recebe. Teto curto: e
+    // enriquecimento, nunca pode atrasar o alerta.
+    const battery = await Promise.race([
+      getBatteryPercent().catch(() => null),
+      new Promise<null>((resolve) => setTimeout(() => resolve(null), 400)),
+    ]);
     const criado = await trigger.mutateAsync({
       familyId: families[0]?.id,
       latitude: quick?.latitude,
       longitude: quick?.longitude,
       sendLocation: !!quick,
+      ...(typeof battery === "number" && battery >= 0 && battery <= 100 ? { batteryLevel: Math.round(battery) } : {}),
     });
     alarmSosIdRef.current = criado?.id ?? null;
     if (quick) return;
@@ -216,7 +257,7 @@ export default function SosScreen() {
     if (Platform.OS !== "android" || AppBlock.canLockScreen()) return;
     Alert.alert(t("antifurto.lockPromptTitle"), t("antifurto.lockPromptBody"), [
       { text: t("antifurto.lockPromptLater"), style: "cancel" },
-      { text: t("antifurto.lockPromptEnable"), onPress: () => AppBlock.openAccessibilitySettings() },
+      { text: t("antifurto.lockPromptEnable"), onPress: () => void requestAntifurtoLock() },
     ]);
   }
 
@@ -264,8 +305,11 @@ export default function SosScreen() {
         // disparo) foi fechada no servidor; isto cobre o que ja existe e
         // qualquer duplicata que escape no futuro.
         onPress: () =>
-          activeSos.forEach((s) =>
-            close.mutate(s.id, { onError: () => Alert.alert(t("sos.title"), t("common.genericError")) }),
+          [...activeSos, ...(ackedOwn ? [ackedOwn] : [])].forEach((s) =>
+            close.mutate(s.id, {
+              onSuccess: () => useSosAckStore.getState().clear(s.id),
+              onError: () => Alert.alert(t("sos.title"), t("common.genericError")),
+            }),
           ),
       },
     ]);
@@ -283,51 +327,37 @@ export default function SosScreen() {
           desta tela. O push de SOS ja navega para ca, entao e aqui que o
           responsavel cai ao tocar na notificacao. */}
       {incomingSos.map((s) => (
-        <Card key={s.id} className="mb-2 gap-3 border border-danger-500/60">
-          <View className="flex-row items-center gap-2">
-            <View className="h-2.5 w-2.5 rounded-full bg-danger-500" />
-            <Text variant="title" color="danger">
-              {s.triggeredByName
-                ? t("sos.incomingTitleNamed", { name: s.triggeredByName })
-                : t("sos.incomingTitle")}
-            </Text>
-          </View>
-          <Text variant="caption" color="muted">
-            {s.acknowledgedAt ? t("sos.incomingAcknowledged") : t("sos.incomingBody")}
-          </Text>
-          {s.acknowledgedAt ? null : (
-            <Button
-              label={t("sos.onMyWay")}
-              variant="danger"
-              icon="walk-outline"
-              onPress={() =>
-                acknowledge.mutate(s.id, { onError: () => Alert.alert(t("sos.title"), t("common.genericError")) })
-              }
-              loading={acknowledge.isPending}
-            />
-          )}
-        </Card>
+        <IncomingSosCard key={s.id} sos={s} />
       ))}
 
-      {/* Active SOS banner */}
-      {active ? (
-        <Card className="mb-2 gap-3 border border-danger-500/40">
-          <View className="flex-row items-center gap-2">
-            <View className="h-2.5 w-2.5 rounded-full bg-danger-500" />
-            <Text variant="title" color="danger">
-              {t("sos.activeTitle")}
-            </Text>
-          </View>
-          <Text variant="caption" color="muted">
-            {t("sos.activeBody")}
+      {/* Enviando: o alerta ainda nao saiu — nao afirma nada. */}
+      {trigger.isPending && !active ? (
+        <Card className="mb-2 flex-row items-center gap-3 border border-danger-500/40">
+          <ActivityIndicator color={colors.danger[500]} />
+          <Text variant="title" color="danger" className="flex-1">
+            {t("sos.sending")}
           </Text>
-          <Button
-            label={t("sos.cancelActive")}
-            variant="danger"
-            icon="close-circle-outline"
-            onPress={handleCancel}
-            loading={close.isPending}
-          />
+        </Card>
+      ) : null}
+
+      {/* Meu SOS ativo, com estados verdadeiros (enviado para N / alguem viu). */}
+      {active ? (
+        <ActiveSosCard
+          sos={active}
+          noFamily={noFamily}
+          recipients={recipients}
+          onCancel={handleCancel}
+          cancelling={close.isPending}
+        />
+      ) : null}
+
+      {/* Sem familia e sem alerta ativo: avisa ANTES de o dono apertar. */}
+      {!active && noFamily && membersLoaded ? (
+        <Card className="mb-2 gap-1 border border-warning/40">
+          <Text variant="body-strong">{t("sos.noFamilyTitle")}</Text>
+          <Text variant="caption" color="muted">
+            {t("sos.noFamilyBody")}
+          </Text>
         </Card>
       ) : null}
 
@@ -344,6 +374,9 @@ export default function SosScreen() {
           silent
         />
       </View>
+
+      {/* Aviso permanente: o WardYou avisa a familia, nao a policia. */}
+      <EmergencyNotice className="mb-2" />
 
       {/* Antifurto — see docs/antifurto.md. Android now runs Fase 2 detection
           natively (AppBlockAntifurtoService); the Platform.OS check just
@@ -392,7 +425,7 @@ export default function SosScreen() {
               users armed before the feature existed never saw that Alert. */}
           {armed && hydrated && Platform.OS === "android" && !lockReady ? (
             <Card
-              onPress={() => AppBlock.openAccessibilitySettings()}
+              onPress={() => void requestAntifurtoLock()}
               className="mt-2 flex-row items-center gap-3 border border-warning/40"
             >
               <View className="h-12 w-12 items-center justify-center rounded-2xl bg-warning/15">

@@ -1,65 +1,83 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
+import { useRouter, useSegments } from "expo-router";
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useSession } from "@/stores/session";
+import { useOnboardingStore } from "@/stores/onboarding";
+import { useMyProfile } from "@/features/profile/queries";
 import { apiClient } from "@/services/api/client";
 import { pendingTripInvite } from "./pendingTripInvite";
 
-/**
- * The actual redemption, extracted so it can run from TWO places:
- *
- *  1. `useConsumePendingTripInvite` below (mounted once in the root AuthGate)
- *     — the cold-start / just-logged-in case, triggered by `status`
- *     transitioning to "authenticated".
- *  2. `JoinTripInviteScreen` directly — the WARM case: the app is already
- *     open and authenticated when the deep link arrives, so `status` never
- *     changes and (1)'s effect never re-fires. Achado de QA 2026-09-11: with
- *     only (1), tapping the invite link while the app was already open
- *     landed on the Trips tab but never actually redeemed the code — the
- *     exact same gap exists in the family invite flow (useConsumePendingInvite),
- *     which this mirrors bug-for-bug; both now call their shared function from
- *     both places.
- *
- * Best-effort: invalid/expired codes are dropped silently — the user can
- * still join manually via "Entrar com código" on the Trips screen.
- */
-export async function consumeTripInvite(qc: QueryClient): Promise<void> {
-  const code = await pendingTripInvite.get();
-  if (!code) return;
-  // Clear before the request so a failure can't loop-retry every render.
-  await pendingTripInvite.clear();
-  try {
-    // ATENCAO ao mexer nestes tres: sao os MESMOS valores fixos que
-    // useJoinTrip manda no caminho manual ("Entrar com codigo"), e o
-    // servidor tambem assume `true` por padrao (ver o schema Zod de
-    // POST /travels/invites/:code/accept). Ou seja: hoje ninguem -- nem
-    // quem cria, nem quem entra -- chega a ESCOLHER compartilhar
-    // localizacao/bateria nem receber SOS de companheiros de viagem;
-    // simplesmente acontece. Isso foi levantado como decisao de produto
-    // em aberto (2026-09-11), junto com a revogacao de consentimento
-    // familiar. A armadilha: mudar so o default do SERVIDOR para `false`
-    // NAO muda nada, porque os dois caminhos do cliente mandam `true`
-    // explicito e sobrescrevem o default. Quem for implementar a decisao
-    // precisa mexer nos TRES lugares (aqui, useJoinTrip, e o servidor).
-    await apiClient.post(`/api/v1/travels/invites/${encodeURIComponent(code.trim().toUpperCase())}/accept`, {
-      shareLiveLocation: true,
-      shareBatteryStatus: true,
-      receiveSosAlerts: true,
-    });
-    qc.invalidateQueries({ queryKey: ["trips"] });
-  } catch {
-    /* invalid/expired/already-a-member — nothing actionable to show here */
-  }
+/** Escolhas do viajante na tela de aceite (K7). */
+export interface TripConsentChoice {
+  shareLiveLocation: boolean;
+  shareBatteryStatus: boolean;
+  receiveSosAlerts: boolean;
 }
 
-/** Cold-start / just-logged-in path — see consumeTripInvite() above for the
- *  warm-app path and the full picture. Mounted once in the root AuthGate,
- *  alongside useConsumePendingInvite (family). */
+/** Rota da tela de aceite. TODO caminho que entra numa viagem passa por ela. */
+export const TRIP_CONSENT_ROUTE = "/travel/consent";
+
+/**
+ * Entra na viagem do convite guardado. So deve ser chamado DEPOIS de a pessoa
+ * ter lido e aceitado a tela de aceite (K7 / L12): o servidor exige
+ * `consent: true` e responde 400 TRIP_CONSENT_REQUIRED sem ele.
+ *
+ * Historico: ate 2026-12 o app resgatava o convite sozinho, mandando
+ * compartilhar localizacao/bateria/SOS como valores fixos `true`, sem a pessoa
+ * escolher nada. Agora o resgate automatico foi trocado por ABRIR a tela de
+ * aceite (`useConsumePendingTripInvite` abaixo e `JoinTripInviteScreen`).
+ *
+ * Joga o erro: quem chama (a tela de aceite) mostra a mensagem certa.
+ */
+export async function acceptTripInvite(qc: QueryClient, choice: TripConsentChoice): Promise<void> {
+  const code = await pendingTripInvite.get();
+  if (!code) return;
+  await apiClient.post(`/api/v1/travels/invites/${encodeURIComponent(code.trim().toUpperCase())}/accept`, {
+    ...choice,
+    consent: true,
+  });
+  await pendingTripInvite.clear();
+  qc.invalidateQueries({ queryKey: ["trips"] });
+}
+
+/**
+ * Cold-start / acabou-de-entrar: se ha um convite de viagem guardado, abre a
+ * tela de aceite -- mas so quando a pessoa ja esta num ponto do app em que
+ * pode ve-la (perfil carregado, fora de "aguardando aprovacao" e, para conta
+ * nova, depois de escolher o modo no onboarding). Senao o AuthGate a levaria
+ * de volta para o onboarding e o convite ficaria perdido. Montado uma vez no
+ * AuthGate, ao lado de useConsumePendingInvite (familia).
+ */
 export function useConsumePendingTripInvite() {
   const status = useSession((s) => s.status);
+  const router = useRouter();
   const qc = useQueryClient();
+  const { data: profile } = useMyProfile();
+  const modeByUserId = useOnboardingStore((s) => s.modeByUserId);
+  const segments = useSegments();
+  // Ja esta numa rota /travel/* (ex.: o proprio link de convite com o app aberto)?
+  // Nao empilha uma segunda tela de aceite.
+  const onTravelRoute = (segments[0] as string | undefined) === "travel";
+  const opened = useRef(false);
+
+  const ready =
+    status === "authenticated" &&
+    !!profile &&
+    profile.appProfile !== "pending" &&
+    (profile.appProfile !== "onboarding" || !!modeByUserId[profile.userId]);
 
   useEffect(() => {
-    if (status !== "authenticated") return;
-    void consumeTripInvite(qc);
-  }, [status, qc]);
+    if (!ready || opened.current || onTravelRoute) return;
+    (async () => {
+      const code = await pendingTripInvite.get();
+      if (!code) return;
+      opened.current = true;
+      router.push(TRIP_CONSENT_ROUTE as never);
+    })();
+  }, [ready, onTravelRoute, router, qc]);
+
+  // Sair da conta zera o "ja abri": o proximo login pode ter outro convite.
+  useEffect(() => {
+    if (status !== "authenticated") opened.current = false;
+  }, [status]);
 }

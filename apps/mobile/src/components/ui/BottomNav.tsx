@@ -58,9 +58,9 @@ export function BottomNav({ active, onChange, labels, tabs = ORDER }: BottomNavP
               variant="caption"
               className={cn(
                 isSos
-                  ? "font-body-semibold text-danger-500"
+                  ? "font-body-semibold text-danger-600"
                   : isActive
-                    ? "font-body-semibold text-brand-500"
+                    ? "font-body-semibold text-brand-600"
                     : "text-ink-subtle",
               )}
             >

@@ -1,4 +1,17 @@
-import { Platform } from "react-native";
+import { Linking, Platform } from "react-native";
+import { create } from "zustand";
+import { ensureDisclosure } from "@/features/disclosure/disclosureStore";
+
+/**
+ * Sobe quando um pedido de permissao de localizacao termina (concedido ou
+ * nao). Os efeitos da raiz que agora so VERIFICAM a permissao (broadcast da
+ * viagem, presenca) dependem disto para religar logo depois do "Permitir",
+ * em vez de esperar a proxima mudanca de viagem.
+ */
+export const useLocationGrantNonce = create<{ nonce: number; bump: () => void }>((set) => ({
+  nonce: 0,
+  bump: () => set((s) => ({ nonce: s.nonce + 1 })),
+}));
 
 export interface Coords {
   latitude: number;
@@ -11,13 +24,19 @@ export interface Coords {
 const FALLBACK: Coords = { latitude: -23.5505, longitude: -46.6333 };
 
 /** Ask for foreground location permission only when not already granted —
- *  re-requesting on every read causes visible status-bar churn on some OEMs. */
-async function ensureNativePermission(): Promise<boolean> {
+ *  re-requesting on every read causes visible status-bar churn on some OEMs.
+ *
+ *  `prompt: false` so LE o estado e nunca abre o pedido do sistema: usado pelas
+ *  leituras automaticas (abrir a home, efeito de viagem), que antes disparavam o
+ *  pedido a frio no primeiro render, sem explicar o porque. O pedido vem de um
+ *  gesto do usuario ou do priming (`requestLocationWithPriming`). */
+async function ensureNativePermission(prompt = true): Promise<boolean> {
   const Location = require("expo-location");
   const current = await Location.getForegroundPermissionsAsync();
   if (current.status === "granted") return true;
-  if (!current.canAskAgain) return false;
+  if (!prompt || !current.canAskAgain) return false;
   const asked = await Location.requestForegroundPermissionsAsync();
+  useLocationGrantNonce.getState().bump();
   return asked.status === "granted";
 }
 
@@ -25,8 +44,12 @@ async function ensureNativePermission(): Promise<boolean> {
  * Cross-platform current position.
  * - Native: expo-location (asks permission once, real GPS).
  * - Web: browser geolocation if available, else a mock coordinate.
+ *
+ * `prompt` (padrao `true`): quem chama por gesto do usuario (SOS, "usar minha
+ * localizacao" nas zonas) mantem o pedido. Leituras automaticas passam
+ * `{ prompt: false }`.
  */
-export async function getCurrentPosition(): Promise<Coords | null> {
+export async function getCurrentPosition({ prompt = true }: { prompt?: boolean } = {}): Promise<Coords | null> {
   if (Platform.OS === "web") {
     if (typeof navigator !== "undefined" && navigator.geolocation) {
       return new Promise((resolve) => {
@@ -47,7 +70,7 @@ export async function getCurrentPosition(): Promise<Coords | null> {
 
   // Lazily required so the web bundle never pulls the native-only path.
   const Location = require("expo-location");
-  if (!(await ensureNativePermission())) return null;
+  if (!(await ensureNativePermission(prompt))) return null;
   const pos = await Location.getCurrentPositionAsync({});
   return {
     latitude: pos.coords.latitude,
@@ -137,14 +160,40 @@ export async function getLocationPermissionLevel(): Promise<LocationPermissionLe
   return bg.status === "granted" ? "always" : "foreground";
 }
 
+export interface LocationAlwaysResult {
+  level: LocationPermissionLevel;
+  /** A pessoa respondeu "Agora não" a divulgacao do segundo plano. Quem chama
+   *  NAO deve empurra-la para os Ajustes do sistema logo em seguida: isso seria
+   *  contornar a recusa que ela acabou de dar. (Quando ela ACEITA e o sistema
+   *  nao mostra mais o pedido, esta funcao ja abre os Ajustes do app.) */
+  declined: boolean;
+}
+
 /**
  * Request "allow all the time" location: foreground first, then background.
  * On Android 11+ the background grant is a separate OS prompt (often routed to
  * settings). Returns the level actually obtained.
+ *
+ * DIVULGACAO EM DESTAQUE (Play, GP-16): antes de QUALQUER pedido de segundo
+ * plano -- inclusive o que o Android 11+ resolve abrindo os Ajustes -- a tela
+ * `backgroundLocation` e exibida e exige "Concordo e continuar". Recusar nao
+ * quebra nada: devolve o nivel que ja existe e nao abre pedido algum.
+ *
+ * Este e o UNICO caminho que pede segundo plano; as tarefas de viagem e de
+ * presenca (tripLocationTracking / presenceLocationTracking) nao pedem mais
+ * nada de dentro de efeitos.
  */
-export async function requestLocationAlwaysPermission(): Promise<LocationPermissionLevel> {
+export async function requestLocationAlways(): Promise<LocationAlwaysResult> {
+  try {
+    return await requestLocationAlwaysInner();
+  } finally {
+    useLocationGrantNonce.getState().bump();
+  }
+}
+
+async function requestLocationAlwaysInner(): Promise<LocationAlwaysResult> {
   if (Platform.OS === "web") {
-    return typeof navigator !== "undefined" && navigator.geolocation ? "always" : "denied";
+    return { level: typeof navigator !== "undefined" && navigator.geolocation ? "always" : "denied", declined: false };
   }
   const Location = require("expo-location");
   const fg = await Location.getForegroundPermissionsAsync();
@@ -152,14 +201,28 @@ export async function requestLocationAlwaysPermission(): Promise<LocationPermiss
   if (!fgGranted && fg.canAskAgain) {
     fgGranted = (await Location.requestForegroundPermissionsAsync()).status === "granted";
   }
-  if (!fgGranted) return "denied";
+  if (!fgGranted) return { level: "denied", declined: false };
 
   const bg = await Location.getBackgroundPermissionsAsync();
-  let bgGranted = bg.status === "granted";
-  if (!bgGranted && bg.canAskAgain) {
-    bgGranted = (await Location.requestBackgroundPermissionsAsync()).status === "granted";
+  if (bg.status === "granted") return { level: "always", declined: false };
+
+  if (!(await ensureDisclosure("backgroundLocation"))) {
+    return { level: "foreground", declined: true };
   }
-  return bgGranted ? "always" : "foreground";
+  let bgGranted = false;
+  if (bg.canAskAgain) {
+    bgGranted = (await Location.requestBackgroundPermissionsAsync()).status === "granted";
+  } else {
+    // Negativa permanente: o sistema nao mostra mais o pedido, so os Ajustes do
+    // app resolvem. Depois da divulgacao aceita, leva a pessoa para la.
+    void Linking.openSettings().catch(() => {});
+  }
+  return { level: bgGranted ? "always" : "foreground", declined: false };
+}
+
+/** Compat: so o nivel obtido. Ver `requestLocationAlways` para a recusa. */
+export async function requestLocationAlwaysPermission(): Promise<LocationPermissionLevel> {
+  return (await requestLocationAlways()).level;
 }
 
 export type StopWatching = () => void;
@@ -190,7 +253,10 @@ export async function watchPosition(onCoords: (coords: Coords) => void): Promise
   }
 
   const Location = require("expo-location");
-  if (!(await ensureNativePermission())) return null;
+  // Sem pedido: o unico consumidor e o broadcast da viagem, montado num efeito
+  // da raiz. A permissao vem do gesto de entrar/iniciar a viagem ou do cartao
+  // de compartilhamento -- nunca deste efeito.
+  if (!(await ensureNativePermission(false))) return null;
   // Live-sharing cadence (only consumer is the trip broadcast): fresh fix
   // every ~5s while the app is foregrounded, so the 10s post timer never
   // ships a stale coordinate.

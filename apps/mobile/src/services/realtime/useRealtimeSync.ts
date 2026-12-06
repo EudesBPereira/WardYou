@@ -5,6 +5,7 @@ import { env, useMocks } from "@/lib/env";
 import { useSession } from "@/stores/session";
 import { connectRealtime, disconnectRealtime, isRealtimeConnected, type RealtimeHandlers } from "./realtimeService";
 import { fullParentalSync } from "@/features/parental/enforcement";
+import { useSosAckStore } from "@/features/sos/ackStore";
 
 // Long, insistent buzz (Uber-style "driver arriving") so a family SOS grabs
 // attention even with the phone on the table. Android honours the full
@@ -77,7 +78,22 @@ export function useRealtimeSync() {
           Vibration.vibrate(SOS_VIBRATION_PATTERN);
         }
       },
-      SosUpdated: () => invalidate([["sos"]]),
+      // Qualquer evento de SOS invalida as queries de SOS. Alem disso guarda quem
+      // reconheceu ("Pedro viu e esta indo") e esquece o que foi encerrado.
+      SosUpdated: (payload) => {
+        const p = payload as { id?: string; status?: string; byUserId?: string; byName?: string } | null;
+        // Le o cache ANTES de invalidar: o evento tambem chega a sala da familia,
+        // e so o reconhecimento do MEU alerta (que esta em ["sos","active"]) vai
+        // para a tela de quem acionou.
+        const mine = !!p?.id && !!qc.getQueryData<{ id: string }[]>(["sos", "active"])?.some((s) => s.id === p.id);
+        invalidate([["sos"], ["family", "map"]]);
+        if (!p?.id) return;
+        if (p.status === "acknowledged") {
+          if (mine) useSosAckStore.getState().record(p.id, p.byUserId ?? null, p.byName ?? null);
+        } else if (p.status === "closed" || p.status === "expired") {
+          useSosAckStore.getState().clear(p.id);
+        }
+      },
       // A member's own device is likely parked on /pending-approval or the
       // full tabs with a stale role — refetching /profile/me flips it live.
       MembershipApproved: () => invalidate([["profile", "me"], ["family"]]),

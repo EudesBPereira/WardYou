@@ -1,11 +1,16 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AppState, Platform } from "react-native";
 import { useTranslation } from "react-i18next";
 import { useQueryClient } from "@tanstack/react-query";
 import { useMocks } from "@/lib/env";
 import { useSession } from "@/stores/session";
 import { apiClient, ApiError } from "@/services/api/client";
-import { watchPosition, type Coords, type StopWatching } from "@/services/location/locationService";
+import {
+  watchPosition,
+  useLocationGrantNonce,
+  type Coords,
+  type StopWatching,
+} from "@/services/location/locationService";
 import {
   ensureTripLocationTracking,
   stopTripLocationTracking,
@@ -76,6 +81,23 @@ export function useTripLocationBroadcast() {
   // Guarda QUANDO o fix foi observado, nao so a coordenada -- ver MAX_FIX_AGE_MS.
   const lastCoordsRef = useRef<{ coords: Coords; at: number } | null>(null);
 
+  // Este hook roda num efeito da raiz e so VERIFICA permissao: pedir
+  // localizacao (principalmente a de segundo plano) daqui seria um pedido sem
+  // divulgacao e sem gesto do usuario -- ver requestPermissions em
+  // tripLocationTracking.native.ts. O pedido acontece ao entrar/criar a viagem
+  // (app/(tabs)/trips.tsx) ou pelo cartao de compartilhamento; estes dois
+  // contadores re-armam o rastreamento logo depois que a permissao muda.
+  const grantNonce = useLocationGrantNonce((s) => s.nonce);
+  const [resumeNonce, setResumeNonce] = useState(0);
+  useEffect(() => {
+    // Voltar dos Ajustes (onde o Android 11+ resolve o "o tempo todo") nao
+    // dispara nenhum pedido aqui, entao re-arma ao voltar para o primeiro plano.
+    const sub = AppState.addEventListener("change", (s) => {
+      if (s === "active") setResumeNonce((n) => n + 1);
+    });
+    return () => sub.remove();
+  }, []);
+
   // --- Native: OS foreground-service tracking (survives background/kill) ---
   useEffect(() => {
     if (!enabled || Platform.OS === "web" || !tripsKnown) return;
@@ -91,7 +113,7 @@ export function useTripLocationBroadcast() {
     // (and the whole app) until the trip ends. It's stopped when the active-trip
     // set becomes empty (above) or the task itself sees every trip end (410).
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [enabled, tripsKnown, idsKey]);
+  }, [enabled, tripsKnown, idsKey, grantNonce, resumeNonce]);
 
   // --- Foreground watch + interval broadcast (all platforms) ---
   useEffect(() => {
@@ -182,5 +204,5 @@ export function useTripLocationBroadcast() {
       sub.remove();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [enabled, idsKey]);
+  }, [enabled, idsKey, grantNonce]);
 }

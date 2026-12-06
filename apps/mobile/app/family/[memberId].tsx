@@ -17,6 +17,7 @@ import {
 import { colors } from "@/theme";
 import { isLocationStale } from "@/lib/staleness";
 import { useSession } from "@/stores/session";
+import { ApiError } from "@/services/api/client";
 import {
   useFamilyMap,
   useMyFamilies,
@@ -346,7 +347,19 @@ export default function FamilyMemberDetailScreen() {
           if (!member) return;
           setRole.mutate(
             { familyId: member.familyId, memberId: member.id, role },
-            { onSettled: () => setRoleOpen(false) },
+            {
+              onSettled: () => setRoleOpen(false),
+              // L2: um adulto ativo nao vira crianca/idoso sem o aceite dele. O pedido
+              // aceito pelo proprio membro ainda nao existe no servidor: explica o
+              // caminho que existe (novo convite com o papel + aprovacao).
+              onError: (e) =>
+                Alert.alert(
+                  t("family.memberDetail.changeRole"),
+                  e instanceof ApiError && e.code === "ROLE_CHANGE_NEEDS_MEMBER_CONSENT"
+                    ? t("family.memberDetail.roleNeedsConsent", { name: member.name })
+                    : t("common.genericError"),
+                ),
+            },
           );
         }}
         onClose={() => setRoleOpen(false)}

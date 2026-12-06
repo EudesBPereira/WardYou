@@ -4,6 +4,7 @@ import { apiClient, ApiError } from "./client";
 import { env, useMocks } from "@/lib/env";
 import { useSession } from "@/stores/session";
 import { storage } from "@/lib/storage";
+import { useConsentGates } from "@/stores/consentGates";
 import type {
   AuthResponse,
   LoginRequest,
@@ -40,6 +41,10 @@ export const authApi = {
     const auth = useMocks
       ? mockAuth(req.email, req.fullName)
       : await apiClient.post<AuthResponse>("/api/v1/auth/register", req, false);
+    // Guarda se declarou ser menor: o onboarding nao oferece "Sou responsavel" a menor de 18.
+    if (auth.isMinor !== undefined) {
+      await useConsentGates.getState().patch(auth.userId, { minor: auth.isMinor });
+    }
     await useSession.getState().setSession(auth);
     return auth;
   },

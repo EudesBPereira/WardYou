@@ -4,10 +4,13 @@ import type { AuthResponse } from "./types";
 
 export class ApiError extends Error {
   status: number;
-  constructor(status: number, message: string) {
+  /** Codigo estavel do servidor (`{ message, code }`), ex. "ELDER_CONSENT_REQUIRED". */
+  code?: string;
+  constructor(status: number, message: string, code?: string) {
     super(message);
     this.name = "ApiError";
     this.status = status;
+    this.code = code;
   }
 }
 
@@ -103,13 +106,15 @@ async function send<T>(path: string, options: RequestOptions, retrying = false):
 
   if (!res.ok) {
     let message = `Request failed (${res.status})`;
+    let code: string | undefined;
     try {
       const data = await res.json();
       message = (data?.message as string) ?? (data?.title as string) ?? message;
+      if (typeof data?.code === "string") code = data.code;
     } catch {
       /* non-JSON error body */
     }
-    throw new ApiError(res.status, message);
+    throw new ApiError(res.status, message, code);
   }
 
   if (res.status === 204) return undefined as T;
@@ -120,5 +125,5 @@ export const apiClient = {
   get: <T>(path: string, signal?: AbortSignal) => send<T>(path, { method: "GET", signal }),
   post: <T>(path: string, body?: unknown, auth = true) => send<T>(path, { method: "POST", body, auth }),
   put: <T>(path: string, body?: unknown) => send<T>(path, { method: "PUT", body }),
-  del: <T>(path: string) => send<T>(path, { method: "DELETE" }),
+  del: <T>(path: string, body?: unknown) => send<T>(path, { method: "DELETE", body }),
 };

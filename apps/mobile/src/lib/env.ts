@@ -7,6 +7,9 @@ export const env = {
   googleOAuthClientId: process.env.EXPO_PUBLIC_GOOGLE_OAUTH_CLIENT_ID ?? "",
   facebookAppId: process.env.EXPO_PUBLIC_FACEBOOK_APP_ID ?? "",
   useMocks: process.env.EXPO_PUBLIC_USE_MOCKS === "true",
+  /** "Continuar com Google" so aparece com a flag ligada (padrao: desligada ate o
+   *  consent screen do Google ser publicado -- D14). */
+  googleLoginEnabled: process.env.EXPO_PUBLIC_GOOGLE_LOGIN_ENABLED === "true",
 };
 
 /** Whether a real backend is configured. */

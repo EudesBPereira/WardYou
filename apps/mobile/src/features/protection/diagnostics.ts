@@ -6,6 +6,15 @@ import { isTripTrackingRunning } from "@/services/location/tripLocationTracking"
 import { isTripDeliveryStalled, readTripDelivery } from "@/services/location/tripDelivery";
 import { storage } from "@/lib/storage";
 import { getPushPermissionStatus } from "@/services/push/pushService";
+import { requestLocationAlways } from "@/services/location/locationService";
+import {
+  requestAccessibility,
+  requestAntifurtoLock,
+  requestLocationWithPriming,
+  requestParentalDeviceAdmin,
+  requestPushWithPriming,
+  requestUsageAccess,
+} from "@/features/disclosure/flows";
 
 /**
  * Diagnostico de protecao do aparelho.
@@ -35,8 +44,8 @@ export type IdProblema =
    *  Existe para o app parar de gritar "desligada" quando o que houve foi uma
    *  medicao que nao deu para fazer - ver getAccessibilityStatus(). */
   | "accessibilityUnknown"
-  /** Modo Guarda armado num aparelho adulto e acessibilidade desligada: o
-   *  alarme toca mas a trava de tela (GLOBAL_ACTION_LOCK_SCREEN) nao acontece.
+  /** Modo Guarda armado num aparelho adulto sem o Device Admin ativo: o
+   *  alarme toca mas a trava de tela (DevicePolicyManager.lockNow) nao acontece.
    *  Separado de "accessibility" porque o texto precisa falar do ANTIFURTO, e
    *  nao de limites de app -- quem arma o Modo Guarda pode nem ter criancas. */
   | "antifurtoLock"
@@ -81,6 +90,11 @@ export type IdProblema =
   | "exactAlarm"
   | "deviceAdmin"
   | "push"
+  /** Notificacao ainda NAO pedida (Android 13+/iOS): nem concedida nem negada.
+   *  Existe porque o pedido a frio saiu do primeiro render -- sem este caso, quem
+   *  responde "Agora não" ao priming ficaria com o cartao "Protecao completa"
+   *  e SEM receber SOS. */
+  | "pushUndetermined"
   | "network";
 
 export interface Problema {
@@ -138,7 +152,13 @@ export async function diagnosticar({
     servicosLocalizacaoLigados(),
   ]);
   if (permissao === "denied") {
-    problemas.push({ id: "locationPermission", severidade: "critica", resolver: abrirAjustesDoApp });
+    // Priming + pedido do sistema quando o Android ainda deixa; Ajustes quando a
+    // negativa e permanente (requestLocationWithPriming decide).
+    problemas.push({
+      id: "locationPermission",
+      severidade: "critica",
+      resolver: () => void requestLocationWithPriming(),
+    });
   }
   if (!servicosLigados) {
     problemas.push({ id: "locationServices", severidade: "critica", resolver: abrirAjustesLocalizacao });
@@ -149,7 +169,14 @@ export async function diagnosticar({
   // aberto o compartilhamento funciona de verdade -- o que quebra e o resto
   // do tempo, que e justamente quando a pessoa acha que esta tudo certo.
   if (emViagem && permissao === "whenInUse") {
-    problemas.push({ id: "locationBackground", severidade: "degrada", resolver: abrirAjustesDoApp });
+    problemas.push({ id: "locationBackground", severidade: "degrada", resolver: pedirLocalizacaoSempre });
+  }
+  // CELULAR DA CRIANCA: a posicao dela com o app fechado e o que o responsavel
+  // espera ver no mapa (D11: a crianca nao desliga a propria localizacao). Com
+  // "so enquanto usa", o ponto some assim que ela sai do app. `degrada`: com o
+  // app aberto funciona; e o resto do dia que fica cego.
+  if (!emViagem && modoCrianca && permissao === "whenInUse") {
+    problemas.push({ id: "locationBackground", severidade: "degrada", resolver: pedirLocalizacaoSempre });
   }
   // A tarefa esta rodando MESMO? So faz sentido perguntar quando ha viagem
   // ativa e quando ha permissao para ela rodar -- sem permissao/GPS o aviso
@@ -192,10 +219,20 @@ export async function diagnosticar({
       // aviso, e ai ele nao vale nada no dia em que o perigo for real.
       switch (AppBlock.getAccessibilityStatus()) {
         case "not_granted":
-          problemas.push({ id: "accessibility", severidade: "critica", resolver: AppBlock.openAccessibilitySettings });
+          // Divulgacao em destaque (+ guia de "Configuracao restrita" no Android
+          // 13+) ANTES dos Ajustes -- nunca abrir a acessibilidade direto.
+          problemas.push({
+            id: "accessibility",
+            severidade: "critica",
+            resolver: () => void requestAccessibility({ restricted: true }),
+          });
           break;
         case "granted_not_running":
-          problemas.push({ id: "accessibilityDead", severidade: "critica", resolver: AppBlock.openAccessibilitySettings });
+          problemas.push({
+            id: "accessibilityDead",
+            severidade: "critica",
+            resolver: () => void requestAccessibility({ restricted: false }),
+          });
           break;
         case "unknown":
           problemas.push({ id: "accessibilityUnknown", severidade: "degrada" });
@@ -204,34 +241,39 @@ export async function diagnosticar({
           break;
       }
       if (!AppBlock.hasUsageAccess()) {
-        problemas.push({ id: "usageAccess", severidade: "critica", resolver: AppBlock.openUsageAccessSettings });
+        problemas.push({ id: "usageAccess", severidade: "critica", resolver: () => void requestUsageAccess() });
       }
       if (!AppBlock.isDeviceAdminActive()) {
-        problemas.push({ id: "deviceAdmin", severidade: "degrada", resolver: AppBlock.requestDeviceAdmin });
+        problemas.push({ id: "deviceAdmin", severidade: "degrada", resolver: () => void requestParentalDeviceAdmin() });
       }
     }
     // --- Antifurto (Modo Guarda) num aparelho que NAO e de crianca.
     //
-    // A trava de tela do antifurto usa a MESMA acessibilidade do enforcement
-    // parental (AppBlockLock.lockNow -> GLOBAL_ACTION_LOCK_SCREEN). Ate
-    // 13/09 a checagem de acessibilidade vivia inteira dentro de
-    // `if (modoCrianca)`, o que era certo enquanto so o bloqueio parental
-    // dependia dela. O antifurto criou a dependencia num aparelho adulto e o
-    // diagnostico nao acompanhou: a home dizia "Protecao completa -- tudo que
-    // a familia precisa esta ativo neste aparelho" com a acessibilidade
-    // DESLIGADA, e o alarme disparava sem travar a tela. O fundador viu
-    // exatamente isso em 13/09.
+    // D10 (2026-12-06): num aparelho ADULTO a trava de tela e feita pelo Device
+    // Admin (`DevicePolicyManager.lockNow()`, politica force-lock), NAO pela
+    // acessibilidade -- assim a declaracao de acessibilidade na Play fica so em
+    // "controle parental". Por isso a checagem aqui e a do administrador.
+    //
+    // Historico (13/09): a checagem de acessibilidade vivia dentro de
+    // `if (modoCrianca)`; o antifurto criou a dependencia num aparelho adulto e o
+    // diagnostico nao acompanhou: a home dizia "Protecao completa" com a trava
+    // inoperante e o alarme disparava sem travar a tela. Mesma regra agora, com o
+    // mecanismo novo: o que mede e o que o lockNow() de fato usa.
     //
     // `critica`: a sirene ainda toca, mas a promessa do Modo Guarda e que o
     // ladrao fique com um aparelho TRAVADO. Prometer isso na tela e nao
     // entregar e o defeito que este diagnostico existe para impedir.
+    //
+    // Aparelho de CRIANCA com Modo Guarda: usa o que ja estiver ativo
+    // (acessibilidade rodando ou administrador); o aviso de acessibilidade /
+    // administrador do proprio modo crianca (acima) ja cobre o caso.
     if (!modoCrianca && antifurtoArmado) {
-      const statusA11y = AppBlock.getAccessibilityStatus();
-      if (statusA11y === "not_granted" || statusA11y === "granted_not_running") {
+      if (!AppBlock.isDeviceAdminActive()) {
         problemas.push({
           id: "antifurtoLock",
           severidade: "critica",
-          resolver: AppBlock.openAccessibilitySettings,
+          // Divulgacao PROPRIA do antifurto (texto separado do parental).
+          resolver: () => void requestAntifurtoLock(),
         });
       }
     }
@@ -319,7 +361,11 @@ export async function diagnosticar({
   // --- Push: sem isso SOS, alerta de zona e pedido de liberacao nao chegam.
   const push = await getPushPermissionStatus();
   if (push === "denied") {
-    problemas.push({ id: "push", severidade: "critica", resolver: abrirAjustesDoApp });
+    // Negada: com o Android 13+ ainda ha UMA segunda chance (priming + pedido);
+    // depois da negativa permanente o mesmo fluxo abre os Ajustes.
+    problemas.push({ id: "push", severidade: "critica", resolver: () => void requestPushWithPriming() });
+  } else if (push === "undetermined") {
+    problemas.push({ id: "pushUndetermined", severidade: "critica", resolver: () => void requestPushWithPriming() });
   }
 
   return {
@@ -375,6 +421,12 @@ async function servicosLocalizacaoLigados(): Promise<boolean> {
   } catch {
     return true;
   }
+}
+
+/** "Permitir o tempo todo": a divulgacao do segundo plano e o pedido (ou os
+ *  Ajustes, na negativa permanente) vivem em `requestLocationAlways`. */
+function pedirLocalizacaoSempre(): void {
+  void requestLocationAlways();
 }
 
 function abrirAjustesLocalizacao(): void {

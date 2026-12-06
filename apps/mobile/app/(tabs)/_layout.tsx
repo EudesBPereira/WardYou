@@ -6,6 +6,7 @@ import { BottomNav, type TabKey } from "@/components/ui";
 import { colors } from "@/theme";
 import { useMyProfile, type AppProfile } from "@/features/profile/queries";
 import { useOnboardingStore } from "@/stores/onboarding";
+import { FirstRunPriming } from "@/features/disclosure/FirstRunPriming";
 
 const ROUTE_TO_KEY: Record<string, TabKey> = {
   index: "home",
@@ -31,7 +32,9 @@ const KEY_TO_ROUTE: Record<TabKey, string> = {
 // redirected out first), but the Record type needs every key.
 const TABS_BY_PROFILE: Record<AppProfile, TabKey[]> = {
   child: ["home", "tasks", "sos", "settings"],
-  elder: ["home", "family", "sos", "settings"],
+  // Sem a aba "family" (UX I4): ela e a tela de GESTAO do adulto (convidar,
+  // entrar por codigo). O idoso ve a familia em /elder/my-family, so leitura.
+  elder: ["home", "sos", "settings"],
   guardian: ["home", "family", "trips", "sos", "settings"],
   member: ["home", "family", "trips", "sos", "settings"],
   pending: ["home", "settings"],
@@ -89,6 +92,10 @@ export default function TabsLayout() {
 
   return (
     <View className="flex-1">
+      {/* Priming de notificacao/localizacao (UX #9): explica antes do pedido do
+          sistema. Nao renderiza nada; no celular da crianca quem pede e o
+          assistente /child-setup. */}
+      <FirstRunPriming />
       <Tabs
         screenOptions={{ headerShown: false }}
         tabBar={({ state, navigation }) => {

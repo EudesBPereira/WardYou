@@ -10,8 +10,19 @@ import {
   requestLocationAlwaysPermission,
   type LocationPermissionLevel,
 } from "@/services/location/locationService";
-import { useConsents, useSetConsent, useFamilyConsents, useGrantFamilyConsent, CONSENT_TYPES, type ConsentTypeName } from "@/features/consent/queries";
+import {
+  useConsents,
+  useSetConsent,
+  useFamilyConsents,
+  useGrantFamilyConsent,
+  useRevokeFamilyConsent,
+  CONSENT_TYPES,
+  ELDER_CONSENT_TYPES,
+  type ConsentTypeName,
+} from "@/features/consent/queries";
 import { useMyFamilies, useFamilyMembers } from "@/features/family/queries";
+import { useMyProfile } from "@/features/profile/queries";
+import { ApiError } from "@/services/api/client";
 import { confirmSensitive } from "@/services/auth/confirmSensitive";
 
 /**
@@ -34,6 +45,14 @@ function disambiguateNames<T extends { id: string; name: string }>(items: T[]): 
   return labels;
 }
 
+/**
+ * Consentimentos concedidos EM NOME DE UMA CRIANCA (D4/L1/L11).
+ *
+ * So crianca aparece aqui: para adulto (membro, responsavel, idoso) ninguem
+ * consente por ele -- cada um liga o proprio compartilhamento no aparelho
+ * dele, e a API recusa (ADULT_OWN_CONSENT_REQUIRED). O responsavel pode
+ * conceder E REVOGAR (antes so concedia, e o selo "ligado" nao saia nunca).
+ */
 function FamilyPermissions() {
   const { t } = useTranslation();
   const { data: families = [] } = useMyFamilies();
@@ -41,16 +60,25 @@ function FamilyPermissions() {
   const { data: members = [] } = useFamilyMembers();
   const { data: famConsents = [] } = useFamilyConsents(managed?.id);
   const grant = useGrantFamilyConsent(managed?.id ?? "");
+  const revoke = useRevokeFamilyConsent(managed?.id ?? "");
 
   if (!managed) return null;
-  const others = members.filter((m) => m.familyId === managed.id && m.userId && m.membershipStatus === "active");
-  if (others.length === 0) return null;
-  const displayNames = disambiguateNames(others);
+  const kids = members.filter(
+    (m) => m.familyId === managed.id && m.userId && m.membershipStatus === "active" && m.declaredRole === "child",
+  );
+  if (kids.length === 0) return null;
+  const displayNames = disambiguateNames(kids);
 
   const has = (userId: string, type: ConsentTypeName) =>
     famConsents.some((c) => c.userId === userId && c.type === type && c.isActive);
 
   const PERMS: ConsentTypeName[] = ["LocationSharing", "BatteryStatus"];
+  const busy = grant.isPending || revoke.isPending;
+
+  async function onRevoke(userId: string, type: ConsentTypeName) {
+    if (!(await confirmSensitive(t("consent.confirmRevoke")))) return;
+    revoke.mutate({ userId, type }, { onError: () => Alert.alert(t("consent.title"), t("common.genericError")) });
+  }
 
   return (
     <View className="mt-7">
@@ -59,53 +87,55 @@ function FamilyPermissions() {
         {t("consent.family.subtitle")}
       </Text>
       <Card padded={false} className="px-4">
-        {others.map((m, i) => (
+        {kids.map((m, i) => (
           <View key={m.id}>
             {i > 0 ? <View className="h-px bg-border" /> : null}
             <View className="flex-row items-center gap-3 py-3">
               <Avatar name={m.name} uri={m.avatarUrl} />
               <View className="flex-1">
                 <Text variant="title">{displayNames.get(m.id) ?? m.name}</Text>
-                <View className="mt-1 flex-row gap-2">
+                <View className="mt-1 flex-row flex-wrap gap-2">
                   {PERMS.map((type) => {
                     const granted = has(m.userId as string, type);
-                    // Achado de QA 2026-09-11: isto e uma acao de CONCEDER, nunca
-                    // um toggle -- nao existe (nem no cliente, nem na API) um jeito
-                    // de revogar um consentimento concedido em nome de outro membro
-                    // por aqui, so o proprio titular pode revogar o que concedeu a
-                    // si mesmo (ver o toggle pessoal no topo desta tela). Antes,
-                    // depois de conceder, isto virava um Pressable DESABILITADO —
-                    // continuava com toda a cara de botao tocavel, so que morto. Lido
-                    // em campo (2x, 2 membros, 2 tipos) como "travou". A causa nao e
-                    // um bug de estado — e a AFORDANCIA errada: nada aqui deveria
-                    // parecer tocavel depois de concedido. Concedido agora renderiza
-                    // como selo estatico (sem Pressable, sem onPress), nao como botao
-                    // morto. Revogar-em-nome-de-outro-membro e decisao de produto em
-                    // aberto (ver mensagem pro fundador) — nao inventado aqui.
-                    if (granted) {
-                      return (
-                        <View
-                          key={type}
-                          className="flex-row items-center gap-1 rounded-full bg-safe-50 px-3 py-1.5"
-                        >
-                          <Ionicons name="checkmark-circle" size={14} color={colors.safe[600]} />
-                          <Text variant="caption" className="text-safe-600">
-                            {t(`consent.types.${type}.title`)}
-                          </Text>
-                        </View>
-                      );
-                    }
+                    // Conceder e revogar sao a MESMA tecla, com o estado escrito:
+                    // "ligado" (toque para desligar) / "desligado" (toque para ligar).
                     return (
                       <Pressable
                         key={type}
                         accessibilityRole="button"
-                        disabled={grant.isPending}
-                        onPress={() => grant.mutate({ userId: m.userId as string, type })}
-                        className="flex-row items-center gap-1 rounded-full bg-surface-alt px-3 py-1.5 active:opacity-70"
+                        accessibilityLabel={`${t(`consent.types.${type}.title`)}: ${
+                          granted ? t("consent.family.on") : t("consent.family.off")
+                        }`}
+                        disabled={busy}
+                        onPress={() =>
+                          granted
+                            ? onRevoke(m.userId as string, type)
+                            : grant.mutate(
+                                { userId: m.userId as string, type },
+                                {
+                                  onError: (e) =>
+                                    Alert.alert(
+                                      t("consent.title"),
+                                      e instanceof ApiError && e.code === "ADULT_OWN_CONSENT_REQUIRED"
+                                        ? t("consent.family.adultNote")
+                                        : t("common.genericError"),
+                                    ),
+                                },
+                              )
+                        }
+                        className={
+                          granted
+                            ? "flex-row items-center gap-1 rounded-full bg-safe-50 px-3 py-1.5 active:opacity-70"
+                            : "flex-row items-center gap-1 rounded-full bg-surface-alt px-3 py-1.5 active:opacity-70"
+                        }
                       >
-                        <Ionicons name="add-circle-outline" size={14} color={colors["ink-subtle"]} />
-                        <Text variant="caption" className="text-ink-subtle">
-                          {t(`consent.types.${type}.title`)}
+                        <Ionicons
+                          name={granted ? "checkmark-circle" : "add-circle-outline"}
+                          size={14}
+                          color={granted ? colors.safe[600] : colors["ink-subtle"]}
+                        />
+                        <Text variant="caption" className={granted ? "text-safe-700" : "text-ink-subtle"}>
+                          {t(`consent.types.${type}.title`)} · {granted ? t("consent.family.on") : t("consent.family.off")}
                         </Text>
                       </Pressable>
                     );
@@ -116,6 +146,9 @@ function FamilyPermissions() {
           </View>
         ))}
       </Card>
+      <Text variant="caption" color="subtle" className="mt-2">
+        {t("consent.family.adultNote")}
+      </Text>
     </View>
   );
 }
@@ -123,6 +156,9 @@ function FamilyPermissions() {
 export default function ConsentsScreen() {
   const { t } = useTranslation();
   const { data: consents = [], isLoading } = useConsents();
+  const { data: profile } = useMyProfile();
+  const isChild = profile?.appProfile === "child";
+  const isElder = profile?.appProfile === "elder";
   const setConsent = useSetConsent();
   const [locationPerm, setLocationPerm] = useState<LocationPermissionLevel | null>(null);
 
@@ -164,14 +200,30 @@ export default function ConsentsScreen() {
         return;
       }
     }
-    setConsent.mutate({ type, active });
+    setConsent.mutate(
+      { type, active },
+      {
+        onError: (e) => {
+          // D11: a crianca nao desliga a propria localizacao.
+          if (e instanceof ApiError && e.code === "CHILD_CANNOT_REVOKE") {
+            Alert.alert(t("consent.title"), t("consent.child.cannotRevoke"));
+          } else {
+            Alert.alert(t("consent.title"), t("common.genericError"));
+          }
+        },
+      },
+    );
   }
 
   // Consent is on but the OS permission isn't "all the time" → actionable hint.
   async function fixPermission() {
     const level = await requestLocationAlwaysPermission();
     setLocationPerm(level);
-    if (level !== "always") Linking.openSettings();
+    // So "denied" (primeiro plano recusado) precisa empurrar para os Ajustes:
+    // no segundo plano, requestLocationAlways ja mostra a divulgacao e abre o
+    // pedido -- ou os Ajustes, se o sistema nao pergunta mais. Abrir aqui
+    // depois de um "Agora não" contornaria a recusa (B2, E2).
+    if (level === "denied") Linking.openSettings();
   }
 
   const locationWarning =
@@ -189,11 +241,29 @@ export default function ConsentsScreen() {
         onBack={() => router.back()}
       />
 
-      {isLoading ? (
+      {isChild ? (
+        <Card className="mt-2 gap-2">
+          <View className="flex-row items-center gap-2">
+            <Ionicons name="shield-checkmark" size={20} color={colors.brand[500]} />
+            <Text variant="title">{t("consent.child.title")}</Text>
+          </View>
+          <Text variant="body" color="muted">
+            {t("consent.child.body")}
+          </Text>
+          <Text
+            variant="label"
+            color="brand"
+            accessibilityRole="link"
+            onPress={() => router.push("/child-notice" as never)}
+          >
+            {t("consent.child.seeNotice")}
+          </Text>
+        </Card>
+      ) : isLoading ? (
         <ActivityIndicator className="mt-10" color={colors.brand[500]} />
       ) : (
         <Card padded={false} className="mt-2 px-4">
-          {CONSENT_TYPES.map((type, idx) => (
+          {(isElder ? [...CONSENT_TYPES, ...ELDER_CONSENT_TYPES.filter((x) => !CONSENT_TYPES.includes(x))] : CONSENT_TYPES).map((type, idx) => (
             <View key={type}>
               {idx > 0 ? <View className="h-px bg-border" /> : null}
               <View className="flex-row items-center gap-3 py-3.5">
@@ -226,9 +296,11 @@ export default function ConsentsScreen() {
         </Card>
       )}
 
-      <Text variant="caption" color="subtle" className="mt-3">
-        {t("consent.note")}
-      </Text>
+      {!isChild ? (
+        <Text variant="caption" color="subtle" className="mt-3">
+          {t("consent.note")}
+        </Text>
+      ) : null}
 
       <FamilyPermissions />
 

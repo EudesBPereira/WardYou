@@ -1,4 +1,15 @@
 import { Platform } from "react-native";
+import { create } from "zustand";
+
+/**
+ * Sobe quando o pedido de notificacao e concedido FORA do registro automatico
+ * (apos o priming). `usePushRegistration` depende disto para registrar o token
+ * logo depois do "Permitir", em vez de so no proximo login.
+ */
+export const usePushGrantNonce = create<{ nonce: number; bump: () => void }>((set) => ({
+  nonce: 0,
+  bump: () => set((s) => ({ nonce: s.nonce + 1 })),
+}));
 
 /**
  * Registers for push and returns the **raw device (FCM) token** — our own API
@@ -11,14 +22,21 @@ import { Platform } from "react-native";
  *   fetches the device token. Requires `expo-notifications` + a Firebase-
  *   configured build (google-services.json); loaded lazily so the web bundle
  *   never pulls native-only code. Any failure resolves to null (never throws).
+ *
+ * `prompt` (padrao `true`, o comportamento de quem chama por gesto do usuario,
+ * como Ajustes > Notificacoes): abre o pedido do sistema se ainda nao ha
+ * permissao. O registro AUTOMATICO (`usePushRegistration`, montado no primeiro
+ * render) passa `prompt: false` -- pedido a frio, sem explicar o porque, e como
+ * o Android 13+ torna a negativa permanente apos duas recusas, e sem push o SOS
+ * nao chega. O pedido vem do priming (`requestPushWithPriming`).
  */
-export async function registerForPush(): Promise<string | null> {
+export async function registerForPush({ prompt = true }: { prompt?: boolean } = {}): Promise<string | null> {
   if (Platform.OS === "web") return null;
   try {
     const Notifications = require("expo-notifications");
     const { status: existing } = await Notifications.getPermissionsAsync();
     let status = existing;
-    if (status !== "granted") {
+    if (status !== "granted" && prompt) {
       status = (await Notifications.requestPermissionsAsync()).status;
     }
     if (status !== "granted") return null;
@@ -71,6 +89,19 @@ export async function getPushPermissionStatus(): Promise<PushPermissionStatus> {
     return "undetermined";
   } catch {
     return "unsupported";
+  }
+}
+
+/** O sistema ainda aceita mostrar o pedido de notificacao? `false` apos a
+ *  negativa permanente (Android 13+: duas recusas) -- ai so os Ajustes resolvem. */
+export async function canAskPushAgain(): Promise<boolean> {
+  if (Platform.OS === "web") return false;
+  try {
+    const Notifications = require("expo-notifications");
+    const { status, canAskAgain } = await Notifications.getPermissionsAsync();
+    return status !== "granted" && canAskAgain !== false;
+  } catch {
+    return false;
   }
 }
 

@@ -1,8 +1,12 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { KeyboardAvoidingView, Platform, View } from "react-native";
 import { Link, useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { ScreenContainer, Logo, Text, Button } from "@/components/ui";
+import { Checkbox } from "@/components/ui/Checkbox";
+import { LegalLinkedText } from "@/features/legal/LinkedText";
+import { pendingInvite } from "@/features/family/pendingInvite";
+import { TERMS_VERSION, parseBirthYear, roleFromInviteCode } from "@/lib/legal";
 import { AuthField } from "@/features/auth/AuthField";
 import { GoogleSignInButton } from "@/features/auth/GoogleSignInButton";
 import { authApi } from "@/services/api/auth";
@@ -16,18 +20,38 @@ export default function RegisterScreen() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [birthYearRaw, setBirthYearRaw] = useState("");
+  const [accepted, setAccepted] = useState(false); // nunca pre-marcada (LGPD art. 8)
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [invitedRole, setInvitedRole] = useState<string | null>(null);
+  const [hasInvite, setHasInvite] = useState(false);
 
+  // Veio de um link de convite? Avisa, para a pessoa saber por que esta aqui.
+  useEffect(() => {
+    (async () => {
+      const code = await pendingInvite.get();
+      setHasInvite(!!code);
+      setInvitedRole(roleFromInviteCode(code));
+    })();
+  }, []);
+
+  const birthYear = parseBirthYear(birthYearRaw);
   const canSubmit =
     fullName.trim().length > 0 &&
     email.trim().length > 0 &&
     password.length >= 6 &&
-    confirmPassword.length > 0;
+    confirmPassword.length > 0 &&
+    birthYear !== null &&
+    accepted;
 
   async function onSubmit() {
     if (!canSubmit || loading) return;
     setError(null);
+    if (birthYear === null) {
+      setError(t("legal.birthYearInvalid"));
+      return;
+    }
     if (password !== confirmPassword) {
       setError(t("auth.errors.passwordMismatch"));
       return;
@@ -39,6 +63,8 @@ export default function RegisterScreen() {
         email: email.trim(),
         password,
         confirmPassword,
+        acceptedTermsVersion: TERMS_VERSION,
+        birthYear,
       });
       router.replace("/(tabs)");
     } catch (e) {
@@ -60,6 +86,16 @@ export default function RegisterScreen() {
         </View>
 
         <View className="mt-7 gap-4">
+          {hasInvite ? (
+            <View className="rounded-lg bg-brand-50 px-4 py-3">
+              <Text variant="label" color="brand">
+                {invitedRole
+                  ? t("legal.invitedAs", { role: t(`roles.${invitedRole}`) })
+                  : t("legal.invited")}
+              </Text>
+            </View>
+          ) : null}
+
           <GoogleSignInButton onError={(m) => setError(m || null)} />
 
           <AuthField
@@ -84,6 +120,18 @@ export default function RegisterScreen() {
             placeholder={t("auth.placeholders.email")}
           />
           <AuthField
+            label={t("legal.birthYear")}
+            icon="calendar-outline"
+            value={birthYearRaw}
+            onChangeText={(v) => setBirthYearRaw(v.replace(/\D/g, "").slice(0, 4))}
+            keyboardType="number-pad"
+            maxLength={4}
+            placeholder={t("legal.birthYearPlaceholder")}
+          />
+          <Text variant="caption" color="muted" className="-mt-2">
+            {t("legal.birthYearHelp")}
+          </Text>
+          <AuthField
             label={t("auth.fields.password")}
             icon="lock-closed-outline"
             secure
@@ -106,6 +154,15 @@ export default function RegisterScreen() {
             onSubmitEditing={onSubmit}
             error={error}
           />
+
+          <Checkbox checked={accepted} onChange={setAccepted} accessibilityLabel={t("legal.acceptA11y")}>
+            <LegalLinkedText i18nKey="legal.accept" variant="body" />
+          </Checkbox>
+          {!accepted ? (
+            <Text variant="caption" color="muted" className="-mt-2">
+              {t("legal.acceptRequired")}
+            </Text>
+          ) : null}
 
           <Button
             label={t("auth.register.action")}

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { View, Alert, Platform } from "react-native";
+import { View, Linking, Platform } from "react-native";
 import { router } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { Ionicons } from "@expo/vector-icons";
@@ -25,6 +25,8 @@ import { confirmSensitive } from "@/services/auth/confirmSensitive";
 import { authApi } from "@/services/api/auth";
 import { useMyProfile } from "@/features/profile/queries";
 import { ProfileButton } from "@/components/ProfileButton";
+import { legalUrl } from "@/lib/legal";
+import { siteUrl } from "@/lib/siteLinks";
 
 export default function SettingsScreen() {
   const { t, i18n } = useTranslation();
@@ -56,6 +58,10 @@ export default function SettingsScreen() {
   async function handleLogout() {
     if (!(await confirmSensitive(t("settings.confirmLogout")))) return;
     await authApi.logout();
+  }
+
+  function openLink(url: string) {
+    Linking.openURL(url).catch(() => {});
   }
 
   async function toggleAppLock(next: boolean) {
@@ -93,27 +99,9 @@ export default function SettingsScreen() {
         <Ionicons name="chevron-forward" size={18} color={colors["ink-subtle"]} />
       </Card>
 
-      {/* Premium (adults only) */}
-      {!isChild ? (
-        <Card
-          tone="brand"
-          onPress={() => Alert.alert(t("common.comingSoon"), t("common.comingSoonBody"))}
-          className="mt-4 flex-row items-center gap-3"
-        >
-          <View className="h-11 w-11 items-center justify-center rounded-2xl bg-white/15">
-            <Ionicons name="star" size={22} color="#FFFFFF" />
-          </View>
-          <View className="flex-1">
-            <Text variant="title" color="inverse">
-              {t("settings.premium")}
-            </Text>
-            <Text variant="caption" color="inverse" className="opacity-90">
-              {t("settings.seePlans")}
-            </Text>
-          </View>
-          <Ionicons name="chevron-forward" size={18} color="#FFFFFF" />
-        </Card>
-      ) : null}
+      {/* Premium: ESCONDIDO no lancamento (D9). Nao ha cobranca ainda, e um card de
+          destaque que levava a um "Em breve" era beco sem saida. Voltar quando
+          houver paywall de verdade. */}
 
       {/* Protection & sharing — filtered by profile */}
       {showSharing ? (
@@ -171,14 +159,56 @@ export default function SettingsScreen() {
         />
       </View>
 
-      {/* Logout */}
-      <Button
-        label={t("settings.logout")}
-        variant="secondary"
-        icon="log-out"
-        className="mt-6"
-        onPress={handleLogout}
-      />
+      {/* Ajuda e sobre: documentos legais e contato (abrem no navegador). */}
+      <Text variant="label" color="muted" className="mb-2 mt-6">
+        {t("settings.helpSection")}
+      </Text>
+      <Card padded={false} className="px-4">
+        <ListItem
+          title={t("settings.terms")}
+          icon="document-text"
+          iconTone="neutral"
+          onPress={() => openLink(legalUrl("terms", current))}
+        />
+        <View className="h-px bg-border" />
+        <ListItem
+          title={t("settings.privacyPolicy")}
+          icon="shield-checkmark"
+          iconTone="neutral"
+          onPress={() => openLink(legalUrl("privacy", current))}
+        />
+        <View className="h-px bg-border" />
+        <ListItem
+          title={t("settings.kidsNotice")}
+          icon="happy"
+          iconTone="neutral"
+          onPress={() => openLink(siteUrl("kids", current))}
+        />
+        <View className="h-px bg-border" />
+        <ListItem
+          title={t("settings.contactUs")}
+          icon="chatbubble-ellipses"
+          iconTone="brand"
+          onPress={() => openLink(siteUrl("contact", current))}
+        />
+      </Card>
+
+      {/* Logout. A crianca NAO sai da conta sozinha: sair derruba toda a
+          protecao (sem sessao nao ha localizacao, regras nem SOS), e quem
+          autenticava a saida era o PIN do aparelho, que a crianca conhece. */}
+      {isChild ? (
+        <Text variant="caption" color="muted" className="mt-6 text-center">
+          {t("settings.childLogoutHint")}
+        </Text>
+      ) : (
+        <Button
+          label={t("settings.logout")}
+          variant="secondary"
+          icon="log-out"
+          className="mt-6"
+          onPress={handleLogout}
+        />
+      )}
 
       {/* Dev-only shortcut to the component gallery (hidden in release builds) */}
       {__DEV__ ? (

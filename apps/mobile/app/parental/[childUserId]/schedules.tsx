@@ -1,9 +1,19 @@
 import { useState } from "react";
-import { View, ActivityIndicator, Pressable } from "react-native";
+import { View, ActivityIndicator, Pressable, TextInput } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { Ionicons } from "@expo/vector-icons";
-import { ScreenContainer, ScreenHeader, Card, Text, Toggle, ListItem, DayPicker, InputModal } from "@/components/ui";
+import {
+  ScreenContainer,
+  ScreenHeader,
+  Card,
+  Text,
+  Toggle,
+  ListItem,
+  DayPicker,
+  Button,
+  TimePickerModal,
+} from "@/components/ui";
 import { colors } from "@/theme";
 import {
   useSleepSchedule,
@@ -11,10 +21,41 @@ import {
   useBlockSchedules,
   useSaveBlockSchedule,
   useDeleteBlockSchedule,
+  type BlockDto,
   type SleepDto,
 } from "@/features/parental/queries";
+import { confirmDelete } from "@/lib/confirmDelete";
 
 const ALL_DAYS = 0b0111_1111;
+
+/** Rascunho do editor de bloqueio: novo (sem id) ou um existente sendo editado. */
+interface BlockDraft {
+  id?: string;
+  name: string;
+  isEnabled: boolean;
+  startTime: string;
+  endTime: string;
+  daysOfWeek: number;
+  blockAll: boolean;
+  blockGames: boolean;
+  blockSocial: boolean;
+  blockVideo: boolean;
+}
+
+const NEW_BLOCK: BlockDraft = {
+  name: "",
+  isEnabled: true,
+  startTime: "08:00",
+  endTime: "12:00",
+  daysOfWeek: ALL_DAYS,
+  blockAll: true,
+  blockGames: false,
+  blockSocial: false,
+  blockVideo: false,
+};
+
+/** Qual horario esta sendo escolhido no seletor (e para que). */
+type PickerTarget = "sleepStart" | "sleepEnd" | "blockStart" | "blockEnd";
 
 export default function SchedulesScreen() {
   const { t } = useTranslation();
@@ -28,8 +69,8 @@ export default function SchedulesScreen() {
   const saveBlock = useSaveBlockSchedule(cid);
   const deleteBlock = useDeleteBlockSchedule(cid);
 
-  const [timeEdit, setTimeEdit] = useState<"start" | "end" | null>(null);
-  const [blockOpen, setBlockOpen] = useState(false);
+  const [picker, setPicker] = useState<PickerTarget | null>(null);
+  const [draft, setDraft] = useState<BlockDraft | null>(null);
 
   function patchSleep(patch: Partial<Omit<SleepDto, "id">>) {
     if (!sleep) return;
@@ -42,25 +83,41 @@ export default function SchedulesScreen() {
   }
 
   function confirmTime(value: string) {
-    if (!/^\d{2}:\d{2}$/.test(value)) return;
-    patchSleep(timeEdit === "start" ? { startTime: value } : { endTime: value });
-    setTimeEdit(null);
+    if (picker === "sleepStart") patchSleep({ startTime: value });
+    else if (picker === "sleepEnd") patchSleep({ endTime: value });
+    else if (picker === "blockStart") setDraft((d) => (d ? { ...d, startTime: value } : d));
+    else if (picker === "blockEnd") setDraft((d) => (d ? { ...d, endTime: value } : d));
+    setPicker(null);
   }
 
-  function addBlock(name: string) {
-    if (!name.trim()) return;
-    saveBlock.mutate({
-      name: name.trim(),
-      isEnabled: true,
-      startTime: "08:00",
-      endTime: "12:00",
-      daysOfWeek: ALL_DAYS,
-      blockAll: true,
-      blockGames: false,
-      blockSocial: false,
-      blockVideo: false,
-    });
-    setBlockOpen(false);
+  const pickerValue =
+    picker === "sleepStart"
+      ? sleep?.startTime
+      : picker === "sleepEnd"
+        ? sleep?.endTime
+        : picker === "blockStart"
+          ? draft?.startTime
+          : draft?.endTime;
+
+  function openEdit(b: BlockDto) {
+    setDraft({ ...b });
+  }
+
+  // O que impede de salvar, dito ao usuario em vez de o botao morrer calado.
+  const draftError = !draft
+    ? null
+    : draft.startTime === draft.endTime
+      ? t("parental.editor.sameTime")
+      : draft.daysOfWeek === 0
+        ? t("parental.editor.noDays")
+        : null;
+
+  function saveDraft() {
+    if (!draft || !draft.name.trim() || draftError) return;
+    saveBlock.mutate(
+      { ...draft, name: draft.name.trim() },
+      { onSuccess: () => setDraft(null) },
+    );
   }
 
   return (
@@ -83,21 +140,25 @@ export default function SchedulesScreen() {
                   {t("parental.schedules.sleepBody")}
                 </Text>
               </View>
-              <Toggle value={sleep.isEnabled} onValueChange={(v) => patchSleep({ isEnabled: v })} />
+              <Toggle
+                accessibilityLabel={t("parental.schedules.sleepEnabled")}
+                value={sleep.isEnabled}
+                onValueChange={(v) => patchSleep({ isEnabled: v })}
+              />
             </View>
             <View className="flex-row gap-3">
-              <Pressable onPress={() => setTimeEdit("start")} className="flex-1 rounded-2xl bg-surface-alt p-3 active:opacity-70">
-                <Text variant="caption" color="muted">
-                  {t("parental.schedules.from")}
-                </Text>
-                <Text variant="h2">{sleep.startTime}</Text>
-              </Pressable>
-              <Pressable onPress={() => setTimeEdit("end")} className="flex-1 rounded-2xl bg-surface-alt p-3 active:opacity-70">
-                <Text variant="caption" color="muted">
-                  {t("parental.schedules.to")}
-                </Text>
-                <Text variant="h2">{sleep.endTime}</Text>
-              </Pressable>
+              <TimeCard
+                label={t("parental.schedules.from")}
+                time={sleep.startTime}
+                a11y={t("parental.editor.timeCard", { label: t("parental.schedules.from"), time: sleep.startTime })}
+                onPress={() => setPicker("sleepStart")}
+              />
+              <TimeCard
+                label={t("parental.schedules.to")}
+                time={sleep.endTime}
+                a11y={t("parental.editor.timeCard", { label: t("parental.schedules.to"), time: sleep.endTime })}
+                onPress={() => setPicker("sleepEnd")}
+              />
             </View>
             <DayPicker value={sleep.daysOfWeek} labels={dayLabels} disabled={saveSleep.isPending} onChange={(d) => patchSleep({ daysOfWeek: d })} />
           </Card>
@@ -105,20 +166,89 @@ export default function SchedulesScreen() {
           {/* Block schedules */}
           <View className="mt-6 flex-row items-center justify-between">
             <Text variant="h2">{t("parental.schedules.blocks")}</Text>
-            <Pressable onPress={() => setBlockOpen(true)} hitSlop={8}>
-              <Text variant="label" color="brand">
-                {t("parental.schedules.addBlock")}
-              </Text>
-            </Pressable>
+            {draft ? null : (
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => setDraft({ ...NEW_BLOCK })}
+                hitSlop={12}
+                className="min-h-[44px] justify-center"
+              >
+                <Text variant="label" color="brand">
+                  {t("parental.schedules.addBlock")}
+                </Text>
+              </Pressable>
+            )}
           </View>
 
-          {blocks.length === 0 ? (
+          {/* Editor: cria E edita. Antes um bloqueio nascia fixo 08:00-12:00 e a
+              linha nao abria editor -- o horario nunca mais podia ser mudado. */}
+          {draft ? (
+            <Card className="mt-3 gap-4">
+              <View>
+                <Text variant="title">{draft.id ? t("parental.editor.edit") : t("parental.editor.new")}</Text>
+                <Text variant="caption" color="muted">
+                  {t("parental.editor.hint")}
+                </Text>
+              </View>
+              <View className="h-12 justify-center rounded-lg border border-border bg-surface px-3">
+                <TextInput
+                  accessibilityLabel={t("parental.editor.name")}
+                  className="font-body text-base text-ink"
+                  placeholderTextColor={colors["ink-subtle"]}
+                  placeholder={t("parental.schedules.blockName")}
+                  value={draft.name}
+                  onChangeText={(v) => setDraft({ ...draft, name: v })}
+                  autoCapitalize="sentences"
+                  editable={!saveBlock.isPending}
+                  returnKeyType="done"
+                />
+              </View>
+              <View className="flex-row gap-3">
+                <TimeCard
+                  label={t("parental.schedules.from")}
+                  time={draft.startTime}
+                  a11y={t("parental.editor.timeCard", { label: t("parental.schedules.from"), time: draft.startTime })}
+                  onPress={() => setPicker("blockStart")}
+                />
+                <TimeCard
+                  label={t("parental.schedules.to")}
+                  time={draft.endTime}
+                  a11y={t("parental.editor.timeCard", { label: t("parental.schedules.to"), time: draft.endTime })}
+                  onPress={() => setPicker("blockEnd")}
+                />
+              </View>
+              <View className="gap-2">
+                <Text variant="label" color="muted">
+                  {t("parental.editor.days")}
+                </Text>
+                <DayPicker value={draft.daysOfWeek} labels={dayLabels} onChange={(d) => setDraft({ ...draft, daysOfWeek: d })} />
+              </View>
+              {draftError ? (
+                <Text variant="caption" color="danger" accessibilityLiveRegion="polite">
+                  {draftError}
+                </Text>
+              ) : null}
+              <View className="flex-row gap-3">
+                <Button label={t("common.cancel")} variant="secondary" className="flex-1" fullWidth={false} disabled={saveBlock.isPending} onPress={() => setDraft(null)} />
+                <Button
+                  label={t("common.save")}
+                  className="flex-1"
+                  fullWidth={false}
+                  loading={saveBlock.isPending}
+                  disabled={!draft.name.trim() || !!draftError}
+                  onPress={saveDraft}
+                />
+              </View>
+            </Card>
+          ) : null}
+
+          {blocks.length === 0 && !draft ? (
             <Card className="mt-3">
               <Text variant="body" color="muted">
                 {t("parental.schedules.blocksEmpty")}
               </Text>
             </Card>
-          ) : (
+          ) : blocks.length > 0 ? (
             <Card padded={false} className="mt-3 px-4">
               {blocks.map((b, i) => (
                 <View key={b.id}>
@@ -128,6 +258,7 @@ export default function SchedulesScreen() {
                     iconTone="warning"
                     title={b.name}
                     subtitle={`${b.startTime}–${b.endTime}`}
+                    onPress={() => openEdit(b)}
                     trailing={
                       <View className="flex-row items-center gap-2">
                         <Toggle
@@ -137,10 +268,11 @@ export default function SchedulesScreen() {
                         <Pressable
                           accessibilityRole="button"
                           accessibilityLabel={t("common.delete")}
-                          onPress={() => deleteBlock.mutate(b.id)}
+                          onPress={() => confirmDelete(b.name, () => deleteBlock.mutate(b.id))}
+                          hitSlop={4}
                           className="h-9 w-9 items-center justify-center rounded-full bg-surface-alt active:opacity-70"
                         >
-                          <Ionicons name="trash" size={15} color={colors.danger[500]} />
+                          <Ionicons name="trash" size={16} color={colors.danger[600]} />
                         </Pressable>
                       </View>
                     }
@@ -148,32 +280,35 @@ export default function SchedulesScreen() {
                 </View>
               ))}
             </Card>
-          )}
+          ) : null}
         </>
       )}
 
-      <InputModal
-        visible={timeEdit !== null}
-        title={t("parental.schedules.editTime")}
-        subtitle="HH:mm"
-        placeholder="22:00"
-        initialValue={timeEdit === "start" ? sleep?.startTime : sleep?.endTime}
+      <TimePickerModal
+        visible={picker !== null}
+        title={picker === "sleepStart" || picker === "blockStart" ? t("parental.schedules.from") : t("parental.schedules.to")}
+        value={pickerValue}
         confirmLabel={t("common.save")}
-        autoCapitalize="none"
         onConfirm={confirmTime}
-        onClose={() => setTimeEdit(null)}
-      />
-      <InputModal
-        visible={blockOpen}
-        title={t("parental.schedules.addBlock")}
-        subtitle={t("parental.schedules.addBlockBody")}
-        placeholder={t("parental.schedules.blockName")}
-        confirmLabel={t("parental.schedules.addBlock")}
-        autoCapitalize="sentences"
-        loading={saveBlock.isPending}
-        onConfirm={addBlock}
-        onClose={() => setBlockOpen(false)}
+        onClose={() => setPicker(null)}
       />
     </ScreenContainer>
+  );
+}
+
+/** Cartao grande de horario (Inicio/Fim): toca e abre o seletor, sem digitar. */
+function TimeCard({ label, time, a11y, onPress }: { label: string; time: string; a11y: string; onPress: () => void }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={a11y}
+      onPress={onPress}
+      className="min-h-[64px] flex-1 rounded-2xl bg-surface-alt p-3 active:opacity-70"
+    >
+      <Text variant="caption" color="muted">
+        {label}
+      </Text>
+      <Text variant="h2">{time}</Text>
+    </Pressable>
   );
 }

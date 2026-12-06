@@ -16,6 +16,7 @@ import Animated, {
 import { Ionicons } from "@expo/vector-icons";
 import { colors } from "@/theme";
 import { Text } from "./Text";
+import { TypeScaleProvider } from "./typeScale";
 
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 
@@ -48,6 +49,9 @@ export interface HoldButtonProps {
    *  surface, and a duress alert must not announce itself on the victim's own
    *  phone. Every other HoldButton keeps the feedback. */
   silent?: boolean;
+  /** O botao vive num fundo escuro (a aba SOS e "night")? Define a cor da
+   *  dica. Padrao true, que e onde ele sempre morou; telas claras passam false. */
+  onDark?: boolean;
 }
 
 export function HoldButton({
@@ -59,6 +63,7 @@ export function HoldButton({
   hint,
   activated = false,
   silent = false,
+  onDark = true,
 }: HoldButtonProps) {
   const reduced = useReducedMotion();
   const progress = useSharedValue(0);
@@ -111,13 +116,23 @@ export function HoldButton({
 
   const label = activated ? activatedLabel : holding ? holdingLabel : idleLabel;
 
+  // Segurar e um gesto dificil para leitor de tela (toque duplo e SEGURE). Uma
+  // acao de acessibilidade explicita aciona na hora: escolhe-la no menu do
+  // TalkBack ja e deliberado -- nao ha toque acidental a evitar.
+  const a11yActions = [{ name: "activate", label: idleLabel }];
+  const onA11yAction = (e: { nativeEvent: { actionName: string } }) => {
+    if (e.nativeEvent.actionName === "activate" && !activated) finish();
+  };
+
   return (
     <View className="items-center gap-4">
       <Animated.View style={pulseStyle}>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={idleLabel}
+          accessibilityLabel={activated ? activatedLabel : idleLabel}
           accessibilityHint={hint}
+          accessibilityActions={a11yActions}
+          onAccessibilityAction={onA11yAction}
           onPressIn={onPressIn}
           onPressOut={onPressOut}
           style={{ width: SIZE, height: SIZE }}
@@ -156,19 +171,27 @@ export function HoldButton({
             style={{ width: SIZE - 48, height: SIZE - 48 }}
           >
             <Ionicons name="warning" size={56} color="#FFFFFF" />
-            <Text
-              variant="title"
-              color="inverse"
-              className="mt-1 text-center uppercase tracking-wide"
-            >
-              {label}
-            </Text>
+            {/* O rotulo cabe num circulo de 172 px: fica na escala padrao mesmo
+                dentro de uma tela em escala idoso. */}
+            <TypeScaleProvider scale="default">
+              <Text
+                variant="title"
+                color="inverse"
+                className="mt-1 text-center uppercase tracking-wide"
+              >
+                {label}
+              </Text>
+            </TypeScaleProvider>
           </View>
         </Pressable>
       </Animated.View>
 
       {hint ? (
-        <Text variant="caption" color="muted" className="text-center">
+        <Text
+          variant="caption"
+          color={onDark ? "inverse" : "muted"}
+          className={onDark ? "text-center opacity-80" : "text-center"}
+        >
           {hint}
         </Text>
       ) : null}

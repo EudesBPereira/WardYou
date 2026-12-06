@@ -186,11 +186,30 @@ export function useApproveMember() {
   const qc = useQueryClient();
   return useMutation({
     // `role` (child/elder/member/guardian) sets the member's app experience at
-    // approval time; omitted keeps the role they joined with.
-    mutationFn: ({ familyId, memberId, role }: { familyId: string; memberId: string; role?: string }) =>
-      apiClient.post(`/api/v1/families/${familyId}/members/${memberId}/approve`, role ? { role } : undefined),
+    // approval time; omitted keeps the role they joined with (K8: o papel
+    // pretendido do convite). K2: `parentalConsent` e OBRIGATORIO quando o papel
+    // final e crianca (ou o membro declarou ser menor de 18) -- sem ele a API
+    // responde 400 PARENTAL_CONSENT_REQUIRED.
+    mutationFn: ({
+      familyId,
+      memberId,
+      role,
+      parentalConsent,
+    }: {
+      familyId: string;
+      memberId: string;
+      role?: string;
+      parentalConsent?: { textVersion: string };
+    }) => {
+      const body = { ...(role ? { role } : {}), ...(parentalConsent ? { parentalConsent } : {}) };
+      return apiClient.post(
+        `/api/v1/families/${familyId}/members/${memberId}/approve`,
+        Object.keys(body).length > 0 ? body : undefined,
+      );
+    },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["family"] });
+      qc.invalidateQueries({ queryKey: ["family-consents"] });
     },
   });
 }
@@ -241,11 +260,18 @@ export function useCreateFamily() {
   });
 }
 
-/** Fetch (creating if needed) the shareable invite for a family. */
+/** Fetch (creating if needed) the shareable invite for a family. K8: com `role`
+ *  o convite carrega o papel pretendido (dentro do codigo), entao quem recebe
+ *  entra como crianca/idoso/adulto sem escolher de novo. */
 export function useFamilyInvite() {
   return useMutation({
-    mutationFn: (familyId: string) =>
-      apiClient.get<FamilyInviteDto>(`/api/v1/families/${familyId}/invites/current`),
+    // Aceita so o id (forma antiga) ou { familyId, role }.
+    mutationFn: (arg: string | { familyId: string; role?: string }) => {
+      const { familyId, role } = typeof arg === "string" ? { familyId: arg, role: undefined } : arg;
+      return apiClient.get<FamilyInviteDto>(
+        `/api/v1/families/${familyId}/invites/current${role ? `?role=${encodeURIComponent(role)}` : ""}`,
+      );
+    },
   });
 }
 

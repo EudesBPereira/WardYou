@@ -6,6 +6,7 @@ import { Button, Text } from "@/components/ui";
 import { GoogleGIcon } from "./GoogleGIcon";
 import { authApi } from "@/services/api/auth";
 import { ApiError } from "@/services/api/client";
+import { env } from "@/lib/env";
 
 interface Props {
   /** Surface a non-cancel error to the parent screen. */
@@ -34,6 +35,10 @@ export function GoogleSignInButton({ onError }: Props) {
       setLoading(false);
     }
   }
+
+  // D14: escondido ate o consent screen do Google ser publicado (flag
+  // EXPO_PUBLIC_GOOGLE_LOGIN_ENABLED, padrao desligada). Retorna depois dos hooks.
+  if (!env.googleLoginEnabled) return null;
 
   // Rendered above the manual form: Google button first, then an "ou" divider
   // separating it from the email/password fields below.

@@ -36,3 +36,8 @@ export { DateRangePicker } from "./DateRangePicker";
 export type { DateRangePickerProps, DateRange } from "./DateRangePicker";
 export { Select } from "./Select";
 export type { SelectProps, SelectOption } from "./Select";
+export { TimePicker, TimePickerModal, parseTime, formatTime } from "./TimePicker";
+export type { TimePickerProps, TimePickerModalProps } from "./TimePicker";
+export { TypeScaleProvider, useTypeScale } from "./typeScale";
+export type { TypeScale } from "./typeScale";
+export { AccessibleLabelProvider, useInheritedAccessibleLabel } from "./labelContext";

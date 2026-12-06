@@ -1,3 +1,4 @@
+import { ApiError } from "@/services/api/client";
 import { View, Pressable, Alert, ActivityIndicator } from "react-native";
 import { router } from "expo-router";
 import { useTranslation } from "react-i18next";
@@ -123,7 +124,22 @@ export default function ProfileScreen() {
         <Toggle
           value={locationOn}
           disabled={consentsLoading}
-          onValueChange={(v) => setConsent.mutate({ type: "LocationSharing", active: v })}
+          accessibilityLabel={t("profile.locationSharing")}
+          onValueChange={(v) =>
+            setConsent.mutate(
+              { type: "LocationSharing", active: v },
+              {
+                // D11: a crianca nao desliga a propria localizacao -- explica, em vez de nao fazer nada.
+                onError: (e) =>
+                  Alert.alert(
+                    t("profile.locationSharing"),
+                    e instanceof ApiError && e.code === "CHILD_CANNOT_REVOKE"
+                      ? t("consent.child.cannotRevoke")
+                      : t("common.genericError"),
+                  ),
+              },
+            )
+          }
         />
       </Card>
 
@@ -164,13 +180,20 @@ export default function ProfileScreen() {
         )}
       </Card>
 
-      <Button
-        label={t("profile.logout")}
-        variant="secondary"
-        icon="log-out-outline"
-        className="mt-8"
-        onPress={() => authApi.logout()}
-      />
+      {/* A crianca nao sai da conta sozinha: sair derruba toda a protecao. */}
+      {appProfile === "child" ? (
+        <Text variant="caption" color="muted" className="mt-8 text-center">
+          {t("settings.childLogoutHint")}
+        </Text>
+      ) : (
+        <Button
+          label={t("profile.logout")}
+          variant="secondary"
+          icon="log-out-outline"
+          className="mt-8"
+          onPress={() => authApi.logout()}
+        />
+      )}
     </ScreenContainer>
   );
 }

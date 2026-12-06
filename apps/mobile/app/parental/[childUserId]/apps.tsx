@@ -6,6 +6,7 @@ import i18n from "@/i18n";
 import { Ionicons } from "@expo/vector-icons";
 import { ScreenContainer, ScreenHeader, Card, Text, Toggle, ListItem, InputModal, Button } from "@/components/ui";
 import { colors } from "@/theme";
+import { confirmDelete } from "@/lib/confirmDelete";
 import {
   useAppRules,
   useSaveAppRules,
@@ -110,23 +111,29 @@ export default function AppRulesScreen() {
                 accessibilityRole="button"
                 accessibilityLabel={t("parental.apps.tempTitle", { app: r.appDisplayName })}
                 onPress={() => setTempFor(r)}
+                hitSlop={4}
                 className={`h-9 w-9 items-center justify-center rounded-full active:opacity-70 ${
                   temp ? "bg-safe-100" : "bg-surface-alt"
                 }`}
               >
-                <Ionicons name="time" size={16} color={temp ? colors.safe[600] : colors["ink-subtle"]} />
+                <Ionicons name="time" size={16} color={temp ? colors.safe[700] : colors["ink-muted"]} />
               </Pressable>
               {/* No global `disabled={save.isPending}` here: the save is
                   optimistic (cache flips instantly) and disabling every row
                   during the round trip made ALL switches dim for ~2s per tap. */}
-              <Toggle value={r.isWhitelisted} onValueChange={(v) => toggleAllow(r.id, v)} />
+              <Toggle
+                accessibilityLabel={t("parental.a11y.allowApp", { app: r.appDisplayName })}
+                value={r.isWhitelisted}
+                onValueChange={(v) => toggleAllow(r.id, v)}
+              />
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel={t("common.delete")}
-                onPress={() => remove(r.id)}
+                accessibilityLabel={t("parental.a11y.removeApp", { app: r.appDisplayName })}
+                onPress={() => confirmDelete(r.appDisplayName, () => remove(r.id), t("parental.a11y.removeAppBody"))}
+                hitSlop={4}
                 className="h-9 w-9 items-center justify-center rounded-full bg-surface-alt active:opacity-70"
               >
-                <Ionicons name="trash" size={15} color={colors.danger[500]} />
+                <Ionicons name="trash" size={16} color={colors.danger[600]} />
               </Pressable>
             </View>
           }
@@ -146,9 +153,9 @@ export default function AppRulesScreen() {
             accessibilityRole="button"
             accessibilityLabel={t("common.add")}
             onPress={() => setAddOpen(true)}
-            className="h-10 w-10 items-center justify-center rounded-full bg-brand-50 active:opacity-70"
+            className="h-11 w-11 items-center justify-center rounded-full bg-brand-50 active:opacity-70"
           >
-            <Ionicons name="add" size={22} color={colors.brand[500]} />
+            <Ionicons name="add" size={22} color={colors.brand[600]} />
           </Pressable>
         }
       />

@@ -37,12 +37,15 @@ import { AppLockGate } from "@/components/AppLockGate";
 import { useRealtimeSync } from "@/services/realtime/useRealtimeSync";
 import { useConsumePendingInvite } from "@/features/family/useConsumePendingInvite";
 import { useConsumePendingTripInvite } from "@/features/trips/useConsumePendingTripInvite";
+import { useConsentGateTarget } from "@/features/consent/useConsentGate";
 import { useTripLocationBroadcast } from "@/features/trips/useTripLocationBroadcast";
 import { usePresenceLocationBroadcast } from "@/features/family/usePresenceLocationBroadcast";
 import { usePushRegistration } from "@/services/push/usePushRegistration";
+import { DisclosureHost } from "@/features/disclosure/DisclosureHost";
 import { useAppBlockRequests } from "@/features/parental/useAppBlockRequests";
 import { useMyProfile } from "@/features/profile/queries";
 import { useConnection } from "@/stores/connection";
+import { ApiError } from "@/services/api/client";
 import { ConnectionBanner } from "@/components/ConnectionBanner";
 import { wireQueryToAppLifecycle } from "@/lib/queryFocus";
 
@@ -58,7 +61,13 @@ wireQueryToAppLifecycle();
 // cadastrada". Ver `stores/connection.ts`.
 const queryClient = new QueryClient({
   queryCache: new QueryCache({
-    onError: () => useConnection.getState().setHasError(true),
+    // 4xx = o servidor RESPONDEU e recusou (ex.: 403 ELDER_CONSENT_REQUIRED
+    // enquanto o idoso nao aceitou). Nao e falha de conexao: quem trata e a
+    // tela. Acender a faixa aqui ensinaria o usuario a ignora-la.
+    onError: (error) => {
+      if (error instanceof ApiError && error.status >= 400 && error.status < 500) return;
+      useConnection.getState().setHasError(true);
+    },
     onSuccess: () => useConnection.getState().setHasError(false),
   }),
   defaultOptions: {
@@ -108,13 +117,19 @@ function AuthGate() {
   const { data: profile, isLoading: profileLoading } = useMyProfile();
   const onboardingHydrated = useOnboardingStore((s) => s.hydrated);
   const modeByUserId = useOnboardingStore((s) => s.modeByUserId);
+  // D6/E8: idoso decide o proprio consentimento; crianca ve o aviso do que o responsavel ve.
+  const consentGate = useConsentGateTarget();
 
   useEffect(() => {
     if (status === "loading") return;
     const inAuthGroup = segments[0] === "(auth)";
 
     if (status === "unauthenticated") {
-      if (!inAuthGroup) router.replace("/(auth)/login");
+      // Links de convite (join/*, travel/invite/*) guardam o codigo e mandam a
+      // pessoa para o CADASTRO por conta propria (E7); nao competir com isso.
+      const seg = segments as string[];
+      const onInviteLanding = seg[0] === "join" || (seg[0] === "travel" && seg[1] === "invite");
+      if (!inAuthGroup && !onInviteLanding) router.replace("/(auth)/login");
       return;
     }
 
@@ -140,10 +155,14 @@ function AuthGate() {
       if (!inOnboarding) router.replace("/onboarding" as never);
       return;
     }
+    if (consentGate) {
+      if (firstSegment !== consentGate.slice(1)) router.replace(consentGate as never);
+      return;
+    }
     if (inOnboarding || inPending) {
       router.replace("/(tabs)");
     }
-  }, [status, segments, router, profile, profileLoading, onboardingHydrated, modeByUserId]);
+  }, [status, segments, router, profile, profileLoading, onboardingHydrated, modeByUserId, consentGate]);
 
   return <Stack screenOptions={{ headerShown: false }} />;
 }
@@ -206,6 +225,11 @@ export default function RootLayout() {
               <AppLockGate>
                 <AuthGate />
               </AppLockGate>
+              {/* Tela cheia unica de divulgacao/guia/priming (E2). Fora do
+                  AppLockGate de proposito: ela so e chamada por gestos do
+                  usuario com o app ja destravado, e precisa cobrir qualquer
+                  rota. */}
+              <DisclosureHost />
             </View>
           ) : (
             <View className="flex-1 bg-background" />

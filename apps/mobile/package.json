@@ -9,7 +9,7 @@
     "ios": "expo run:ios",
     "web": "expo start --web",
     "typecheck": "tsc --noEmit",
-    "test": "node --experimental-strip-types --test src/features/parental/enforcementLogic.test.ts src/features/parental/websiteBlocking.test.ts src/features/parental/taskCompletion.test.ts src/lib/staleness.test.ts src/services/location/tripDelivery.test.ts src/services/location/presenceTrackingRules.test.ts"
+    "test": "node --experimental-strip-types --test src/features/parental/enforcementLogic.test.ts src/features/parental/websiteBlocking.test.ts src/features/parental/taskCompletion.test.ts src/features/parental/essentialApps.test.ts src/features/elder/medLogic.test.ts src/lib/staleness.test.ts src/lib/legal.test.ts src/lib/timeAgo.test.ts src/lib/siteLinks.test.ts src/features/home/homeStatus.test.ts src/features/home/firstSteps.test.ts src/features/sos/sosCard.test.ts src/features/privacy/deleteAccount.test.ts src/services/location/tripDelivery.test.ts src/services/location/presenceTrackingRules.test.ts src/features/disclosure/disclosureRules.test.ts src/features/childSetup/setupRules.test.ts"
   },
   "dependencies": {
     "@expo-google-fonts/inter": "^0.4.2",

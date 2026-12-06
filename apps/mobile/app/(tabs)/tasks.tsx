@@ -119,7 +119,7 @@ export default function TasksScreen() {
             ) : credited ? (
               <View className="flex-row items-center gap-2 rounded-2xl bg-safe-50 px-3 py-2.5">
                 <Ionicons name="checkmark-circle" size={18} color={colors.safe[600]} />
-                <Text variant="caption" className="text-safe-600">
+                <Text variant="caption" className="text-safe-700">
                   {t("childTasks.alreadyCredited")}
                 </Text>
               </View>

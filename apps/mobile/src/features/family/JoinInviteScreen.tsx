@@ -12,8 +12,8 @@ import { consumeFamilyInvite } from "./useConsumePendingInvite";
 /** Landing for family invite deep links. The backend generates
  *  https://app.wardyou.com/join?familyInvite=CODE; the native scheme form is
  *  wardyou://join/CODE. Either way we stash the code and route the user to
- *  where the join actually completes: unauthenticated users go to
- *  login/register and the code is redeemed right after they sign in, via
+ *  where the join actually completes: unauthenticated users go to the
+ *  REGISTER screen (E7) and the code is redeemed right after they sign in, via
  *  useConsumePendingInvite.
  *
  *  Achado de QA 2026-09-11 (found building the equivalent trip-invite flow,
@@ -32,13 +32,16 @@ export function JoinInviteScreen() {
   useEffect(() => {
     if (status === "loading") return; // wait for session hydration before routing
     (async () => {
+      // K8: o papel pretendido vai DENTRO do codigo (1o caractere), o servidor
+      // decodifica -- o app so repassa o codigo.
+      if (code) await pendingInvite.set(code);
       if (status === "authenticated") {
-        if (code) await pendingInvite.set(code);
         await consumeFamilyInvite(qc);
-      } else if (code) {
-        await pendingInvite.set(code);
       }
-      router.replace(status === "authenticated" ? "/(tabs)/family" : "/(auth)/login");
+      // E7/C5: sem sessao, o link abre o CADASTRO (quem recebe o convite quase
+      // sempre ainda nao tem conta), nao o login. O codigo e o papel ficam
+      // guardados e sao resgatados logo depois do cadastro.
+      router.replace(status === "authenticated" ? "/(tabs)/family" : "/(auth)/register");
     })();
   }, [status, code, qc]);
 

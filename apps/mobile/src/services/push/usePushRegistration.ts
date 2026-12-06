@@ -7,8 +7,9 @@ import { storage } from "@/lib/storage";
 import { apiClient } from "@/services/api/client";
 import { useSession } from "@/stores/session";
 import type { DeviceDto } from "@/features/devices/queries";
-import { registerForPush, pushSupported } from "./pushService";
+import { registerForPush, pushSupported, usePushGrantNonce } from "./pushService";
 import { registerPushBackgroundTask } from "./pushBackgroundTask";
+import { handleSosAckPush } from "@/features/sos/ackStore";
 
 function deviceLabel(): string {
   try {
@@ -24,8 +25,20 @@ function handleNotificationData(data: Record<string, unknown> | undefined) {
   const type = typeof data?.type === "string" ? data.type : "";
   try {
     if (type === "family-join" || type === "membership-approved") router.navigate("/family" as never);
-    else if (type === "sos") router.navigate("/sos" as never);
-    else if (type === "extra-time" || type === "task-completion") router.navigate("/parental" as never);
+    else if (type === "sos" || type === "sos_acknowledged") {
+      // "Pedro viu e esta indo": guarda o reconhecimento para a tela de SOS.
+      handleSosAckPush(data);
+      router.navigate("/sos" as never);
+    }
+    // Pedidos de tempo extra e tarefas concluidas moram na home do responsavel
+    // ("Aguardando voce"); alertas de protecao/silencio tambem aparecem no hero.
+    else if (
+      type === "extra-time" ||
+      type === "task-completion" ||
+      type === "protection-off" ||
+      type === "child-silent"
+    )
+      router.navigate("/(tabs)" as never);
     else if (type === "task-created") router.navigate("/tasks" as never);
     else if (type === "extra-time-decided" || type === "task-reviewed") router.navigate("/(tabs)" as never);
   } catch {
@@ -42,6 +55,8 @@ function handleNotificationData(data: Record<string, unknown> | undefined) {
 export function usePushRegistration() {
   const status = useSession((s) => s.status);
   const userId = useSession((s) => s.session?.userId);
+  // Sobe quando o pedido de notificacao e concedido depois do priming.
+  const grantNonce = usePushGrantNonce((s) => s.nonce);
 
   // Foreground display + tap handlers (set up once).
   useEffect(() => {
@@ -50,6 +65,7 @@ export function usePushRegistration() {
     // location service with the app killed). Idempotent.
     registerPushBackgroundTask();
     let sub: { remove: () => void } | undefined;
+    let receivedSub: { remove: () => void } | undefined;
     try {
       const Notifications = require("expo-notifications");
       Notifications.setNotificationHandler({
@@ -59,6 +75,13 @@ export function usePushRegistration() {
           shouldPlaySound: true,
           shouldSetBadge: false,
         }),
+      });
+      // Push de "sos_acknowledged" com o app ABERTO: guarda quem esta indo sem
+      // precisar de toque (a tela de SOS le do store).
+      receivedSub = Notifications.addNotificationReceivedListener?.((notification: unknown) => {
+        const data = (notification as { request?: { content?: { data?: Record<string, unknown> } } })?.request
+          ?.content?.data;
+        handleSosAckPush(data);
       });
       sub = Notifications.addNotificationResponseReceivedListener((response: unknown) => {
         const data = (response as { notification?: { request?: { content?: { data?: Record<string, unknown> } } } })
@@ -80,7 +103,10 @@ export function usePushRegistration() {
     } catch {
       /* expo-notifications unavailable */
     }
-    return () => sub?.remove();
+    return () => {
+      sub?.remove();
+      receivedSub?.remove();
+    };
   }, []);
 
   // Token registration (re-runs when the signed-in user changes).
@@ -88,7 +114,10 @@ export function usePushRegistration() {
     if (useMocks || !pushSupported || status !== "authenticated" || !userId) return;
     let cancelled = false;
     (async () => {
-      const token = await registerForPush();
+      // `prompt: false`: nada de pedido a frio no primeiro render. Se a
+      // permissao ainda nao existe, o priming (FirstRunPriming / cartao de
+      // protecao) explica e pede; ao conceder, `grantNonce` re-roda este efeito.
+      const token = await registerForPush({ prompt: false });
       if (cancelled || !token) return;
 
       const key = `wardyou_push_device_${userId}`;
@@ -117,5 +146,5 @@ export function usePushRegistration() {
     return () => {
       cancelled = true;
     };
-  }, [status, userId]);
+  }, [status, userId, grantNonce]);
 }

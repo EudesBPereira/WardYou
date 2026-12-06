@@ -7,6 +7,7 @@ import { Text, Button, Card, ScreenContainer, ScreenHeader } from "@/components/
 import { colors } from "@/theme";
 import { storage } from "@/lib/storage";
 import * as AppBlock from "@modules/app-block";
+import { requestParentalDeviceAdmin } from "@/features/disclosure/flows";
 
 export const SHIELD_SETUP_DONE_KEY = "wardyou_shield_setup_done";
 
@@ -43,10 +44,17 @@ export default function ProtectionSetupScreen() {
     overlayDiag?.result === "app-overlay" ||
     overlayDiag?.result === "fullscreen-intent";
 
+  // C12: "Tudo pronto" marcava a blindagem como feita mesmo com passo
+  // verificavel pendente (bateria, sobreposicao, administrador). So o autostart
+  // e as demais travas de fabricante nao dao para conferir -- esses dependem do
+  // "ja fiz" da pessoa. Com pendencia o botao continua ativo (nunca tranca a
+  // saida), mas NAO grava "concluido": o aviso da home segue la.
+  const allVerifiableOk = batteryExempt && overlayOn && adminOn;
+
   const finish = useCallback(() => {
-    void storage.setItem(SHIELD_SETUP_DONE_KEY, "1");
+    if (allVerifiableOk) void storage.setItem(SHIELD_SETUP_DONE_KEY, "1");
     router.back();
-  }, []);
+  }, [allVerifiableOk]);
 
   return (
     <ScreenContainer>
@@ -76,7 +84,7 @@ export default function ProtectionSetupScreen() {
             label={t("shieldSetup.open")}
             size="sm"
             variant="secondary"
-            onPress={() => AppBlock.requestDeviceAdmin()}
+            onPress={() => void requestParentalDeviceAdmin()}
           />
         ) : null}
       </Card>
@@ -211,7 +219,13 @@ export default function ProtectionSetupScreen() {
         </View>
       ) : null}
 
-      <Button label={t("shieldSetup.done")} fullWidth className="mt-6" onPress={finish} />
+      <Button
+        label={allVerifiableOk ? t("shieldSetup.done") : t("shieldSetup.doneLater")}
+        variant={allVerifiableOk ? "primary" : "secondary"}
+        fullWidth
+        className="mt-6"
+        onPress={finish}
+      />
     </ScreenContainer>
   );
 }

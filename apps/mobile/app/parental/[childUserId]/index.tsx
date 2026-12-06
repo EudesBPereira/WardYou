@@ -1,11 +1,16 @@
 import { useEffect, useState } from "react";
-import { View, ActivityIndicator, Pressable, Modal, TextInput } from "react-native";
+import { View, ActivityIndicator, Pressable, Modal, TextInput, Alert } from "react-native";
+import { useQueryClient } from "@tanstack/react-query";
+import { useDeleteChildAccount } from "@/features/privacy/queries";
+import { ApiError } from "@/services/api/client";
 import { router, useLocalSearchParams } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { Ionicons } from "@expo/vector-icons";
 import { ScreenContainer, ScreenHeader, Card, Text, Toggle, ListItem, Button, Badge } from "@/components/ui";
 import { colors } from "@/theme";
 import {
+  useChildren,
+  useAppRules,
   usePolicy,
   useUpsertPolicy,
   useRemoteAction,
@@ -16,6 +21,8 @@ import {
   useDecideCompletion,
 } from "@/features/parental/queries";
 import { PendingRequestsCard } from "@/features/parental/PendingRequestsCard";
+import { protectionKey, PROTECTION_TONE, type ProtectionTone } from "@/features/parental/protectionState";
+import { confirmDelete } from "@/lib/confirmDelete";
 import { confirmSensitive } from "@/services/auth/confirmSensitive";
 
 const STEP = 15;
@@ -25,12 +32,24 @@ const STEP = 15;
 // currently 15, so that changing one doesn't silently change the other.
 const TASK_REWARD_OPTIONS = [10, 15, 30, 60];
 
+// Faixa de estado da protecao: fundo claro + texto/icone escuros (>= 4.5:1).
+const BAND: Record<ProtectionTone, { wrap: string; icon: keyof typeof Ionicons.glyphMap; iconColor: string; text: string }> = {
+  safe: { wrap: "bg-safe-50 border-safe-500/30", icon: "shield-checkmark", iconColor: colors.safe[700], text: "text-safe-700" },
+  warning: { wrap: "bg-warning-100 border-warning-500/30", icon: "alert-circle", iconColor: colors.warning[700], text: "text-warning-700" },
+  danger: { wrap: "bg-danger-50 border-danger-500/30", icon: "shield-outline", iconColor: colors.danger[600], text: "text-danger-600" },
+};
+
 export default function ChildDetailScreen() {
   const { t, i18n } = useTranslation();
   const { childUserId } = useLocalSearchParams<{ childUserId: string }>();
   const { data: policy, isLoading } = usePolicy(childUserId);
   const upsert = useUpsertPolicy(childUserId);
+  const { data: children = [] } = useChildren();
+  const { data: appRules = [] } = useAppRules(childUserId);
+  const child = children.find((c) => c.userId === childUserId);
   const remote = useRemoteAction(childUserId);
+  const deleteChild = useDeleteChildAccount();
+  const queryClient = useQueryClient();
   const { data: tasks = [] } = useChildTasks(childUserId);
   const createTask = useCreateTask(childUserId);
   const deleteTask = useDeleteTask(childUserId);
@@ -78,6 +97,14 @@ export default function ChildDetailScreen() {
     });
   }
 
+  // 180 min -> "3 h", 90 -> "1 h 30 min", 45 -> "45 min".
+  function formatLimit(min: number): string {
+    if (min < 60) return t("parental.minutes", { n: min });
+    const h = Math.floor(min / 60);
+    const m = min % 60;
+    return m === 0 ? t("parental.duration.h", { h }) : t("parental.duration.hm", { h, m });
+  }
+
   async function handleCreateTask() {
     if (!taskTitle.trim()) return;
     try {
@@ -89,6 +116,47 @@ export default function ChildDetailScreen() {
   }
 
   const cid = childUserId as string;
+  const childName = child?.fullName ?? "";
+
+  // Duas barreiras antes de apagar tudo: o aviso com o que se perde e o
+  // step-up de autenticacao (a crianca com o celular do responsavel na mao nao
+  // pode apagar a propria conta e, com ela, a protecao).
+  function handleDeleteChild() {
+    Alert.alert(
+      t("parental.deleteChild.confirmTitle", { name: childName }),
+      t("parental.deleteChild.confirmBody", { name: childName }),
+      [
+        { text: t("common.cancel"), style: "cancel" },
+        {
+          text: t("parental.deleteChild.confirmAction"),
+          style: "destructive",
+          onPress: async () => {
+            if (!(await confirmSensitive(t("parental.deleteChild.authPrompt", { name: childName })))) return;
+            try {
+              await deleteChild.mutateAsync(cid);
+              await queryClient.invalidateQueries({ queryKey: ["parental"] });
+              await queryClient.invalidateQueries({ queryKey: ["family"] });
+              Alert.alert(t("parental.deleteChild.done", { name: childName }));
+              router.back();
+            } catch (e) {
+              const code = e instanceof ApiError ? e.code : undefined;
+              Alert.alert(
+                code === "CHILD_IN_OTHER_FAMILIES"
+                  ? t("parental.deleteChild.errorOtherFamilies", { name: childName })
+                  : code === "NOT_A_CHILD_ACCOUNT"
+                    ? t("parental.deleteChild.errorNotChild")
+                    : t("common.genericError"),
+              );
+            }
+          },
+        },
+      ],
+    );
+  }
+  const pKey = child ? protectionKey(child) : null;
+  const band = pKey ? BAND[PROTECTION_TONE[pKey]] : null;
+  // Firewall: ate o responsavel liberar algo, o celular dela nao abre nada.
+  const needsEssentials = appRules.length > 0 && !appRules.some((r) => r.isWhitelisted);
   // One pending completion per task, keyed by the task it's for — lets the
   // list below flag a task that's waiting on approval instead of looking
   // exactly like one nobody has touched yet.
@@ -104,7 +172,43 @@ export default function ChildDetailScreen() {
 
   return (
     <ScreenContainer>
-      <ScreenHeader title={t("parental.policy.title")} onBack={() => router.back()} />
+      {/* O nome da crianca E o titulo: com dois filhos, "Tempo de tela" nao diz de quem e. */}
+      <ScreenHeader title={childName || t("parental.policy.title")} subtitle={childName ? t("parental.policy.title") : undefined} onBack={() => router.back()} />
+
+      {/* Estado REAL da protecao deste aparelho, vindo do heartbeat. */}
+      {band && pKey ? (
+        <View
+          accessible
+          accessibilityRole="summary"
+          accessibilityLabel={`${t(`parental.guard.${pKey}.title`)}. ${t(`parental.guard.${pKey}.body`, { name: childName })}`}
+          className={`mt-1 flex-row items-start gap-3 rounded-2xl border p-3 ${band.wrap}`}
+        >
+          <Ionicons name={band.icon} size={22} color={band.iconColor} />
+          <View className="flex-1">
+            <Text variant="label" className={`font-body-semibold ${band.text}`}>
+              {t(`parental.guard.${pKey}.title`)}
+            </Text>
+            <Text variant="caption" color="muted" className="mt-0.5">
+              {t(`parental.guard.${pKey}.body`, { name: childName })}
+            </Text>
+          </View>
+        </View>
+      ) : null}
+
+      {needsEssentials ? (
+        <Card className="mt-3 gap-3 border border-brand-500/30">
+          <Text variant="title">{t("parental.essentials.cardTitle")}</Text>
+          <Text variant="caption" color="muted">
+            {t("parental.essentials.cardBody", { name: childName })}
+          </Text>
+          <Button
+            label={t("parental.essentials.cardAction")}
+            icon="apps"
+            size="sm"
+            onPress={() => router.navigate(`/parental/${cid}/essentials` as never)}
+          />
+        </Card>
+      ) : null}
 
       {/* Pending approvals first — they're time-sensitive (the child is
           waiting right now), unlike the policy settings below. */}
@@ -123,6 +227,7 @@ export default function ChildDetailScreen() {
                 </Text>
               </View>
               <Toggle
+                accessibilityLabel={t("parental.policy.enabled")}
                 value={policy.isEnabled}
                 onValueChange={(enabled) => saveLimit({ enabled })}
               />
@@ -135,15 +240,17 @@ export default function ChildDetailScreen() {
               <View className="mt-2 flex-row items-center justify-between">
                 <Pressable
                   accessibilityRole="button"
+                  accessibilityLabel={t("parental.a11y.limitDown")}
                   disabled={upsert.isPending}
                   onPress={() => saveLimit({ limit: policy.dailyScreenTimeLimitMinutes - STEP })}
                   className="h-11 w-11 items-center justify-center rounded-2xl bg-surface-alt active:opacity-70"
                 >
                   <Ionicons name="remove" size={22} color={colors.ink} />
                 </Pressable>
-                <Text variant="h2">{t("parental.minutes", { n: policy.dailyScreenTimeLimitMinutes })}</Text>
+                <Text variant="h2">{formatLimit(policy.dailyScreenTimeLimitMinutes)}</Text>
                 <Pressable
                   accessibilityRole="button"
+                  accessibilityLabel={t("parental.a11y.limitUp")}
                   disabled={upsert.isPending}
                   onPress={() => saveLimit({ limit: policy.dailyScreenTimeLimitMinutes + STEP })}
                   className="h-11 w-11 items-center justify-center rounded-2xl bg-brand-50 active:opacity-70"
@@ -211,7 +318,7 @@ export default function ChildDetailScreen() {
           {/* Tasks */}
           <View className="mt-6 flex-row items-center justify-between">
             <Text variant="h2">{t("parental.tasks")}</Text>
-            <Pressable onPress={() => setTaskOpen(true)} hitSlop={8}>
+            <Pressable accessibilityRole="button" onPress={() => setTaskOpen(true)} hitSlop={12} className="min-h-[44px] justify-center">
               <Text variant="label" color="brand">
                 {t("parental.tasksAdd")}
               </Text>
@@ -246,18 +353,18 @@ export default function ChildDetailScreen() {
                                 accessibilityLabel={t("common.reject")}
                                 disabled={decideCompletion.isPending}
                                 onPress={() => decideCompletion.mutate({ completionId: completion.id, approve: false })}
-                                className="h-9 w-9 items-center justify-center rounded-full bg-surface-alt active:opacity-70"
+                                className="h-11 w-11 items-center justify-center rounded-full bg-surface-alt active:opacity-70"
                               >
-                                <Ionicons name="close" size={16} color={colors.danger[500]} />
+                                <Ionicons name="close" size={20} color={colors.danger[600]} />
                               </Pressable>
                               <Pressable
                                 accessibilityRole="button"
                                 accessibilityLabel={t("common.approve")}
                                 disabled={decideCompletion.isPending}
                                 onPress={() => decideCompletion.mutate({ completionId: completion.id, approve: true })}
-                                className="h-9 w-9 items-center justify-center rounded-full bg-safe-50 active:opacity-70"
+                                className="h-11 w-11 items-center justify-center rounded-full bg-safe-50 active:opacity-70"
                               >
-                                <Ionicons name="checkmark" size={16} color={colors.safe[600]} />
+                                <Ionicons name="checkmark" size={20} color={colors.safe[700]} />
                               </Pressable>
                             </View>
                           </View>
@@ -267,10 +374,10 @@ export default function ChildDetailScreen() {
                             <Pressable
                               accessibilityRole="button"
                               accessibilityLabel={t("common.delete")}
-                              onPress={() => deleteTask.mutate(task.id)}
-                              className="h-9 w-9 items-center justify-center rounded-full bg-surface-alt active:opacity-70"
+                              onPress={() => confirmDelete(task.title, () => deleteTask.mutate(task.id))}
+                              className="h-11 w-11 items-center justify-center rounded-full bg-surface-alt active:opacity-70"
                             >
-                              <Ionicons name="trash" size={16} color={colors.danger[500]} />
+                              <Ionicons name="trash" size={18} color={colors.danger[600]} />
                             </Pressable>
                           </View>
                         )
@@ -281,6 +388,23 @@ export default function ChildDetailScreen() {
               })}
             </Card>
           )}
+
+          {/* Zona de perigo (K4): o responsavel exclui a conta da crianca. Ultima
+              coisa da tela de proposito -- longe dos controles do dia a dia. */}
+          <Text variant="label" color="muted" className="mt-8">
+            {t("parental.deleteChild.section", { name: childName })}
+          </Text>
+          <Card className="mt-3 gap-3">
+            <Text variant="caption" color="muted">
+              {t("parental.deleteChild.hint")}
+            </Text>
+            <Button
+              label={t("parental.deleteChild.button", { name: childName })}
+              variant="danger"
+              loading={deleteChild.isPending}
+              onPress={handleDeleteChild}
+            />
+          </Card>
         </>
       )}
 

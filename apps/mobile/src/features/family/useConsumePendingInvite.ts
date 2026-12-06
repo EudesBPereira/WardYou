@@ -1,4 +1,6 @@
 import { useEffect } from "react";
+import { Alert } from "react-native";
+import i18n from "@/i18n";
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useSession } from "@/stores/session";
 import { apiClient } from "@/services/api/client";
@@ -18,8 +20,8 @@ import { pendingInvite } from "./pendingInvite";
  *     with only (1), tapping an invite link while the app was already open
  *     would stash the code but never actually redeem it.
  *
- * Best-effort: invalid/expired codes are dropped silently — the user can
- * still join manually from the Family screen.
+ * Best-effort: invalid/expired codes show an alert — the user can still join
+ * manually from the Family screen.
  */
 export async function consumeFamilyInvite(qc: QueryClient): Promise<void> {
   const code = await pendingInvite.get();
@@ -27,6 +29,7 @@ export async function consumeFamilyInvite(qc: QueryClient): Promise<void> {
   // Clear before the request so a failure can't loop-retry every render.
   await pendingInvite.clear();
   try {
+    // K8: o papel pretendido (se o convite tem) vai dentro do codigo; o servidor decodifica.
     await apiClient.post("/api/v1/families/join", { inviteCode: code.trim().toUpperCase() });
     qc.invalidateQueries({ queryKey: ["family"] });
     // Entrar numa familia muda o appProfile ("onboarding" -> "pending"/...). O
@@ -34,7 +37,9 @@ export async function consumeFamilyInvite(qc: QueryClient): Promise<void> {
     // usuario no onboarding mesmo com o servidor ja dizendo "pending".
     qc.invalidateQueries({ queryKey: ["profile"] });
   } catch {
-    /* invalid/expired/already-a-member — nothing actionable to show here */
+    // Antes era silencioso (M3): a pessoa tocava no link e caia na aba Familia
+    // sem saber que o convite nao valeu.
+    Alert.alert(i18n.t("family.join.title"), i18n.t("family.join.invalid"));
   }
 }
 

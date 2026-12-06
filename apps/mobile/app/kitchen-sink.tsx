@@ -14,6 +14,10 @@ import {
   BottomNav,
   HoldButton,
   Select,
+  DayPicker,
+  TimePicker,
+  TimePickerModal,
+  TypeScaleProvider,
   type TabKey,
 } from "@/components/ui";
 
@@ -48,6 +52,9 @@ function KitchenSink() {
   const [tab, setTab] = useState<TabKey>("home");
   const [sosCount, setSosCount] = useState(0);
   const [flavor, setFlavor] = useState("brand");
+  const [time, setTime] = useState("22:30");
+  const [timeModal, setTimeModal] = useState(false);
+  const [days, setDays] = useState(0b0011111);
 
   return (
     <SafeAreaView edges={["top", "left", "right"]} className="flex-1 bg-background">
@@ -166,6 +173,41 @@ function KitchenSink() {
           </Card>
         </Section>
 
+        {/* Contraste: as cores de TEXTO do design system (todas >= 4.5:1 em branco) */}
+        <Section title="Text colors (WCAG AA)">
+          <Card className="gap-1">
+            <Text variant="body">default — ink</Text>
+            <Text variant="body" color="muted">muted — ink-muted 6.5:1</Text>
+            <Text variant="body" color="subtle">subtle — ink-subtle 5.3:1</Text>
+            <Text variant="body" color="brand">brand — brand-600 6.8:1</Text>
+            <Text variant="body" color="safe">safe — safe-700 5.9:1</Text>
+            <Text variant="body" color="danger">danger — danger-600 5.4:1</Text>
+          </Card>
+        </Section>
+
+        {/* Seletor de horario por toque (sem digitar) + dias com nome completo p/ leitor de tela */}
+        <Section title="Time picker & day picker">
+          <Card className="gap-4">
+            <TimePicker value={time} onChange={setTime} />
+            <Button label={`Open as sheet (${time})`} variant="secondary" onPress={() => setTimeModal(true)} />
+            <DayPicker value={days} onChange={setDays} labels={["M", "T", "W", "T", "F", "S", "S"]} fullLabels={["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]} />
+          </Card>
+          <TimePickerModal visible={timeModal} title="Start" value={time} confirmLabel="Save" onConfirm={(v) => { setTime(v); setTimeModal(false); }} onClose={() => setTimeModal(false)} />
+        </Section>
+
+        {/* Escala tipografica do perfil idoso (corpo 20, titulos 26, minimo 16) */}
+        <Section title="Elder type scale">
+          <TypeScaleProvider scale="elder">
+            <Card className="gap-1">
+              <Text variant="h2">Remédios de hoje</Text>
+              <Text variant="title">Losartana · 08:00</Text>
+              <Text variant="body" color="muted">50 mg, depois do café</Text>
+              <Text variant="caption" color="muted">Nenhum texto abaixo de 16 px</Text>
+              <Button label="Tomei" variant="safe" size="lg" className="mt-2" />
+            </Card>
+          </TypeScaleProvider>
+        </Section>
+
         {/* Signature SOS */}
         <Section title="Select (dropdown)">
           <Select
@@ -188,6 +230,7 @@ function KitchenSink() {
               holdingLabel="Keep holding…"
               activatedLabel="Sent"
               hint="Hold to prevent accidental triggers."
+              onDark
             />
             <Text variant="caption" color="inverse" className="mt-4 opacity-70">
               Activated {sosCount}×

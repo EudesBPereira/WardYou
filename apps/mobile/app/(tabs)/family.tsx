@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { View, ActivityIndicator, Share, Alert, Pressable } from "react-native";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { Ionicons } from "@expo/vector-icons";
 import {
@@ -21,11 +21,11 @@ import {
   useCreateFamily,
   useFamilyInvite,
   useJoinFamily,
-  useApproveMember,
-  useRejectMember,
   type FamilyMemberVM,
 } from "@/features/family/queries";
 import { ProfileButton } from "@/components/ProfileButton";
+import { RoleSelectModal, type AssignableRole } from "@/features/family/RoleSelectModal";
+import { ApproveMemberModal } from "@/features/family/ApproveMemberModal";
 
 function MemberRow({ member }: { member: FamilyMemberVM }) {
   const { t } = useTranslation();
@@ -53,15 +53,11 @@ function MemberRow({ member }: { member: FamilyMemberVM }) {
 
 function PendingMembers({ members }: { members: FamilyMemberVM[] }) {
   const { t } = useTranslation();
-  const approve = useApproveMember();
-  const reject = useRejectMember();
+  const [reviewing, setReviewing] = useState<FamilyMemberVM | null>(null);
   if (members.length === 0) return null;
 
-  const busy = approve.isPending || reject.isPending;
-
-  // The person already declared who they are during onboarding (child/elder/…),
-  // so the admin just accepts or rejects — no need to re-pick the role. The
-  // role can still be changed later in the member detail ("Alterar papel").
+  // C5/E7/D5: em vez do V/X cego, abre uma tela de revisao: o responsavel
+  // confirma (ou troca) o papel e, se for crianca, da o consentimento parental.
   return (
     <View className="mt-5">
       <Text variant="label" color="muted" className="mb-1">
@@ -74,33 +70,29 @@ function PendingMembers({ members }: { members: FamilyMemberVM[] }) {
             <ListItem
               leading={<Avatar name={m.name} uri={m.avatarUrl} />}
               title={m.name}
-              subtitle={t("family.pending.subtitleRole", { role: t(`roles.${m.declaredRole}`) })}
+              subtitle={
+                m.declaredRole === "child" || m.declaredRole === "elder" || m.declaredRole === "guardian"
+                  ? t("family.pending.subtitleRole", { role: t(`roles.${m.declaredRole}`) })
+                  : t("family.pending.subtitleNoRole")
+              }
+              onPress={() => setReviewing(m)}
               trailing={
-                <View className="flex-row items-center gap-1">
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={t("common.reject")}
-                    disabled={busy}
-                    onPress={() => reject.mutate({ familyId: m.familyId, memberId: m.id })}
-                    className="h-9 w-9 items-center justify-center rounded-full bg-surface-alt active:opacity-70"
-                  >
-                    <Ionicons name="close" size={18} color={colors.danger[500]} />
-                  </Pressable>
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={t("common.approve")}
-                    disabled={busy}
-                    onPress={() => approve.mutate({ familyId: m.familyId, memberId: m.id })}
-                    className="h-9 w-9 items-center justify-center rounded-full bg-safe-50 active:opacity-70"
-                  >
-                    <Ionicons name="checkmark" size={18} color={colors.safe[600]} />
-                  </Pressable>
-                </View>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={t("family.pending.review")}
+                  onPress={() => setReviewing(m)}
+                  className="h-9 flex-row items-center rounded-full bg-brand-50 px-4 active:opacity-70"
+                >
+                  <Text variant="label" color="brand">
+                    {t("family.pending.review")}
+                  </Text>
+                </Pressable>
               }
             />
           </View>
         ))}
       </Card>
+      <ApproveMemberModal member={reviewing} onClose={() => setReviewing(null)} />
     </View>
   );
 }
@@ -133,9 +125,26 @@ export default function FamilyScreen() {
   const join = useJoinFamily();
 
   const [createOpen, setCreateOpen] = useState(false);
+  const [inviteRoleOpen, setInviteRoleOpen] = useState(false);
   const [joinOpen, setJoinOpen] = useState(false);
   const [joinError, setJoinError] = useState<string | null>(null);
   const hasFamily = families.length > 0;
+
+  // "Primeiros passos" da home abre direto o passo certo: ?create=1 (criar a
+  // familia) ou ?invite=1 (escolher quem convidar). Roda uma vez por parametro.
+  const params = useLocalSearchParams<{ create?: string; invite?: string }>();
+  const handledParamRef = useRef<string | null>(null);
+  useEffect(() => {
+    const wanted = params.create ? "create" : params.invite ? "invite" : null;
+    if (!wanted || handledParamRef.current === wanted) return;
+    if (wanted === "create" && !hasFamily) {
+      handledParamRef.current = wanted;
+      setCreateOpen(true);
+    } else if (wanted === "invite" && hasFamily) {
+      handledParamRef.current = wanted;
+      setInviteRoleOpen(true);
+    }
+  }, [params.create, params.invite, hasFamily]);
 
   const pending = members.filter((m) => m.membershipStatus === "pending");
   const activeMembers = members.filter((m) => m.membershipStatus === "active");
@@ -153,19 +162,28 @@ export default function FamilyScreen() {
   // e um adulto que nao administra a família nem e um dependente gerenciado.
   const others = activeMembers.filter((m) => m.role === "member" || m.role === "dependent");
 
-  async function handleInvite() {
+  // K8: o convite carrega o papel de quem vai receber (crianca, idoso, adulto),
+  // entao o link abre o cadastro e o app da pessoa ja sabe o que ela e.
+  function handleInvite() {
     if (!hasFamily) {
       setCreateOpen(true);
       return;
     }
+    setInviteRoleOpen(true);
+  }
+
+  async function shareInvite(role: AssignableRole) {
+    setInviteRoleOpen(false);
     try {
-      const data = await invite.mutateAsync(families[0].id);
+      const data = await invite.mutateAsync({ familyId: families[0].id, role });
       suppressNextRelock();
+      const key = role === "child" ? "shareMessageChild" : role === "elder" ? "shareMessageElder" : "shareMessage";
       await Share.share({
-        message: t("family.invite.shareMessage", { code: data.inviteCode, link: data.inviteLink }),
+        message: t(`family.invite.${key}`, { code: data.inviteCode, link: data.inviteLink }),
       }).catch(() => {
         // Web/no share sheet: show the code so it can be copied manually.
-        Alert.alert(t("family.invite.title"), `${data.inviteCode}\n${data.inviteLink}`);
+        Alert.alert(t("family.invite.title"), `${data.inviteCode}
+${data.inviteLink}`);
       });
     } catch {
       Alert.alert(t("family.invite.title"), t("auth.errors.generic"));
@@ -176,6 +194,8 @@ export default function FamilyScreen() {
     try {
       await createFamily.mutateAsync({ name });
       setCreateOpen(false);
+      // Encadeia: criada a familia, o proximo passo e convidar alguem (R3).
+      setInviteRoleOpen(true);
     } catch {
       /* error surfaced by the disabled state; keep the modal open */
     }
@@ -251,6 +271,15 @@ export default function FamilyScreen() {
           <Group title={t("family.dependents")} members={dependents} />
         </>
       )}
+
+      <RoleSelectModal
+        visible={inviteRoleOpen}
+        title={t("family.invite.roleTitle")}
+        subtitle={t("family.invite.roleSubtitle")}
+        loading={invite.isPending}
+        onSelect={shareInvite}
+        onClose={() => setInviteRoleOpen(false)}
+      />
 
       <InputModal
         visible={createOpen}

@@ -3,8 +3,10 @@ import { View, ActivityIndicator, Pressable, TextInput, Alert } from "react-nati
 import { router, useLocalSearchParams } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { Ionicons } from "@expo/vector-icons";
-import { ScreenContainer, ScreenHeader, Card, Text, ListItem, Button, Badge, DayPicker } from "@/components/ui";
+import { ScreenContainer, ScreenHeader, Card, Text, ListItem, Button, Badge, DayPicker, TimePickerModal } from "@/components/ui";
+import { confirmDelete } from "@/lib/confirmDelete";
 import { colors } from "@/theme";
+import { ApiError } from "@/services/api/client";
 import {
   useMedications,
   useSaveMedications,
@@ -24,23 +26,33 @@ interface Form {
   dosage: string;
   times: string[];
   daysOfWeek: number;
-  timeDraft: string;
 }
 
-const blankForm: Form = { index: null, name: "", dosage: "", times: [], daysOfWeek: ALL_DAYS, timeDraft: "" };
+const blankForm: Form = { index: null, name: "", dosage: "", times: [], daysOfWeek: ALL_DAYS };
 
 export default function ElderDetailScreen() {
   const { t, i18n } = useTranslation();
   const { elderUserId } = useLocalSearchParams<{ elderUserId: string }>();
   const cid = elderUserId as string;
   const dayLabels = t("parental.weekdays").split(",");
-  const { data: meds = [], isLoading } = useMedications(elderUserId);
+  const { data: meds = [], isLoading, error: medsError } = useMedications(elderUserId);
   const { data: checkIn } = useCheckInStatus(elderUserId);
   const { data: history = [] } = useCheckInHistory(elderUserId);
   const { data: adherence = [] } = useAdherence(elderUserId);
   const { data: elders = [] } = useElders();
   const save = useSaveMedications(cid);
+  // D6/L6: sem o aceite de saude do PROPRIO idoso a API responde 403
+  // ELDER_CONSENT_REQUIRED -- mostrar "aguardando o aceite de <nome>" em vez de erro generico.
+  const elderName = elders.find((e) => e.userId === elderUserId)?.fullName ?? "";
+  const isAwaitingConsent = (e: unknown) => e instanceof ApiError && e.code === "ELDER_CONSENT_REQUIRED";
+  const awaitingConsent = isAwaitingConsent(medsError);
+  const onSaveError = (e: unknown) =>
+    Alert.alert(
+      t("elder.medications"),
+      isAwaitingConsent(e) ? t("elderConsent.awaiting", { name: elderName }) : t("common.genericError"),
+    );
   const [form, setForm] = useState<Form | null>(null);
+  const [pickingTime, setPickingTime] = useState(false);
 
   const elderInfo = elders.find((e) => e.userId === elderUserId);
   const lastSeen = elderInfo?.lastSeenAt
@@ -88,17 +100,14 @@ export default function ElderDetailScreen() {
     setForm({ ...blankForm });
   }
   function openEdit(m: MedicationDto, index: number) {
-    setForm({ index, name: m.name, dosage: m.dosage ?? "", times: [...m.times], daysOfWeek: m.daysOfWeek, timeDraft: "" });
+    setForm({ index, name: m.name, dosage: m.dosage ?? "", times: [...m.times], daysOfWeek: m.daysOfWeek });
   }
-  function addTime() {
-    if (!form) return;
-    const v = form.timeDraft.trim();
-    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(v)) {
-      Alert.alert(t("elder.med.times"), "HH:mm");
-      return;
-    }
-    if (form.times.includes(v)) { setForm({ ...form, timeDraft: "" }); return; }
-    setForm({ ...form, times: [...form.times, v].sort(), timeDraft: "" });
+  // O horario vem do seletor por toque (sempre "HH:mm" valido) -- antes era
+  // digitado e um formato errado so mostrava um alerta "HH:mm".
+  function addTime(v: string) {
+    setPickingTime(false);
+    if (!form || form.times.includes(v)) return;
+    setForm({ ...form, times: [...form.times, v].sort() });
   }
   function submit() {
     if (!form || !form.name.trim()) return;
@@ -113,12 +122,12 @@ export default function ElderDetailScreen() {
     else list[form.index] = entry;
     save.mutate(list, {
       onSuccess: () => setForm(null),
-      onError: () => Alert.alert(t("elder.medications"), t("common.genericError")),
+      onError: onSaveError,
     });
   }
   function remove(index: number) {
     save.mutate(meds.filter((_, i) => i !== index).map(toInput), {
-      onError: () => Alert.alert(t("elder.medications"), t("common.genericError")),
+      onError: onSaveError,
     });
   }
 
@@ -136,9 +145,9 @@ export default function ElderDetailScreen() {
               accessibilityRole="button"
               accessibilityLabel={t("common.add")}
               onPress={openNew}
-              className="h-10 w-10 items-center justify-center rounded-full bg-brand-50 active:opacity-70"
+              className="h-11 w-11 items-center justify-center rounded-full bg-brand-50 active:opacity-70"
             >
-              <Ionicons name="add" size={22} color={colors.brand[500]} />
+              <Ionicons name="add" size={22} color={colors.brand[600]} />
             </Pressable>
           )
         }
@@ -267,7 +276,14 @@ export default function ElderDetailScreen() {
           </Text>
           <View className="flex-row flex-wrap gap-2">
             {form.times.map((tm) => (
-              <Pressable key={tm} onPress={() => setForm({ ...form, times: form.times.filter((x) => x !== tm) })}>
+              <Pressable
+                key={tm}
+                accessibilityRole="button"
+                accessibilityLabel={t("elder.removeTime", { time: tm })}
+                hitSlop={8}
+                className="min-h-[44px] justify-center"
+                onPress={() => setForm({ ...form, times: form.times.filter((x) => x !== tm) })}
+              >
                 <Badge label={`${tm}  ✕`} tone="brand" />
               </Pressable>
             ))}
@@ -277,17 +293,7 @@ export default function ElderDetailScreen() {
               </Text>
             ) : null}
           </View>
-          <View className="flex-row gap-2">
-            <TextInput
-              className={`${inputClass} flex-1`}
-              placeholder="08:00"
-              placeholderTextColor={colors["ink-subtle"]}
-              value={form.timeDraft}
-              onChangeText={(v) => setForm({ ...form, timeDraft: v })}
-              keyboardType="numbers-and-punctuation"
-            />
-            <Button label={t("elder.med.addTime")} size="sm" fullWidth={false} onPress={addTime} />
-          </View>
+          <Button label={t("elder.addTimeButton")} icon="time-outline" variant="secondary" size="sm" onPress={() => setPickingTime(true)} />
 
           {/* Days */}
           <Text variant="label" color="muted">
@@ -299,6 +305,13 @@ export default function ElderDetailScreen() {
             <Button label={t("common.cancel")} variant="secondary" onPress={() => setForm(null)} />
             <Button label={t("common.save")} loading={save.isPending} disabled={!form.name.trim()} onPress={submit} />
           </View>
+        </Card>
+      ) : awaitingConsent ? (
+        <Card className="mt-2 items-center gap-2 py-8">
+          <Ionicons name="hourglass-outline" size={28} color={colors.warning[700]} />
+          <Text variant="body" color="muted" className="text-center">
+            {t("elderConsent.awaiting", { name: elderName })}
+          </Text>
         </Card>
       ) : isLoading ? (
         <ActivityIndicator className="mt-10" color={colors.brand[500]} />
@@ -324,10 +337,10 @@ export default function ElderDetailScreen() {
                   <Pressable
                     accessibilityRole="button"
                     accessibilityLabel={t("common.delete")}
-                    onPress={() => remove(i)}
-                    className="h-9 w-9 items-center justify-center rounded-full bg-surface-alt active:opacity-70"
+                    onPress={() => confirmDelete(m.name, () => remove(i), t("elder.removeMedBody"))}
+                    className="h-11 w-11 items-center justify-center rounded-full bg-surface-alt active:opacity-70"
                   >
-                    <Ionicons name="trash" size={15} color={colors.danger[500]} />
+                    <Ionicons name="trash" size={18} color={colors.danger[600]} />
                   </Pressable>
                 }
               />
@@ -335,6 +348,15 @@ export default function ElderDetailScreen() {
           ))}
         </Card>
       )}
+
+      <TimePickerModal
+        visible={pickingTime}
+        title={t("elder.pickTimeTitle")}
+        value={undefined}
+        confirmLabel={t("elder.med.addTime")}
+        onConfirm={addTime}
+        onClose={() => setPickingTime(false)}
+      />
     </ScreenContainer>
   );
 }

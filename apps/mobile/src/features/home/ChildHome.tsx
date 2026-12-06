@@ -35,6 +35,9 @@ import { isTaskAvailable } from "@/features/parental/taskCompletion";
 import { storage } from "@/lib/storage";
 import { SHIELD_SETUP_DONE_KEY } from "../../../app/protection-setup";
 import { ProtectionStatusCard } from "@/features/protection/ProtectionStatusCard";
+import { diagnosticar } from "@/features/protection/diagnostics";
+import { childSetupSeenKey, pendingSteps } from "@/features/childSetup/setupRules";
+import { ensureDisclosure, isDisclosureAccepted } from "@/features/disclosure/disclosureStore";
 
 const EXTRA_TIME_OPTIONS = [15, 30, 60];
 const HEARTBEAT_INTERVAL_MS = 60_000;
@@ -110,7 +113,7 @@ export function ChildHome() {
     // Report installed apps once on open so the guardian's list stays current.
     reportInstalledApps();
     const timer = setInterval(tick, HEARTBEAT_INTERVAL_MS);
-    getCurrentPosition().then((coords) => {
+    getCurrentPosition({ prompt: false }).then((coords) => {
       if (!coords) return;
       reportLocation.mutate({
         latitude: coords.latitude,
@@ -129,6 +132,44 @@ export function ChildHome() {
     setShieldSetupDone(false);
     void storage.getItem(SHIELD_SETUP_DONE_KEY).then((v) => setShieldSetupDone(v === "1"));
   }, []);
+
+  // Primeira abertura neste aparelho: leva ao assistente de configuracao (uma
+  // permissao por tela) em vez de deixar o muro de pendencias do cartao como
+  // unica orientacao. Abre UMA vez; depois o caminho de volta e o botao do
+  // cartao de protecao.
+  //
+  // Nas aberturas seguintes, so um caso pede atencao aqui: acesso de uso ligado
+  // ANTES da divulgacao existir. Sem o aceite, tempo por app e lista de apps nao
+  // saem do aparelho (ver enforcement.ts); mostrar a divulgacao e a unica coisa
+  // que os destrava.
+  useEffect(() => {
+    const userId = session?.userId;
+    if (Platform.OS !== "android" || useMocks || !userId) return;
+    let cancelled = false;
+    void (async () => {
+      try {
+        const seen = (await storage.getItem(childSetupSeenKey(userId))) === "1";
+        if (cancelled) return;
+        if (!seen) {
+          const d = await diagnosticar({ modoCrianca: true });
+          if (cancelled || d.nivel === "offline") return;
+          if (pendingSteps(d.problemas.map((p) => p.id)).length > 0) {
+            router.push("/child-setup" as never);
+            return;
+          }
+          await storage.setItem(childSetupSeenKey(userId), "1");
+        }
+        if (isUsageAccessEnabled() && !(await isDisclosureAccepted("usageAccess"))) {
+          if (await ensureDisclosure("usageAccess")) void reportInstalledApps();
+        }
+      } catch {
+        /* cortesia de primeira abertura: nunca derruba a home */
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [session?.userId]);
 
   const allowance = (status?.dailyLimitMinutes ?? 0) + (status?.extraMinutesToday ?? 0);
   // Best of both: server-confirmed usage vs. what UsageStats says right now —
@@ -343,6 +384,19 @@ export function ChildHome() {
           </Pressable>
         </Pressable>
       </Modal>
+
+      {/* E8 / ECA Digital art. 17 e 19: o aviso do que o responsavel ve fica
+          sempre a um toque (alem de abrir sozinho no primeiro uso). */}
+      <Pressable
+        accessibilityRole="link"
+        onPress={() => router.push("/child-notice" as never)}
+        className="mt-5 flex-row items-center justify-center gap-2 py-3 active:opacity-70"
+      >
+        <Ionicons name="eye" size={16} color={colors.brand[500]} />
+        <Text variant="label" color="brand">
+          {t("childNotice.link")}
+        </Text>
+      </Pressable>
     </ScreenContainer>
   );
 }

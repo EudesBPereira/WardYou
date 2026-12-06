@@ -1,9 +1,11 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { View, Pressable, ActivityIndicator, Alert } from "react-native";
 import { router } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { Ionicons } from "@expo/vector-icons";
-import { ScreenContainer, Card, Text } from "@/components/ui";
+import { ScreenContainer, Card, Text, TypeScaleProvider } from "@/components/ui";
+import { ElderSos } from "@/features/elder/ElderSos";
+import { isDoseLate } from "@/features/elder/medLogic";
 import { ProfileButton } from "@/components/ProfileButton";
 import { colors } from "@/theme";
 import { useMocks } from "@/lib/env";
@@ -29,10 +31,18 @@ export function ElderHome() {
   const markTaken = useMarkTaken();
   const reportLocation = useReportLocation();
 
+  // Relogio da tela: a lista nao muda sozinha quando passa o horario do remedio,
+  // entao um tique por minuto reavalia "atrasado" sem depender de refetch.
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const id = setInterval(() => setNow(new Date()), 60_000);
+    return () => clearInterval(id);
+  }, []);
+
   // Best-effort position report so caregivers see the elder on the family map.
   useEffect(() => {
     if (useMocks) return;
-    getCurrentPosition().then((coords) => {
+    getCurrentPosition({ prompt: false }).then((coords) => {
       if (!coords) return;
       reportLocation.mutate({
         latitude: coords.latitude,
@@ -55,9 +65,14 @@ export function ElderHome() {
         taken: adherence.some((a) => a.medicationId === m.id && a.time === time),
       })),
     )
+    .map((d) => ({ ...d, late: isDoseLate(d.time, d.taken, now) }))
     .sort((a, b) => a.time.localeCompare(b.time));
+  const lateMeds = todayMeds.filter((m) => m.late);
 
   return (
+    // Escala tipografica idoso (corpo 20, titulos 26, minimo 16) -- todo Text
+    // daqui para dentro herda, sem tocar nos componentes.
+    <TypeScaleProvider scale="elder">
     <ScreenContainer>
       <View className="flex-row items-center justify-between py-2">
         <View className="flex-1">
@@ -66,21 +81,23 @@ export function ElderHome() {
         <ProfileButton />
       </View>
 
-      {/* Big SOS */}
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={t("elderHome.sosTitle")}
-        onPress={() => router.navigate("/sos" as never)}
-        className="mt-2 items-center gap-3 rounded-3xl bg-danger-500 py-10 active:bg-danger-600"
-      >
-        <Ionicons name="warning" size={56} color="#FFFFFF" />
-        <Text variant="h2" color="inverse">
-          {t("elderHome.sosTitle")}
-        </Text>
-        <Text variant="body" color="inverse" className="opacity-90">
-          {t("elderHome.sosBody")}
-        </Text>
-      </Pressable>
+      {/* Remedio atrasado: primeiro, antes de qualquer outra coisa da tela. */}
+      {lateMeds.length > 0 ? (
+        <Card className="mt-2 flex-row items-center gap-3 border border-danger-500/40 bg-danger-50">
+          <Ionicons name="alarm" size={32} color={colors.danger[600]} />
+          <View className="flex-1">
+            <Text variant="title" color="danger">
+              {t("elderHome.lateTitle", { count: lateMeds.length })}
+            </Text>
+            <Text variant="body" color="muted">
+              {t("elderHome.lateBody", { name: lateMeds[0].name, time: lateMeds[0].time })}
+            </Text>
+          </View>
+        </Card>
+      ) : null}
+
+      {/* SOS direto: o mesmo HoldButton da aba SOS (segurar), sem trocar de tela. */}
+      <ElderSos />
 
       {/* Daily check-in — a single tap to tell caregivers "I'm okay today". */}
       <Card
@@ -126,8 +143,8 @@ export function ElderHome() {
             <View key={med.id}>
               {i > 0 ? <View className="h-px bg-border" /> : null}
               <View className="flex-row items-center gap-3 py-4">
-                <View className={`h-12 w-12 items-center justify-center rounded-2xl ${med.taken ? "bg-safe-50" : "bg-brand-50"}`}>
-                  <Text variant="label" color={med.taken ? "safe" : "brand"}>
+                <View className={`h-14 min-w-[64px] items-center justify-center rounded-2xl px-2 ${med.taken ? "bg-safe-50" : med.late ? "bg-danger-50" : "bg-brand-50"}`}>
+                  <Text variant="label" color={med.taken ? "safe" : med.late ? "danger" : "brand"}>
                     {med.time}
                   </Text>
                 </View>
@@ -136,10 +153,15 @@ export function ElderHome() {
                   <Text variant="body" color="muted">
                     {med.taken ? t("elderHome.medTaken") : med.dosage ?? ""}
                   </Text>
+                  {med.late ? (
+                    <Text variant="label" color="danger">
+                      {t("elderHome.medLate")}
+                    </Text>
+                  ) : null}
                 </View>
                 {/* One big tap: "tomei" — logs adherence for the caregiver. */}
                 {med.taken ? (
-                  <Ionicons name="checkmark-circle" size={30} color={colors.safe[600]} />
+                  <Ionicons name="checkmark-circle" size={34} color={colors.safe[700]} />
                 ) : (
                   <Pressable
                     accessibilityRole="button"
@@ -151,9 +173,11 @@ export function ElderHome() {
                         { onError: () => Alert.alert(t("elderHome.medsTitle"), t("common.genericError")) },
                       )
                     }
-                    className="rounded-2xl bg-safe-500 px-5 py-3 active:opacity-80"
+                    // safe-700 + texto branco = 5.9:1 (o safe-500 antigo dava 2.6:1).
+                    // 56 dp de altura minima: botao de idoso.
+                    className="min-h-[56px] min-w-[96px] items-center justify-center rounded-2xl bg-safe-700 px-5 py-3 active:bg-safe-800"
                   >
-                    <Text variant="label" color="inverse">
+                    <Text variant="body-strong" color="inverse">
                       {t("elderHome.medTake")}
                     </Text>
                   </Pressable>
@@ -165,7 +189,7 @@ export function ElderHome() {
       )}
 
       {/* My family */}
-      <Card onPress={() => router.navigate("/family" as never)} className="mt-6 flex-row items-center gap-3 py-5">
+      <Card onPress={() => router.navigate("/elder/my-family" as never)} className="mt-6 flex-row items-center gap-3 py-5">
         <View className="h-12 w-12 items-center justify-center rounded-2xl bg-brand-50">
           <Ionicons name="people" size={24} color={colors.brand[500]} />
         </View>
@@ -178,5 +202,6 @@ export function ElderHome() {
         <Ionicons name="chevron-forward" size={20} color={colors["ink-subtle"]} />
       </Card>
     </ScreenContainer>
+    </TypeScaleProvider>
   );
 }

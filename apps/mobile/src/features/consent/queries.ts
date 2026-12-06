@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMocks } from "@/lib/env";
 import { apiClient } from "@/services/api/client";
 import { useSession } from "@/stores/session";
+import { CONSENT_TEXT_VERSION } from "@/lib/legal";
 
 export type ConsentTypeName =
   | "LocationSharing"
@@ -11,7 +12,9 @@ export type ConsentTypeName =
   | "DeviceStatus"
   | "BatteryStatus"
   | "PreciseLocation"
-  | "SosReceive";
+  | "SosReceive"
+  /** Dados de saude (remedios/adesao) -- so o PROPRIO idoso concede (K3, tipo 9). */
+  | "HealthData";
 
 // Only the consents that actually gate behaviour in the current backend are
 // surfaced. LocationSharing (map/device visibility) + BatteryStatus (battery on
@@ -26,6 +29,9 @@ export const CONSENT_TYPES: ConsentTypeName[] = [
   "DataAccess",
 ];
 
+/** Consentimentos que o IDOSO ve na tela dele (D6): localizacao propria + saude. */
+export const ELDER_CONSENT_TYPES: ConsentTypeName[] = ["LocationSharing", "HealthData"];
+
 export interface ConsentDto {
   id: string;
   type: ConsentTypeName;
@@ -35,7 +41,8 @@ export interface ConsentDto {
   revokedAt: string | null;
 }
 
-const CONSENT_VERSION = "1.0";
+/** Versao do texto aceito (gravada em `user_consents.Version`). */
+const CONSENT_VERSION = CONSENT_TEXT_VERSION;
 
 async function fetchConsents(): Promise<ConsentDto[]> {
   if (useMocks) return [];
@@ -68,7 +75,9 @@ export function useSetConsent() {
   });
 }
 
-// ── Family consents (admin grants on behalf of a member) ──────────────────
+// ── Family consents (so CRIANCA: o responsavel concede/revoga em nome dela) ──
+// D4: para adulto (membro, responsavel, idoso) ninguem consente por ele -- a API
+// responde 403 ADULT_OWN_CONSENT_REQUIRED. O adulto liga o proprio compartilhamento.
 export interface FamilyConsentDto {
   id: string;
   type: ConsentTypeName;
@@ -90,6 +99,19 @@ export function useGrantFamilyConsent(familyId: string) {
   return useMutation({
     mutationFn: ({ userId, type }: { userId: string; type: ConsentTypeName }) =>
       apiClient.post(`/api/v1/families/${familyId}/members/${userId}/consent`, { type, version: CONSENT_VERSION }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["family-consents", familyId] });
+      qc.invalidateQueries({ queryKey: ["family", "map"] });
+    },
+  });
+}
+
+/** Revoga um consentimento familiar (admin: qualquer um; guardian: so os que concedeu). */
+export function useRevokeFamilyConsent(familyId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ userId, type }: { userId: string; type: ConsentTypeName }) =>
+      apiClient.post(`/api/v1/families/${familyId}/members/${userId}/consent/${type}/revoke`),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["family-consents", familyId] });
       qc.invalidateQueries({ queryKey: ["family", "map"] });

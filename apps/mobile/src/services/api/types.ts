@@ -13,6 +13,9 @@ export interface RegisterRequest {
   phoneNumber?: string;
   password: string;
   confirmPassword: string;
+  /** Versao dos Termos/Politica aceitos (K1). Ver TERMS_VERSION em lib/legal. */
+  acceptedTermsVersion: string;
+  birthYear?: number;
 }
 
 export interface AuthResponse {
@@ -24,6 +27,8 @@ export interface AuthResponse {
   accessTokenExpiresAt: string;
   refreshTokenExpiresAt: string;
   avatarUrl?: string | null;
+  /** So no cadastro quando `birthYear` foi enviado: true = menor de 18 pela declaracao. */
+  isMinor?: boolean;
 }
 
 export interface RefreshTokenRequest {
@@ -186,12 +191,23 @@ export interface SosEventDto {
   triggeredAt: string;
   latitude?: number | null;
   longitude?: number | null;
+  /** Para quantas pessoas o alerta saiu (servidor). Opcional: o cliente so
+   *  afirma "Enviado para N" quando sabe — ver sentRecipientCount. */
+  recipientCount?: number | null;
+  /** Quem confirmou que esta indo (opcional, servidor). */
+  acknowledgedAt?: string | null;
+  acknowledgedByUserId?: string | null;
+  acknowledgedByName?: string | null;
 }
 
 /** Um SOS acionado por OUTRO membro da família — ver useIncomingSos. */
 export interface IncomingSosDto extends SosEventDto {
   triggeredByName: string | null;
   acknowledgedAt: string | null;
+  /** Opcionais — o card so mostra o que vier: Ligar exige telefone no perfil. */
+  triggeredByUserId?: string | null;
+  triggeredByPhone?: string | null;
+  batteryLevel?: number | null;
 }
 
 
@@ -200,6 +216,8 @@ export interface TriggerSosRequest {
   latitude?: number;
   longitude?: number;
   sendLocation: boolean;
+  /** 0..100; sem ele o servidor usa a bateria do ultimo ponto do aparelho. */
+  batteryLevel?: number;
 }
 
 // ---- Location ----

@@ -1,6 +1,7 @@
 import { type ReactNode } from "react";
 import { View, Pressable } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/cn";
 import { colors } from "@/theme";
 import { Text } from "./Text";
@@ -20,15 +21,16 @@ export function ScreenHeader({
   action,
   className,
 }: ScreenHeaderProps) {
+  const { t } = useTranslation();
   return (
     <View className={cn("flex-row items-center gap-3 py-3", className)}>
       {onBack ? (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Back"
+          accessibilityLabel={t("common.back")}
           onPress={onBack}
-          hitSlop={8}
-          className="h-10 w-10 items-center justify-center rounded-full bg-surface active:bg-surface-alt"
+          hitSlop={6}
+          className="h-11 w-11 items-center justify-center rounded-full bg-surface active:bg-surface-alt"
         >
           <Ionicons name="chevron-back" size={22} color={colors.ink} />
         </Pressable>

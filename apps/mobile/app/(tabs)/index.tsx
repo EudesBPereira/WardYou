@@ -22,6 +22,7 @@ import { ChildHome } from "@/features/home/ChildHome";
 import { ProtectionStatusCard } from "@/features/protection/ProtectionStatusCard";
 import { ElderHome } from "@/features/home/ElderHome";
 import { ProfileButton } from "@/components/ProfileButton";
+import { HomeTop } from "@/features/home/HomeTop";
 
 /** Report this device's position on open so the family map / trip companion and
  *  presence stay fresh. Best-effort; skipped in mock mode. */
@@ -30,7 +31,7 @@ function useReportLocationOnOpen() {
   useEffect(() => {
     if (useMocks) return;
     let cancelled = false;
-    getCurrentPosition().then((coords) => {
+    getCurrentPosition({ prompt: false }).then((coords) => {
       if (cancelled || !coords) return;
       reportLocation.mutate({
         latitude: coords.latitude,
@@ -109,9 +110,6 @@ function AdultHome({ canApprove, hasFamily }: { canApprove: boolean; hasFamily: 
   const members = allMembers.filter((m) => m.membershipStatus === "active");
   const pending = allMembers.filter((m) => m.membershipStatus === "pending");
 
-  const sharing = members.filter((m) => m.status !== "offline").length;
-  const hasAlert = members.some((m) => m.status === "alert");
-
   const markers: MapMarker[] = members
     .filter((m) => m.latitude !== null && m.longitude !== null)
     .map((m) => ({
@@ -139,6 +137,11 @@ function AdultHome({ canApprove, hasFamily }: { canApprove: boolean; hasFamily: 
           jeito — o pai deixa de ver a familia e de receber alerta de SOS. */}
       <ProtectionStatusCard modoCrianca={false} />
 
+      {/* Hero = PIOR estado real da familia (SOS -> crianca sem protecao -> sem
+          sinal -> ok), mais "Primeiros passos" e "Aguardando voce". Nunca mais
+          "Todos seguros" incondicional. */}
+      <HomeTop canApprove={canApprove} hasFamily={hasFamily} allMembers={allMembers} />
+
       {/* Pending join requests — only admins/guardians can act on them. The
           approval lives in the Família tab, so nudge them there. */}
       {canApprove && pending.length > 0 ? (
@@ -159,33 +162,6 @@ function AdultHome({ canApprove, hasFamily }: { canApprove: boolean; hasFamily: 
           <Ionicons name="chevron-forward" size={20} color={colors["ink-subtle"]} />
         </Card>
       ) : null}
-
-      {/* Family status hero */}
-      <Card tone={hasAlert ? "surface" : "brand"} className="mt-2 gap-3">
-        <View className="flex-row items-center gap-3">
-          <View
-            className={`h-12 w-12 items-center justify-center rounded-2xl ${hasAlert ? "bg-danger-50" : "bg-white/15"}`}
-          >
-            <Ionicons
-              name={hasAlert ? "alert-circle" : "shield-checkmark"}
-              size={26}
-              color={hasAlert ? colors.danger[500] : "#FFFFFF"}
-            />
-          </View>
-          <View className="flex-1">
-            <Text variant="title" color={hasAlert ? "default" : "inverse"}>
-              {hasAlert ? t("family.title") : t("home.statusTitle")}
-            </Text>
-            <Text
-              variant="caption"
-              color={hasAlert ? "muted" : "inverse"}
-              className={hasAlert ? "" : "opacity-90"}
-            >
-              {t("home.statusSubtitle", { count: sharing })}
-            </Text>
-          </View>
-        </View>
-      </Card>
 
       {/* Family map + members — both are meaningless before a family exists:
           with none, they render as two hollow sections ("no locations shared",

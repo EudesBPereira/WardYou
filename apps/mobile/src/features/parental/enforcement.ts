@@ -2,6 +2,7 @@ import { Platform } from "react-native";
 import { apiClient } from "@/services/api/client";
 import { storage } from "@/lib/storage";
 import * as AppBlock from "@modules/app-block";
+import { isDisclosureAccepted } from "@/features/disclosure/disclosureStore";
 import type { PolicyDto, AppRuleDto, SleepDto, BlockDto } from "./queries";
 import { computeEnforcementState, pauseDeadlineMillis, WARDYOU_PACKAGE } from "./enforcementLogic";
 
@@ -57,6 +58,10 @@ function localDateString(d = new Date()): string {
  */
 export async function reportUsage(childUserId: string): Promise<void> {
   if (Platform.OS !== "android" || !AppBlock.hasUsageAccess()) return;
+  // Tempo por app sai do aparelho: so apos a divulgacao `usageAccess` aceita.
+  // Aparelhos que ja tinham o acesso de uso antes da divulgacao existir a veem
+  // na proxima abertura da home (ChildHome) e voltam a reportar ao aceitar.
+  if (!(await isDisclosureAccepted("usageAccess"))) return;
   try {
     const deviceId = await storage.getItem(`wardyou_push_device_${childUserId}`);
     if (!deviceId) return; // no registered device yet → nothing to attribute usage to
@@ -159,6 +164,10 @@ export async function syncEnforcement(childUserId: string, remainingMinutes: num
  */
 export async function reportInstalledApps(): Promise<void> {
   if (Platform.OS !== "android") return;
+  // A lista de apps instalados SAI do aparelho (para o responsavel): so envia
+  // depois de a divulgacao `usageAccess` (que cobre a lista e o tempo por app)
+  // ter sido aceita na versao atual do texto -- Play, GP-22.
+  if (!(await isDisclosureAccepted("usageAccess"))) return;
   try {
     const apps = AppBlock.getInstalledApps().map((a) => ({ packageName: a.packageName, label: a.label }));
     if (apps.length === 0) return;

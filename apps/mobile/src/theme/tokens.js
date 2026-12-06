@@ -12,8 +12,11 @@ const colors = {
 
   // Text / ink on light surfaces
   ink: "#0B1F33",
-  "ink-muted": "#5A6B7B",
-  "ink-subtle": "#8A99A6",
+  // Contraste WCAG medido (ver docs/launch/impl/B4.md): ink-muted 6.0:1 e
+  // ink-subtle 4.6:1 sobre surface-alt, o pior fundo de texto. O ink-subtle
+  // antigo (#8A99A6) dava 2.5:1 e reprovava como texto.
+  "ink-muted": "#4F6070",
+  "ink-subtle": "#5C6D7D",
   "ink-inverse": "#FFFFFF",
 
   // Brand — WardYou blue (matches the shipped logo/icon exactly; sampled from
@@ -67,7 +70,9 @@ const colors = {
     100: "#FCEFCC",
     300: "#F6CE63",
     500: "#E9930A",
-    700: "#B36E05",
+    // 700 e a cor de TEXTO/icone de aviso: escurecido de #B36E05 (3.6:1 sobre
+    // warning-100) para 4.6:1. warning-500 fica para fundos e marcas.
+    700: "#995E03",
     DEFAULT: "#E9930A",
   },
 
