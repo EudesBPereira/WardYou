@@ -3,6 +3,8 @@ import cors from "@fastify/cors";
 import jwt from "@fastify/jwt";
 import { ZodError } from "zod";
 import { redactUrl } from "./lib/logRedact.js";
+import { isRevokedUser } from "./lib/revokedUsers.js";
+import { trustProxyHops } from "./lib/clientAccess.js";
 import { env } from "./env.js";
 import { AppError } from "./lib/errors.js";
 import { registerHealthRoutes } from "./routes/health.js";
@@ -26,6 +28,12 @@ import { registerContactRoutes } from "./routes/contact.js";
 
 async function main() {
   const app = Fastify({
+    // IP do cliente atras do ingress do Container Apps (registro de acesso do
+    // Marco Civil + evidencia de consentimento). Sem isto `request.ip` e o IP do
+    // proxy. Funcao de saltos, nao `true`: `true` confiaria no X-Forwarded-For
+    // inteiro e deixaria o cliente escolher o proprio IP. (Fastify >= 5.12 nao
+    // aceita mais `trustProxy: <numero>` — falha fechado — daí a funcao.)
+    trustProxy: trustProxyHops(env.TRUST_PROXY_HOPS),
     logger: {
       serializers: {
         // O log padrao grava a URL INTEIRA, query string incluida: o link de
@@ -80,7 +88,11 @@ async function main() {
     try {
       await request.jwtVerify();
     } catch {
-      reply.code(401).send({ message: "Unauthorized" });
+      return reply.code(401).send({ message: "Unauthorized" });
+    }
+    // Conta excluida: o access token (15 min) ainda e valido criptograficamente.
+    if (isRevokedUser(request.user.sub)) {
+      return reply.code(401).send({ message: "Unauthorized" });
     }
   });
 
@@ -127,7 +139,8 @@ async function main() {
     app.server,
     (token) => {
       try {
-        return app.jwt.verify<{ sub: string }>(token);
+        const payload = app.jwt.verify<{ sub: string }>(token);
+        return isRevokedUser(payload.sub) ? null : payload;
       } catch {
         return null;
       }

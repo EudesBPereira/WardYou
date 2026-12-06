@@ -29,7 +29,7 @@ async function registerAndLogin(tag) {
   const password = "E2e!Trip12345";
   const reg = await api("/api/v1/auth/register", {
     method: "POST",
-    body: { fullName: `E2E Trip ${tag}`, email, password, confirmPassword: password },
+    body: { fullName: `E2E Trip ${tag}`, email, password, confirmPassword: password, acceptedTermsVersion: "e2e" },
   });
   if (reg.status !== 200 && reg.status !== 201) throw new Error(`register ${tag}: ${reg.status} ${JSON.stringify(reg.json)}`);
   return { email, userId: reg.json.userId, token: reg.json.accessToken };
@@ -56,7 +56,7 @@ check("PUT update denied for non-creator", updB.status === 403);
 const inv = await api(`/api/v1/travels/${tripId}/invites`, { method: "POST", token: a.token });
 check("create invite", inv.status === 201 && !!inv.json.inviteCode);
 const acc = await api(`/api/v1/travels/invites/${inv.json.inviteCode}/accept`, {
-  method: "POST", token: b.token, body: { shareLiveLocation: false },
+  method: "POST", token: b.token, body: { shareLiveLocation: false, consent: true },
 });
 check("B accepts invite (no live share)", acc.status === 200 && acc.json.memberCount === 2);
 

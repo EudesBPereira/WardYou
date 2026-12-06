@@ -36,6 +36,11 @@ const schema = z.object({
   // unset, the reset link is logged instead of sent (dev fallback).
   ACS_CONNECTION_STRING: z.string().optional(),
   MAIL_FROM: z.string().optional(),
+  // Quantos proxies confiaveis ha entre o cliente e a API (Fastify `trustProxy`).
+  // Container Apps: o ingress (Envoy) e 1 salto. Com Front Door/WAF na frente, 2.
+  // Errar para MAIS aceita IP forjado no X-Forwarded-For; para MENOS grava o IP do
+  // proxy. 0 = nao confia em nenhum cabecalho (dev local sem proxy).
+  TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(5).default(1),
 });
 
 export const env = schema.parse(process.env);

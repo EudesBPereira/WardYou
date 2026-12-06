@@ -56,4 +56,18 @@ export async function registerConsentRoutes(app: FastifyInstance) {
       );
     },
   );
+
+  // POST /api/v1/families/:id/members/:userId/consent/:type/revoke — revoke a family
+  // consent (admin: any; guardian: only the ones they granted).
+  app.post<{ Params: { id: string; userId: string; type: string } }>(
+    "/families/:id/members/:userId/consent/:type/revoke",
+    { preHandler: app.authenticate },
+    async (request) =>
+      consentService.revokeFamilyConsent(
+        request.user.sub,
+        request.params.id,
+        request.params.userId,
+        request.params.type,
+      ),
+  );
 }

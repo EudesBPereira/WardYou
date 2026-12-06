@@ -6,19 +6,13 @@ import { writeAudit } from "./auditService.js";
 import { emitToUser, emitToUsers, joinUserToFamilyRoom, removeUserFromFamilyRoom } from "../realtime.js";
 import { pushToUser, pushToUsers } from "./pushService.js";
 import { inviteCodeFailures } from "../lib/rateLimit.js";
+import { CONSENT_TYPE } from "../lib/consentTypes.js";
+import { decodeInviteRole, inviteRolePrefix } from "../lib/inviteRole.js";
+import { getDeclaredBirthYear, isMinorByBirthYear } from "../lib/declaredAge.js";
 
-// Family member enums (ints in the DB, legacy EF values).
-export const ROLE = { admin: 0, guardian: 1, member: 2, child: 3, elder: 4, dependent: 5 } as const;
-export const ROLE_NAMES: Record<number, keyof typeof ROLE> = {
-  0: "admin",
-  1: "guardian",
-  2: "member",
-  3: "child",
-  4: "elder",
-  5: "dependent",
-};
-export const STATUS = { pendingInvite: 0, active: 1, disabled: 2 } as const;
-export const LINK_TYPE = { accountLinked: 1, managedProfile: 2, pendingInvite: 3 } as const;
+// Family member enums (ints in the DB, legacy EF values) -- em familyRoles.ts.
+import { ROLE, ROLE_NAMES, STATUS, LINK_TYPE } from "./familyRoles.js";
+export { ROLE, ROLE_NAMES, STATUS, LINK_TYPE };
 
 /**
  * Ha quanto tempo atras um sinal ainda conta como "online".
@@ -37,6 +31,8 @@ export const LINK_TYPE = { accountLinked: 1, managedProfile: 2, pendingInvite: 3
  */
 const ONLINE_WINDOW_MS = 15 * 60_000;
 const LOW_BATTERY = 15;
+/** Papeis de adulto autonomo (o idoso tambem e adulto: consente por si -- D6). */
+const ADULT_ROLES = new Set<number>([ROLE.admin, ROLE.guardian, ROLE.member, ROLE.elder]);
 const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 /** Base do link de convite. Antes era fixa em `https://app.wardyou.com/join`,
  *  dominio que NAO tem DNS — todo convite compartilhado levava a lugar nenhum.
@@ -117,9 +113,10 @@ async function uniqueFamilyInviteCode(): Promise<string> {
   throw new AppError("CodeGenerationFailed", "Não foi possível gerar um código de convite.", 500);
 }
 
-async function uniqueInvitationCode(): Promise<string> {
+async function uniqueInvitationCode(role?: number): Promise<string> {
   for (let i = 0; i < 20; i++) {
-    const code = randomCode(10);
+    // Convite com papel: 1 caractere de papel + 10 aleatorios (ver lib/inviteRole.ts).
+    const code = inviteRolePrefix(role) + randomCode(10);
     const taken = await prisma.family_invites.findFirst({ where: { InviteCode: code }, select: { Id: true } });
     if (!taken) return code;
   }
@@ -242,14 +239,25 @@ export async function getFamily(userId: string, familyId: string) {
 }
 
 /** Reuse the latest active, unused, unexpired invite or create one. */
-export async function getOrCreateInvite(userId: string, familyId: string, email?: string) {
+export async function getOrCreateInvite(userId: string, familyId: string, email?: string, role?: string) {
   await requireAdmin(familyId, userId);
-  const existing = await prisma.family_invites.findFirst({
+  // K8: convite com papel. So papeis "convidaveis" (nao se convida admin).
+  let wantedRole: number | undefined;
+  if (role !== undefined) {
+    wantedRole = roleToInt(role);
+    if (!inviteRolePrefix(wantedRole)) {
+      throw new AppError("ValidationError", "Este papel não pode ser atribuído por convite.", 400);
+    }
+  }
+  const candidates = await prisma.family_invites.findMany({
     where: { FamilyId: familyId, IsActive: true, IsUsed: false, ExpiresAt: { gt: new Date() } },
     orderBy: { ExpiresAt: "desc" },
   });
-  const invite = existing ?? (await createInviteRow(userId, familyId, email));
+  // Reaproveita so um convite do MESMO papel (ou sem papel, quando nao pediu um).
+  const existing = candidates.find((c) => decodeInviteRole(c.InviteCode) === (wantedRole ?? null));
+  const invite = existing ?? (await createInviteRow(userId, familyId, email, 72, wantedRole));
   return {
+    role: decodeInviteRole(invite.InviteCode) !== null ? ROLE_NAMES[decodeInviteRole(invite.InviteCode)!] : null,
     id: invite.Id,
     familyId: invite.FamilyId,
     email: invite.Email?.trim() || null,
@@ -261,7 +269,7 @@ export async function getOrCreateInvite(userId: string, familyId: string, email?
   };
 }
 
-async function createInviteRow(userId: string, familyId: string, email?: string, expiresInHours = 72) {
+async function createInviteRow(userId: string, familyId: string, email?: string, expiresInHours = 72, role?: number) {
   const now = new Date();
   return prisma.family_invites.create({
     data: {
@@ -269,7 +277,7 @@ async function createInviteRow(userId: string, familyId: string, email?: string,
       FamilyId: familyId,
       CreatedByUserId: userId,
       Email: email?.trim().toLowerCase() || "",
-      InviteCode: await uniqueInvitationCode(),
+      InviteCode: await uniqueInvitationCode(role),
       CreatedAt: now,
       ExpiresAt: new Date(now.getTime() + expiresInHours * 60 * 60_000),
       IsActive: true,
@@ -283,18 +291,13 @@ export async function joinFamily(userId: string, inviteCode: string, role?: stri
   if (!inviteCode?.trim()) throw new AppError("ValidationError", "Informe um código de convite válido.");
 
   inviteCodeFailures.assertAllowed(userId);
-  const requestedRole = roleToInt(role);
-  // A self-service join may only declare a dependent/member role — management
-  // roles (admin/guardian) must be granted by an existing admin, never
-  // self-claimed via an invite code.
-  if (requestedRole === ROLE.admin || requestedRole === ROLE.guardian) {
-    throw new AppError("ValidationError", "Este papel só pode ser concedido por um administrador.", 400);
-  }
+  const bodyRole = roleToInt(role);
   const code = inviteCode.trim().toUpperCase();
 
   // Resolve by generated invite (family_invites) first, then by the family's
   // permanent invite code. Generated invites are single-use + expiring.
   let familyId: string | null = null;
+  let inviteRole: number | null = null;
   const invite = await prisma.family_invites.findFirst({ where: { InviteCode: code, IsActive: true } });
   if (invite) {
     if (invite.IsUsed || invite.ExpiresAt <= new Date()) {
@@ -304,6 +307,7 @@ export async function joinFamily(userId: string, inviteCode: string, role?: stri
       throw new AppError("InvalidInvitation", "O convite informado não pertence a este usuário.", 403);
     }
     familyId = invite.FamilyId;
+    inviteRole = decodeInviteRole(invite.InviteCode);
   } else {
     const family = await prisma.families.findFirst({ where: { InviteCode: code }, select: { Id: true } });
     if (!family) {
@@ -312,6 +316,15 @@ export async function joinFamily(userId: string, inviteCode: string, role?: stri
       throw new AppError("FamilyNotFound", "Nenhuma família foi encontrada para o código informado.", 404);
     }
     familyId = family.Id;
+  }
+
+  // K8: o papel que o admin escolheu ao emitir o convite vence o do corpo da
+  // requisicao. Sem papel no convite, vale o declarado — mas um self-service join
+  // so pode declarar dependent/member/child/elder: admin/guardian so quem ja e
+  // admin concede (convite emitido por ele, ou aprovacao), nunca por auto-declaracao.
+  const requestedRole = inviteRole ?? bodyRole;
+  if (inviteRole === null && (requestedRole === ROLE.admin || requestedRole === ROLE.guardian)) {
+    throw new AppError("ValidationError", "Este papel só pode ser concedido por um administrador.", 400);
   }
 
   const existing = await prisma.family_members.findFirst({ where: { FamilyId: familyId, UserId: user.Id } });
@@ -384,7 +397,13 @@ async function memberForAdmin(familyId: string, memberId: string, adminUserId: s
  * role at approval time — this is the moment the app experience for that
  * person is decided (child mode, elder mode, guardian, member).
  */
-export async function approveMember(adminUserId: string, familyId: string, memberId: string, role?: string) {
+export async function approveMember(
+  adminUserId: string,
+  familyId: string,
+  memberId: string,
+  role?: string,
+  opts: { parentalConsent?: { textVersion: string }; ip?: string } = {},
+) {
   const member = await memberForAdmin(familyId, memberId, adminUserId);
   if (!member.UserId) {
     throw new AppError("ValidationError", "Perfis gerenciados sem conta vinculada não precisam de aprovação.", 400);
@@ -392,6 +411,22 @@ export async function approveMember(adminUserId: string, familyId: string, membe
   const requestedRole = role !== undefined ? roleToInt(role) : undefined;
   if (requestedRole === ROLE.admin) {
     throw new AppError("ValidationError", "Não é possível aprovar um membro como administrador.", 400);
+  }
+  // K2: o papel FINAL e o escolhido na aprovacao ou, sem escolha, o pretendido
+  // (convite com papel / pedido). Crianca -- ou quem declarou ser menor de 18 no
+  // cadastro, em qualquer papel -- so entra com consentimento parental ESPECIFICO,
+  // com a versao do texto gravada (ECA Digital / LGPD art. 14).
+  const finalRole = requestedRole ?? member.Role;
+  // Re-aprovar quem JA e ativo nao e atalho para trocar o papel de um adulto.
+  assertActiveRoleChangeAllowed(member, finalRole);
+  const declaredMinor = isMinorByBirthYear(await getDeclaredBirthYear(member.UserId));
+  const textVersion = opts.parentalConsent?.textVersion?.trim();
+  if ((finalRole === ROLE.child || declaredMinor) && !textVersion) {
+    throw new AppError(
+      "PARENTAL_CONSENT_REQUIRED",
+      "Para aprovar uma criança é preciso registrar o consentimento parental.",
+      400,
+    );
   }
   const updated = await prisma.family_members.update({
     where: { Id: member.Id },
@@ -406,6 +441,18 @@ export async function approveMember(adminUserId: string, familyId: string, membe
   // The approved member's own device is likely sitting on the "pending approval"
   // screen (or the onboarding one) — nudge it to refetch /profile/me so it flips
   // into the right mode immediately instead of waiting for a restart.
+  if (updated.UserId && textVersion && (finalRole === ROLE.child || declaredMinor)) {
+    await recordParentalConsent({
+      grantedByUserId: adminUserId,
+      familyId,
+      childUserId: updated.UserId,
+      textVersion,
+      ip: opts.ip,
+      // A localizacao so entra por consentimento parental quando o papel final e
+      // crianca; menor declarado com outro papel segue a regra de adulto (D4).
+      grantLocation: finalRole === ROLE.child,
+    });
+  }
   if (updated.UserId) {
     joinUserToFamilyRoom(updated.UserId, familyId);
     emitToUser(updated.UserId, "MembershipApproved", { familyId });
@@ -416,6 +463,68 @@ export async function approveMember(adminUserId: string, familyId: string, membe
     });
   }
   return mapMember(updated);
+}
+
+/** Ver comentario em setMemberRole. So vale para membro ATIVO com conta (pendente nao tem o que proteger). */
+function assertActiveRoleChangeAllowed(member: { UserId: string | null; Role: number; Status: number }, newRole: number) {
+  if (
+    member.Status === STATUS.active &&
+    member.UserId &&
+    member.Role !== newRole &&
+    ADULT_ROLES.has(member.Role) &&
+    (newRole === ROLE.child || newRole === ROLE.elder || newRole === ROLE.dependent)
+  ) {
+    throw new AppError(
+      "ROLE_CHANGE_NEEDS_MEMBER_CONSENT",
+      "Um adulto ativo só pode virar criança ou idoso se aceitar. Convide novamente com o papel desejado.",
+      409,
+    );
+  }
+}
+
+/**
+ * Grava o consentimento parental (family_consents tipo ParentalConsent, versao do
+ * texto + IP + data/hora) e, para crianca, o LocationSharing familiar que ele
+ * cobre. Escreve direto no prisma: importar o consentService aqui criaria um ciclo
+ * de modulos (ele ja importa deste arquivo).
+ */
+async function recordParentalConsent(p: {
+  grantedByUserId: string;
+  familyId: string;
+  childUserId: string;
+  textVersion: string;
+  ip?: string;
+  grantLocation: boolean;
+}) {
+  const now = new Date();
+  const version = p.textVersion.slice(0, 32);
+  const types = [CONSENT_TYPE.ParentalConsent, ...(p.grantLocation ? [CONSENT_TYPE.LocationSharing] : [])];
+  await prisma.family_consents.updateMany({
+    where: { FamilyId: p.familyId, UserId: p.childUserId, Type: { in: types }, IsActive: true },
+    data: { IsActive: false, RevokedAt: now },
+  });
+  await prisma.family_consents.createMany({
+    data: types.map((type) => ({
+      Id: randomUUID(),
+      FamilyId: p.familyId,
+      UserId: p.childUserId,
+      GrantedByUserId: p.grantedByUserId,
+      Type: type,
+      Version: version,
+      IpAddress: p.ip?.slice(0, 64) ?? null,
+      CreatedAt: now,
+      GrantedAt: now,
+      IsActive: true,
+    })),
+  });
+  await writeAudit({
+    actorUserId: p.grantedByUserId,
+    action: "ConsentGranted",
+    sourceType: "Consent",
+    targetUserId: p.childUserId,
+    familyId: p.familyId,
+    metadata: { type: "ParentalConsent", textVersion: version, scope: "family", locationSharing: p.grantLocation },
+  });
 }
 
 /**
@@ -429,6 +538,11 @@ export async function setMemberRole(adminUserId: string, familyId: string, membe
     throw new AppError("ValidationError", "Aprove o membro antes de alterar o papel.", 400);
   }
   const newRole = roleToInt(role);
+  // Adulto ATIVO nao vira crianca/idoso/dependente por decisao do admin: isso muda
+  // o que os outros podem ver dele (localizacao, saude) e quanto ele e controlado,
+  // entao so ele pode aceitar. Dentro do schema, o caminho e: convite novo com o
+  // papel (K8) -> aprovacao (para crianca, com consentimento parental).
+  assertActiveRoleChangeAllowed(member, newRole);
   if (member.Role === ROLE.admin && newRole !== ROLE.admin) {
     const otherAdmins = await prisma.family_members.count({
       where: { FamilyId: familyId, Role: ROLE.admin, Status: STATUS.active, Id: { not: member.Id } },

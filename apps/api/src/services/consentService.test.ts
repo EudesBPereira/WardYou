@@ -1,6 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { resolveSosOptIns, decideConsent, CONSENT_TYPE } from "./consentService.js";
+import { resolveSosOptIns, decideConsent, decideShareWithFamily, CONSENT_TYPE } from "./consentService.js";
+import { ROLE } from "./familyRoles.js";
+import { decodeInviteRole, inviteRolePrefix, ROLE_INVITE_CODE_LENGTH } from "../lib/inviteRole.js";
+import { isMinorByBirthYear } from "../lib/declaredAge.js";
 
 // Regression coverage for the finding of 2026-09-11: "Receber SOS" (SosReceive)
 // is the one consent type in this file that must default to GRANTED, not
@@ -73,8 +76,17 @@ const AGORA = new Date("2026-09-13T12:00:00Z");
 const LOCATION = CONSENT_TYPE.LocationSharing;
 const DATA_ACCESS = CONSENT_TYPE.DataAccess; // nao e default-on
 
-test("sem nenhuma linha, um tipo default-on vale como concedido", () => {
-  assert.equal(decideConsent([], LOCATION, AGORA), true);
+test("sem nenhuma linha, um tipo default-on (SosReceive) vale como concedido", () => {
+  assert.equal(decideConsent([], CONSENT_TYPE.SosReceive, AGORA), true);
+});
+
+// D4 (2026-12-06): LocationSharing deixou de ser default-on. Adulto liga por escolha.
+test("sem nenhuma linha, LocationSharing NAO vale como concedido (opt-in)", () => {
+  assert.equal(decideConsent([], LOCATION, AGORA), false);
+});
+
+test("HealthData tambem e opt-in: sem linha, negado", () => {
+  assert.equal(decideConsent([], CONSENT_TYPE.HealthData, AGORA), false);
 });
 
 test("sem nenhuma linha, um tipo que NAO e default-on segue negado", () => {
@@ -83,7 +95,7 @@ test("sem nenhuma linha, um tipo que NAO e default-on segue negado", () => {
 
 // O caso que torna o default-on seguro: desligar precisa desligar de verdade.
 test("revogacao explicita vence o default-on", () => {
-  assert.equal(decideConsent([{ IsActive: false, AllowedFromHour: null, AllowedToHour: null }], LOCATION, AGORA), false);
+  assert.equal(decideConsent([{ IsActive: false, AllowedFromHour: null, AllowedToHour: null }], CONSENT_TYPE.SosReceive, AGORA), false);
 });
 
 test("uma linha ativa concede, mesmo em tipo nao default-on", () => {
@@ -106,4 +118,68 @@ test("janela de horario que cruza a meia-noite", () => {
   const janela = [{ IsActive: true, AllowedFromHour: 22, AllowedToHour: 6 }];
   assert.equal(decideConsent(janela, LOCATION, AGORA), false);
   assert.equal(decideConsent(janela, LOCATION, new Date("2026-09-13T02:00:00Z")), true);
+});
+
+// --- decideShareWithFamily (D4): quem pode ver a localizacao de quem -------
+
+test("adulto sem consentimento proprio: ninguem ve, mesmo com consentimento familiar gravado", () => {
+  for (const role of [ROLE.admin, ROLE.guardian, ROLE.member, ROLE.elder]) {
+    assert.equal(decideShareWithFamily({ targetRole: role, userConsent: false, familyConsent: true }), false, String(role));
+  }
+});
+
+test("adulto com consentimento proprio: visivel", () => {
+  assert.equal(decideShareWithFamily({ targetRole: ROLE.member, userConsent: true, familyConsent: false }), true);
+  assert.equal(decideShareWithFamily({ targetRole: ROLE.elder, userConsent: true, familyConsent: false }), true);
+});
+
+test("adulto que revogou (userConsent=false) some para todos, familia nao reabre", () => {
+  assert.equal(decideShareWithFamily({ targetRole: ROLE.guardian, userConsent: false, familyConsent: true }), false);
+});
+
+test("crianca: consentimento parental (familia) basta", () => {
+  assert.equal(decideShareWithFamily({ targetRole: ROLE.child, userConsent: false, familyConsent: true }), true);
+});
+
+test("crianca: consentimento proprio tambem vale; nenhum dos dois, nao", () => {
+  assert.equal(decideShareWithFamily({ targetRole: ROLE.child, userConsent: true, familyConsent: false }), true);
+  assert.equal(decideShareWithFamily({ targetRole: ROLE.child, userConsent: false, familyConsent: false }), false);
+});
+
+test("quem nao e membro ativo (papel null) nunca e exposto", () => {
+  assert.equal(decideShareWithFamily({ targetRole: null, userConsent: true, familyConsent: true }), false);
+});
+
+// --- convite com papel (K8) -------------------------------------------------
+
+test("convite com papel: prefixo + 10 aleatorios decodifica o papel", () => {
+  const code = inviteRolePrefix(ROLE.child) + "ABCDEFGHJK";
+  assert.equal(code.length, ROLE_INVITE_CODE_LENGTH);
+  assert.equal(decodeInviteRole(code), ROLE.child);
+  assert.equal(decodeInviteRole("E" + "ABCDEFGHJK"), ROLE.elder);
+  assert.equal(decodeInviteRole("M" + "ABCDEFGHJK"), ROLE.member);
+  assert.equal(decodeInviteRole("G" + "ABCDEFGHJK"), ROLE.guardian);
+});
+
+test("convite sem papel (10 chars) e o codigo permanente (8) nao carregam papel", () => {
+  assert.equal(decodeInviteRole("CABCDEFGHJ"), null);
+  assert.equal(decodeInviteRole("CABCDEFG"), null);
+});
+
+test("admin nao e um papel de convite", () => {
+  assert.equal(inviteRolePrefix(ROLE.admin), "");
+  assert.equal(inviteRolePrefix(undefined), "");
+});
+
+// --- idade declarada (K1/K2) -----------------------------------------------
+
+test("isMinorByBirthYear: menor de 18 pelo ano civil", () => {
+  const hoje = new Date("2026-12-06T12:00:00Z");
+  assert.equal(isMinorByBirthYear(2012, hoje), true);
+  assert.equal(isMinorByBirthYear(2008, hoje), false); // 18 em 2026
+  assert.equal(isMinorByBirthYear(1990, hoje), false);
+});
+
+test("isMinorByBirthYear: sem declaracao nao inventa idade", () => {
+  assert.equal(isMinorByBirthYear(null), false);
 });

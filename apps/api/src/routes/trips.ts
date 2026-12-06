@@ -5,6 +5,7 @@ import { prisma } from "../db.js";
 import { AppError } from "../lib/errors.js";
 import { emitToUsers } from "../realtime.js";
 import { pushToUsers } from "../services/pushService.js";
+import { writeAudit } from "../services/auditService.js";
 
 const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 // LocationSourceType.Travel (legacy domain enum) — a travel-group broadcast.
@@ -241,6 +242,54 @@ function canViewTripLocation(
   if (member.UserId === viewerId) return true;
   if (!member.ShareLiveLocation) return false;
   return trip.AllowMembersToSeeEachOther || trip.CreatedByUserId === viewerId;
+}
+
+// consent_grants.SourceType / consent_grant_scopes.Scope usados pelo aceite de viagem
+// (sem schema novo: sao ints). Scope reaproveita os numeros do enum de consentimento.
+const CONSENT_GRANT_SOURCE_TRAVEL = 2;
+const TRIP_SCOPE = { liveLocation: 2, battery: 6, sosAlerts: 8 } as const;
+
+/**
+ * Registra o aceite de quem entra na viagem (K7): consent_grants (Subject = quem
+ * entra, GrantedTo = organizador, TravelGroupId) + um scope por coisa que marcou.
+ * Reentrar na mesma viagem substitui o aceite anterior. Expira com a viagem.
+ */
+async function recordTripConsent(
+  userId: string,
+  tripId: string,
+  organizerUserId: string,
+  choices: { shareLiveLocation: boolean; shareBatteryStatus: boolean; receiveSosAlerts: boolean },
+  now: Date,
+) {
+  await prisma.consent_grants.updateMany({
+    where: { SubjectUserId: userId, TravelGroupId: tripId, SourceType: CONSENT_GRANT_SOURCE_TRAVEL, IsActive: true },
+    data: { IsActive: false, RevokedAt: now },
+  });
+  const scopes = [
+    ...(choices.shareLiveLocation ? [TRIP_SCOPE.liveLocation] : []),
+    ...(choices.shareBatteryStatus ? [TRIP_SCOPE.battery] : []),
+    ...(choices.receiveSosAlerts ? [TRIP_SCOPE.sosAlerts] : []),
+  ];
+  const grant = await prisma.consent_grants.create({
+    data: {
+      Id: randomUUID(),
+      SubjectUserId: userId,
+      GrantedToUserId: organizerUserId,
+      TravelGroupId: tripId,
+      SourceType: CONSENT_GRANT_SOURCE_TRAVEL,
+      GrantedAt: now,
+      IsRevocable: true,
+      IsActive: true,
+      consent_grant_scopes: { create: scopes.map((Scope) => ({ Id: randomUUID(), Scope })) },
+    },
+  });
+  await writeAudit({
+    actorUserId: userId,
+    action: "ConsentGranted",
+    sourceType: "Travel",
+    targetUserId: userId,
+    metadata: { type: "TripJoin", travelGroupId: tripId, grantId: grant.Id, scopes },
+  });
 }
 
 async function uniqueInviteCode(): Promise<string> {
@@ -657,8 +706,18 @@ export async function registerTripsRoutes(app: FastifyInstance) {
           shareLiveLocation: z.boolean().default(true),
           shareBatteryStatus: z.boolean().default(true),
           receiveSosAlerts: z.boolean().default(true),
+          // K7: entrar numa viagem e compartilhar posicao com desconhecidos -- exige
+          // aceite explicito neste momento (nao basta o toggle default-true acima).
+          consent: z.boolean().optional(),
         })
         .parse(request.body ?? {});
+      if (body.consent !== true) {
+        throw new AppError(
+          "TRIP_CONSENT_REQUIRED",
+          "Para entrar na viagem, aceite compartilhar sua localização com os participantes.",
+          400,
+        );
+      }
 
       const invite = await prisma.travel_invites.findFirst({ where: { InviteCode: request.params.code } });
       if (!invite) throw new AppError("InviteNotFound", "Convite de viagem não encontrado.", 404);
@@ -687,6 +746,7 @@ export async function registerTripsRoutes(app: FastifyInstance) {
           data: { Id: randomUUID(), TravelGroupId: trip.Id, UserId: userId, ...memberData },
         });
       }
+      await recordTripConsent(userId, trip.Id, trip.CreatedByUserId, body, now);
       if (!invite.IsUsed) {
         await prisma.travel_invites.update({
           where: { Id: invite.Id },

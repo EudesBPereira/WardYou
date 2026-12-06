@@ -29,7 +29,7 @@ async function registerAndLogin(tag) {
   const password = "E2e!Kids12345";
   const reg = await api("/api/v1/auth/register", {
     method: "POST",
-    body: { fullName: `E2E Kids ${tag}`, email, password, confirmPassword: password },
+    body: { fullName: `E2E Kids ${tag}`, email, password, confirmPassword: password, acceptedTermsVersion: "e2e" },
   });
   if (reg.status !== 200 && reg.status !== 201) throw new Error(`register ${tag}: ${reg.status} ${JSON.stringify(reg.json)}`);
   return { email, userId: reg.json.userId, token: reg.json.accessToken };
@@ -64,7 +64,7 @@ const membersList = await api("/api/v1/families/members", { token: admin.token }
 const cRow = membersList.json.find((m) => m.userId === child.userId);
 const eRow = membersList.json.find((m) => m.userId === elder.userId);
 const apprC = await api(`/api/v1/families/${familyId}/members/${cRow.id}/approve`, {
-  method: "POST", token: admin.token, body: { role: "child" },
+  method: "POST", token: admin.token, body: { role: "child", parentalConsent: { textVersion: "e2e" } },
 });
 check("approve as child", apprC.status === 200 && apprC.json.role === "child" && apprC.json.membershipStatus === "active");
 const apprE = await api(`/api/v1/families/${familyId}/members/${eRow.id}/approve`, {

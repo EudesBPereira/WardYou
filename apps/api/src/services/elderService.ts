@@ -6,6 +6,7 @@ import { writeAudit, AUDIT_ACTION } from "./auditService.js";
 import { emitToUsers } from "../realtime.js";
 import { pushToUsers } from "./pushService.js";
 import { localDayStartUtc } from "../lib/localTime.js";
+import { hasHealthConsent } from "./consentService.js";
 
 const MANAGEMENT_ROLES = new Set<number>([ROLE.admin, ROLE.guardian]);
 const ELDER_ROLES = new Set<number>([ROLE.elder, ROLE.member]);
@@ -50,6 +51,21 @@ async function ensureManages(tutorUserId: string, elderUserId: string) {
   }
 }
 
+/**
+ * D6: dados de saude (remedios, adesao) do idoso so passam para o cuidador se o
+ * PROPRIO idoso consentiu (HealthData), no aparelho dele -- LGPD art. 11 (dado
+ * sensivel). Sem o aceite: 403 ELDER_CONSENT_REQUIRED. O idoso sempre acessa o seu.
+ */
+async function ensureHealthConsent(elderUserId: string) {
+  if (!(await hasHealthConsent(elderUserId))) {
+    throw new AppError(
+      "ELDER_CONSENT_REQUIRED",
+      "A pessoa precisa autorizar, no próprio aparelho, o compartilhamento dos dados de saúde.",
+      403,
+    );
+  }
+}
+
 /** Members the caller manages who can have elder care (role elder/member). */
 export async function getElders(userId: string) {
   const managed = await prisma.family_members.findMany({
@@ -80,7 +96,10 @@ export async function getElders(userId: string) {
 }
 
 export async function getMedications(userId: string, elderUserId: string) {
-  if (userId !== elderUserId) await ensureManages(userId, elderUserId);
+  if (userId !== elderUserId) {
+    await ensureManages(userId, elderUserId);
+    await ensureHealthConsent(elderUserId);
+  }
   const items = await prisma.medication_reminders.findMany({
     where: { ElderUserId: elderUserId },
     orderBy: { Name: "asc" },
@@ -99,6 +118,7 @@ export interface MedicationInput {
 
 export async function upsertMedications(userId: string, elderUserId: string, medications: MedicationInput[]) {
   await ensureManages(userId, elderUserId);
+  await ensureHealthConsent(elderUserId);
   await prisma.medication_reminders.deleteMany({ where: { ElderUserId: elderUserId } });
   const now = new Date();
   const valid = medications.filter((m) => m.name?.trim());
@@ -243,13 +263,19 @@ export async function markMedicationTaken(elderUserId: string, medicationId: str
       sourceType: "Elder",
       metadata: { medicationId, time, name: med.Name },
     });
-    const managerIds = await getManagerUserIds(elderUserId);
-    emitToUsers(managerIds, "ElderMedicationTaken", { elderUserId, medicationId, time });
+    // Saber QUE o idoso tomou o remedio e dado de saude: so chega ao cuidador com o aceite.
+    if (await hasHealthConsent(elderUserId)) {
+      const managerIds = await getManagerUserIds(elderUserId);
+      emitToUsers(managerIds, "ElderMedicationTaken", { elderUserId, medicationId, time });
+    }
   }
   return adherenceTodayFor(elderUserId);
 }
 
 export async function getTodayAdherence(userId: string, elderUserId: string) {
-  if (userId !== elderUserId) await ensureManages(userId, elderUserId);
+  if (userId !== elderUserId) {
+    await ensureManages(userId, elderUserId);
+    await ensureHealthConsent(elderUserId);
+  }
   return adherenceTodayFor(elderUserId);
 }

@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { prisma } from "../db.js";
 import { AppError } from "../lib/errors.js";
-import { hasActiveFamilyConsent, hasActiveUserConsent } from "./consentService.js";
+import { canShareWithFamily, canShareForRole } from "./consentService.js";
 import { evaluateLocation } from "./zoneService.js";
 import { writeAudit } from "./auditService.js";
 
@@ -225,7 +225,7 @@ export async function getLocationHistory(userId: string, deviceId: string) {
     const theirs = await prisma.family_members.findMany({ where: { UserId: device.UserId, Status: STATUS_ACTIVE }, select: { FamilyId: true } });
     const shared = mine.map((m) => m.FamilyId).filter((f) => theirs.some((t) => t.FamilyId === f));
     let allowed = false;
-    for (const fid of shared) if (await hasActiveFamilyConsent(fid, device.UserId, "LocationSharing")) { allowed = true; break; }
+    for (const fid of shared) if (await canShareWithFamily(fid, device.UserId, "LocationSharing")) { allowed = true; break; }
     if (!allowed) throw new AppError("ConsentRequired", "O compartilhamento de localização não está ativo para este dispositivo.", 403);
   }
   const events = await prisma.location_events.findMany({
@@ -251,7 +251,7 @@ export async function getFamilyDevices(userId: string, familyId: string) {
   // nem posicoes, e quem ainda nao foi aprovado nao tem aparelho exposto.
   const familyMembers = await prisma.family_members.findMany({
     where: { FamilyId: familyId, Status: STATUS_ACTIVE },
-    select: { UserId: true, DisplayName: true },
+    select: { UserId: true, DisplayName: true, Role: true },
   });
   const memberUserIds = familyMembers.map((m) => m.UserId).filter((id): id is string => !!id);
   if (!memberUserIds.includes(userId)) {
@@ -260,6 +260,7 @@ export async function getFamilyDevices(userId: string, familyId: string) {
   // Nickname (DisplayName) per member of THIS family, same precedence as
   // mapMember/getFamilyMap — a device list is still a place a name gets shown.
   const nicknameByUserId = new Map(familyMembers.map((m) => [m.UserId, m.DisplayName]));
+  const roleByUserId = new Map(familyMembers.map((m) => [m.UserId, m.Role]));
   const devices = await prisma.devices.findMany({
     where: { UserId: { in: memberUserIds }, IsActive: true },
     include: { users: { select: { Id: true, FullName: true } } },
@@ -268,16 +269,11 @@ export async function getFamilyDevices(userId: string, familyId: string) {
   const result = [];
   for (const d of devices) {
     const isSelf = d.UserId === userId;
-    // Consistent with the family map: self, or an active LocationSharing consent
-    // granted at the user level (self-service) or by the family.
-    const canViewLocation =
-      isSelf ||
-      (await hasActiveUserConsent(d.UserId, "LocationSharing")) ||
-      (await hasActiveFamilyConsent(familyId, d.UserId, "LocationSharing"));
-    const canViewBattery =
-      isSelf ||
-      (await hasActiveUserConsent(d.UserId, "BatteryStatus")) ||
-      (await hasActiveFamilyConsent(familyId, d.UserId, "BatteryStatus"));
+    // Consistent with the family map (consentService.decideShareWithFamily): self,
+    // or the member's own consent; a parental/family consent only counts for a child.
+    const role = roleByUserId.get(d.UserId) ?? null;
+    const canViewLocation = isSelf || (await canShareForRole(familyId, d.UserId, role, "LocationSharing"));
+    const canViewBattery = isSelf || (await canShareForRole(familyId, d.UserId, role, "BatteryStatus"));
     const loc = locs.get(d.Id);
     result.push({
       deviceId: d.Id,

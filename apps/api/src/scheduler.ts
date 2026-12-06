@@ -5,6 +5,8 @@ import { AUDIT_ACTION } from "./services/auditService.js";
 import { pushToUser, pushToUsers } from "./services/pushService.js";
 import { emitToUsers } from "./realtime.js";
 import { localParts, localDayStartUtc } from "./lib/localTime.js";
+import { maybeRunRetention } from "./services/retentionService.js";
+import { sweepSilentChildren } from "./services/parentalService.js";
 
 /**
  * Elder-care scheduler: a single in-process 60s ticker (this API runs as one
@@ -115,6 +117,9 @@ async function tickCheckIns(hhmm: string, date: string): Promise<void> {
   }
 }
 
+const SILENCE_SWEEP_EVERY_MS = 15 * 60_000;
+let lastSilenceSweepAt = 0;
+
 async function tick(): Promise<void> {
   try {
     const { date, hhmm, dayBit } = localParts();
@@ -123,6 +128,18 @@ async function tick(): Promise<void> {
   } catch {
     /* a failed tick never kills the server; next minute retries */
   }
+  // Tarefas de ciclo de vida (A2): independentes entre si e do tick acima — uma
+  // falha numa nao impede as outras.
+  try {
+    if (Date.now() - lastSilenceSweepAt >= SILENCE_SWEEP_EVERY_MS) {
+      lastSilenceSweepAt = Date.now();
+      const r = await sweepSilentChildren();
+      if (r.alerted > 0) console.info("[silence]", JSON.stringify(r));
+    }
+  } catch (err) {
+    console.error("[silence] varredura falhou:", err instanceof Error ? err.message : err);
+  }
+  await maybeRunRetention(); // ja trata os proprios erros
 }
 
 export function startElderScheduler(): void {

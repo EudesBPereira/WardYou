@@ -5,7 +5,7 @@ const BASE = process.env.E2E_BASE;
 const r = await fetch(`${BASE}/api/v1/auth/register`, {
   method: "POST", headers: { "content-type": "application/json" },
   body: JSON.stringify({ fullName: "QA Socket", email: `qa-socket-${Date.now()}@test.local`,
-    password: "QaSocket!2026", confirmPassword: "QaSocket!2026" }),
+    password: "QaSocket!2026", confirmPassword: "QaSocket!2026", acceptedTermsVersion: "e2e" }),
 });
 const auth = await r.json();
 console.log(`usuario: ${auth.userId}`);

@@ -6,6 +6,18 @@ import { emitToUser, emitToUsers } from "../realtime.js";
 import { pushToUser, pushToUsers } from "./pushService.js";
 import { writeAudit, AUDIT_ACTION } from "./auditService.js";
 import { localParts } from "../lib/localTime.js";
+import {
+  detectProtectionDrops,
+  isQuietHour,
+  isSilentNow,
+  mergeProtection,
+  parseStoredProtection,
+  sameProtection,
+  SILENCE_AFTER_MS,
+  SILENCE_GIVE_UP_MS,
+  type ProtectionDownReason,
+  type ProtectionStatus,
+} from "./protectionStatus.js";
 
 /** Short display name for a user (for push copy). */
 async function displayName(userId: string): Promise<string> {
@@ -541,6 +553,8 @@ export async function reportHeartbeat(
 
 const protectionAlertLog = new Map<string, number>();
 const PROTECTION_ALERT_THROTTLE_MS = 30 * 60_000;
+const uninstallAlertLog = new Map<string, number>();
+const UNINSTALL_ALERT_DEDUPE_MS = 10 * 60_000;
 
 /**
  * The child switched off the device-admin that blocks uninstalling WardYou. The
@@ -549,6 +563,12 @@ const PROTECTION_ALERT_THROTTLE_MS = 30 * 60_000;
  */
 async function alertUninstallProtectionDisabled(childUserId: string) {
   try {
+    // O mesmo desligamento pode chegar por dois caminhos (heartbeat e o status
+    // de protecao do POST de presenca): um piso curto evita o aviso em dobro.
+    const agora = Date.now();
+    const ultimo = uninstallAlertLog.get(childUserId);
+    if (ultimo && agora - ultimo < UNINSTALL_ALERT_DEDUPE_MS) return;
+    uninstallAlertLog.set(childUserId, agora);
     const tutors = await getTutorsForChild(childUserId);
     if (tutors.length === 0) return;
     const childName = await displayName(childUserId);
@@ -556,7 +576,7 @@ async function alertUninstallProtectionDisabled(childUserId: string) {
     pushToUsers(tutors, {
       title: "⚠️ Proteção contra desinstalação removida",
       body: `${childName} desativou a proteção do WardYou. O app pode ser desinstalado — verifique o aparelho.`,
-      data: { type: "protection-off", childUserId },
+      data: { type: "protection-off", childUserId, reason: "device_admin" },
       highPriority: true,
     });
     await writeAudit({
@@ -571,7 +591,7 @@ async function alertUninstallProtectionDisabled(childUserId: string) {
   }
 }
 
-async function alertProtectionDisabled(childUserId: string) {
+async function alertProtectionDisabled(childUserId: string, reason: "accessibility" | "accessibility_stopped" = "accessibility") {
   try {
     const policy = await prisma.child_device_policies.findFirst({ where: { ChildUserId: childUserId } });
     if (!policy?.IsEnabled) return; // no active protection → nothing to alert
@@ -583,11 +603,14 @@ async function alertProtectionDisabled(childUserId: string) {
     const tutors = await getTutorsForChild(childUserId);
     if (tutors.length === 0) return;
     const childName = await displayName(childUserId);
-    emitToUsers(tutors, "ChildProtectionChanged", { childUserId, active: false });
+    emitToUsers(tutors, "ChildProtectionChanged", { childUserId, active: false, reason });
     pushToUsers(tutors, {
       title: "⚠️ Proteção desativada",
-      body: `A proteção do aparelho de ${childName} foi desativada. Toque para verificar.`,
-      data: { type: "protection-off", childUserId },
+      body:
+        reason === "accessibility_stopped"
+          ? `O serviço de proteção parou no aparelho de ${childName}. Toque para verificar.`
+          : `A proteção do aparelho de ${childName} foi desativada. Toque para verificar.`,
+      data: { type: "protection-off", childUserId, reason },
       highPriority: true,
     });
     await writeAudit({
@@ -599,6 +622,166 @@ async function alertProtectionDisabled(childUserId: string) {
   } catch {
     /* best-effort — never break the heartbeat */
   }
+}
+
+// ── Status de protecao por aparelho (K6) e avisos de queda/silencio (E14) ────
+
+/** Ultimo estado conhecido por aparelho (ou por usuario, sem deviceId). Por processo;
+ *  apos restart, relido da auditoria (`ProtectionStatusChanged`). */
+const lastProtection = new Map<string, ProtectionStatus>();
+
+async function loadStoredProtection(userId: string, deviceId: string | null): Promise<ProtectionStatus | null> {
+  const rows = await prisma.audit_logs.findMany({
+    where: { ActorUserId: userId, Action: AUDIT_ACTION.ProtectionStatusChanged },
+    orderBy: { CreatedAt: "desc" },
+    take: 10,
+    select: { MetadataJson: true },
+  });
+  for (const r of rows) {
+    const meta = r.MetadataJson as { deviceId?: string | null } | null;
+    if ((meta?.deviceId ?? null) === deviceId) return parseStoredProtection(r.MetadataJson);
+  }
+  return null;
+}
+
+/** Responsaveis ativos das familias em que `userId` e crianca ATIVA. */
+async function activeChildTutors(childUserId: string): Promise<string[]> {
+  const childMemberships = await prisma.family_members.findMany({
+    where: { UserId: childUserId, Role: ROLE.child, Status: STATUS.active },
+    select: { FamilyId: true },
+  });
+  const familyIds = [...new Set(childMemberships.map((m) => m.FamilyId))];
+  if (familyIds.length === 0) return [];
+  const tutors = await prisma.family_members.findMany({
+    where: { FamilyId: { in: familyIds }, UserId: { not: null }, Role: { in: [...MANAGEMENT_ROLES] }, Status: STATUS.active },
+    select: { UserId: true },
+  });
+  return [...new Set(tutors.map((t) => t.UserId!).filter(Boolean))];
+}
+
+/**
+ * Recebe o `protection` do POST /locations, guarda o ultimo estado por aparelho
+ * e avisa os responsaveis na TRANSICAO ligado -> desligado (uma vez por
+ * transicao; nada enquanto continua desligado). Melhor esforco: nunca derruba
+ * o registro de posicao. Devolve o que decidiu, para teste/log.
+ */
+export async function reportProtectionStatus(
+  userId: string,
+  deviceId: string | null,
+  report: ProtectionStatus,
+): Promise<{ changed: boolean; drops: ProtectionDownReason[] }> {
+  try {
+    const key = deviceId ?? `user:${userId}`;
+    const prev = lastProtection.get(key) ?? (await loadStoredProtection(userId, deviceId));
+    const merged = mergeProtection(prev, report);
+    lastProtection.set(key, merged);
+    if (sameProtection(prev, merged)) return { changed: false, drops: [] };
+
+    // So criancas tem quem avisar; para o resto nao vale gravar auditoria a cada mudanca.
+    const tutors = await activeChildTutors(userId);
+    if (tutors.length === 0) return { changed: true, drops: [] };
+
+    await writeAudit({
+      actorUserId: userId,
+      action: "ProtectionStatusChanged",
+      sourceType: "Parental",
+      targetUserId: userId,
+      deviceId,
+      metadata: { deviceId, a11y: merged.a11y, deviceAdmin: merged.deviceAdmin, usageAccess: merged.usageAccess },
+    });
+    const drops = detectProtectionDrops(prev, merged);
+    for (const reason of drops) {
+      if (reason === "device_admin") void alertUninstallProtectionDisabled(userId);
+      else void alertProtectionDisabled(userId, reason);
+    }
+    return { changed: true, drops };
+  } catch (err) {
+    console.error("[protection] falha ao processar status", err instanceof Error ? err.message : err);
+    return { changed: false, drops: [] };
+  }
+}
+
+/** A crianca saiu da conta neste aparelho: a protecao dele nao vale mais ali. */
+export async function notifyChildLoggedOut(userId: string): Promise<void> {
+  try {
+    const tutors = await activeChildTutors(userId);
+    if (tutors.length === 0) return;
+    const childName = await displayName(userId);
+    emitToUsers(tutors, "ChildProtectionChanged", { childUserId: userId, active: false, reason: "logout" });
+    pushToUsers(tutors, {
+      title: "⚠️ Proteção desligada",
+      body: `${childName} saiu da conta neste aparelho; a proteção foi desligada.`,
+      data: { type: "protection-off", childUserId: userId, reason: "logout" },
+      highPriority: true,
+    });
+    await writeAudit({
+      actorUserId: userId,
+      action: "ParentalProtectionDisabled",
+      sourceType: "Parental",
+      targetUserId: userId,
+      metadata: { reason: "logout" },
+    });
+  } catch (err) {
+    console.error("[protection] falha ao avisar logout da crianca", err instanceof Error ? err.message : err);
+  }
+}
+
+/**
+ * Varredura de silencio: crianca ativa sem sinal ha mais de 6 h (e menos de 7
+ * dias) -> UM aviso aos responsaveis por periodo de silencio. A memoria do
+ * "ja avisei" e a auditoria (`ChildSilenceAlerted` depois do ultimo sinal),
+ * entao sobrevive a restart e rearma sozinha quando a crianca volta a reportar.
+ * De madrugada nao avisa: sai na primeira varredura depois das 07:00.
+ */
+export async function sweepSilentChildren(now: Date = new Date()): Promise<{ checked: number; alerted: number }> {
+  if (isQuietHour(localParts(now).hhmm)) return { checked: 0, alerted: 0 };
+  const rows = await prisma.family_members.findMany({
+    where: {
+      Role: ROLE.child,
+      Status: STATUS.active,
+      UserId: { not: null },
+      LastSeenAt: { lt: new Date(now.getTime() - SILENCE_AFTER_MS), gte: new Date(now.getTime() - SILENCE_GIVE_UP_MS) },
+    },
+    select: { UserId: true, LastSeenAt: true },
+  });
+  // Uma crianca em duas familias aparece duas vezes: vale o sinal mais recente.
+  const lastSeen = new Map<string, Date>();
+  for (const r of rows) {
+    const prev = lastSeen.get(r.UserId!);
+    if (!prev || (r.LastSeenAt && r.LastSeenAt > prev)) lastSeen.set(r.UserId!, r.LastSeenAt!);
+  }
+  let alerted = 0;
+  for (const [childUserId, seenAt] of lastSeen) {
+    if (!isSilentNow(seenAt, now)) continue;
+    try {
+      const already = await prisma.audit_logs.findFirst({
+        where: { ActorUserId: childUserId, Action: AUDIT_ACTION.ChildSilenceAlerted, CreatedAt: { gt: seenAt } },
+        select: { Id: true },
+      });
+      if (already) continue;
+      const tutors = await activeChildTutors(childUserId);
+      if (tutors.length === 0) continue;
+      const childName = await displayName(childUserId);
+      const hours = Math.floor((now.getTime() - seenAt.getTime()) / 3_600_000);
+      emitToUsers(tutors, "ChildProtectionChanged", { childUserId, active: false, reason: "silent" });
+      pushToUsers(tutors, {
+        title: "Aparelho sem sinal",
+        body: `O aparelho de ${childName} não reporta há ${hours} h. Pode estar desligado, sem internet ou sem a proteção ativa.`,
+        data: { type: "child-silent", childUserId, lastSeenAt: seenAt.toISOString() },
+      });
+      await writeAudit({
+        actorUserId: childUserId,
+        action: "ChildSilenceAlerted",
+        sourceType: "Parental",
+        targetUserId: childUserId,
+        metadata: { lastSeenAt: seenAt.toISOString(), silentHours: hours },
+      });
+      alerted++;
+    } catch (err) {
+      console.error("[silence] falha ao avisar", err instanceof Error ? err.message : err);
+    }
+  }
+  return { checked: lastSeen.size, alerted };
 }
 
 /**

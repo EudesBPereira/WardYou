@@ -10,10 +10,15 @@ import { sendEmail } from "../lib/mailer.js";
 import { resetPasswordEmail, resetPage, resetResultPage } from "../lib/resetTemplates.js";
 import * as authService from "../services/authService.js";
 import { writeAudit } from "../services/auditService.js";
+import { notifyChildLoggedOut } from "../services/parentalService.js";
+import { accessMetadata, KeyedThrottle } from "../lib/clientAccess.js";
 import { AppError } from "../lib/errors.js";
+import { recordRegistrationConsents } from "../services/consentService.js";
+import { isMinorByBirthYear } from "../lib/declaredAge.js";
 import { loginFailures, forgotPasswordRequests, registrations } from "../lib/rateLimit.js";
 
 const APP_AUTH_CALLBACK = "wardyou://auth/callback";
+const refreshAccessLog = new KeyedThrottle(60 * 60_000);
 const GOOGLE_AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth";
 
 /**
@@ -61,6 +66,10 @@ const registerSchema = z.object({
   phoneNumber: z.string().optional(),
   password: z.string().min(1),
   confirmPassword: z.string().min(1),
+  // K1: aceite de Termos+Privacidade (versao do texto) e ano de nascimento.
+  // Opcionais no schema so para a rota devolver um codigo de erro proprio.
+  acceptedTermsVersion: z.string().max(32).optional(),
+  birthYear: z.number().int().optional(),
 });
 
 const refreshSchema = z.object({ refreshToken: z.string().min(1) });
@@ -113,24 +122,47 @@ export async function registerAuthRoutes(app: FastifyInstance) {
       throw err;
     }
     loginFailures.reset(limiterKey);
-    await writeAudit({ actorUserId: result.user.Id, action: "UserLoggedIn", sourceType: "Auth", targetUserId: result.user.Id });
+    await writeAudit({ actorUserId: result.user.Id, action: "UserLoggedIn", sourceType: "Auth", targetUserId: result.user.Id, metadata: accessMetadata(request) });
     return reply.send(buildAuthResponse(app, result));
   });
 
   app.post("/register", async (request, reply) => {
     const parsed = registerSchema.safeParse(request.body);
     if (!parsed.success) return reply.code(400).send({ message: "Payload de cadastro inválido." });
+    const { acceptedTermsVersion, birthYear, ...credentials } = parsed.data;
+    if (!acceptedTermsVersion?.trim()) {
+      throw new AppError("TERMS_ACCEPTANCE_REQUIRED", "É preciso aceitar os Termos de Uso e a Política de Privacidade.", 400);
+    }
+    if (birthYear !== undefined && (birthYear < 1900 || birthYear > new Date().getUTCFullYear())) {
+      throw new AppError("INVALID_BIRTH_YEAR", "Ano de nascimento inválido.", 400);
+    }
     registrations.assertAllowed("global", "Muitos cadastros em pouco tempo. Tente de novo em instantes.");
     registrations.hit("global");
-    const result = await authService.register(parsed.data);
-    await writeAudit({ actorUserId: result.user.Id, action: "UserRegistered", sourceType: "Auth", targetUserId: result.user.Id });
-    return reply.code(201).send(buildAuthResponse(app, result));
+    const result = await authService.register(credentials);
+    await writeAudit({ actorUserId: result.user.Id, action: "UserRegistered", sourceType: "Auth", targetUserId: result.user.Id, metadata: accessMetadata(request) });
+    // Prova do aceite (versao + IP + data/hora). Nao pode ser engolida em silencio:
+    // sem ela o cadastro nao tem base de consentimento -- 1 retentativa e depois erro.
+    const consentInput = { termsVersion: acceptedTermsVersion, birthYear };
+    try {
+      await recordRegistrationConsents(result.user.Id, consentInput, request.ip);
+    } catch {
+      await recordRegistrationConsents(result.user.Id, consentInput, request.ip);
+    }
+    return reply.code(201).send({
+      ...buildAuthResponse(app, result),
+      ...(birthYear !== undefined ? { isMinor: isMinorByBirthYear(birthYear) } : {}),
+    });
   });
 
   app.post("/refresh-token", async (request, reply) => {
     const parsed = refreshSchema.safeParse(request.body);
     if (!parsed.success) return reply.code(400).send({ message: "Refresh token inválido." });
     const result = await authService.refresh(parsed.data);
+    // Registro de acesso da sessao renovada, no maximo 1/h por usuario: o refresh
+    // roda a cada ~15 min com o app em uso, e uma linha por vez inflaria a tabela.
+    if (refreshAccessLog.allow(result.user.Id)) {
+      await writeAudit({ actorUserId: result.user.Id, action: "UserTokenRefreshed", sourceType: "Auth", targetUserId: result.user.Id, metadata: accessMetadata(request) });
+    }
     return reply.send(buildAuthResponse(app, result));
   });
 
@@ -138,6 +170,10 @@ export async function registerAuthRoutes(app: FastifyInstance) {
     const parsed = logoutSchema.safeParse(request.body);
     if (!parsed.success) return reply.code(400).send({ message: "Refresh token inválido." });
     await authService.logout(request.user.sub, parsed.data.refreshToken, parsed.data.deviceId);
+    await writeAudit({ actorUserId: request.user.sub, action: "UserLoggedOut", sourceType: "Auth", targetUserId: request.user.sub, metadata: accessMetadata(request) });
+    // Crianca que sai da conta no proprio aparelho deixa de ter protecao ali:
+    // os responsaveis precisam saber (E14).
+    await notifyChildLoggedOut(request.user.sub);
     return reply.code(204).send();
   });
 
@@ -241,7 +277,7 @@ export async function registerAuthRoutes(app: FastifyInstance) {
         action: result.isNewUser ? "UserRegistered" : "UserLoggedIn",
         sourceType: "Auth",
         targetUserId: result.user.Id,
-        metadata: { loginMethod: "external-google" },
+        metadata: { loginMethod: "external-google", ...accessMetadata(request) },
       });
       const code = issueExternalAuthCode(buildAuthResponse(app, result));
       return reply.redirect(withParam(returnTo, "code", code));

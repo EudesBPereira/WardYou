@@ -36,6 +36,13 @@ export const AUDIT_ACTION = {
   ParentalAppAccessResolved: 48,
   SosExpired: 49,
   SosReminderSent: 50,
+  // Registro de acesso (Marco Civil art. 15): renovacao de sessao, no maximo 1/h por usuario.
+  UserTokenRefreshed: 51,
+  // Ultimo estado de protecao reportado por aparelho (A2/K6) — serve de memoria
+  // da transicao para detectar "ligado -> desligado" sobrevivendo a restart.
+  ProtectionStatusChanged: 52,
+  AccountDeleted: 53,
+  ChildSilenceAlerted: 54,
 } as const;
 export type AuditActionName = keyof typeof AUDIT_ACTION;
 const ACTION_NAMES: Record<number, string> = Object.fromEntries(
@@ -83,8 +90,10 @@ export async function writeAudit(input: WriteAuditInput): Promise<void> {
         MetadataJson: input.metadata ? (input.metadata as object) : undefined,
       },
     });
-  } catch {
-    /* swallow */
+  } catch (err) {
+    // Auditoria nao pode quebrar a acao, mas uma falha invisivel e pior: loga
+    // (sem metadata, que pode ter dado pessoal).
+    console.error("[audit] falha ao gravar", input.action, err instanceof Error ? err.message : err);
   }
 }
 
@@ -127,10 +136,13 @@ function paging(q: Query) {
   return { page, pageSize, skip: (page - 1) * pageSize };
 }
 
+/** Acoes de infraestrutura que existem so como evidencia (nao sao "acesso aos meus dados"). */
+const HIDDEN_FROM_USER_LISTS = [AUDIT_ACTION.UserTokenRefreshed, AUDIT_ACTION.ProtectionStatusChanged];
+
 /** Events where the user is the *target* (who accessed my data). */
 export async function getMyDataAccess(userId: string, q: Query) {
   const { page, pageSize, skip } = paging(q);
-  const where = { TargetUserId: userId };
+  const where = { TargetUserId: userId, Action: { notIn: HIDDEN_FROM_USER_LISTS } };
   const [items, total] = await Promise.all([
     prisma.audit_logs.findMany({ where, orderBy: { CreatedAt: "desc" }, skip, take: pageSize }),
     prisma.audit_logs.count({ where }),
@@ -141,7 +153,7 @@ export async function getMyDataAccess(userId: string, q: Query) {
 /** The user's own actions. */
 export async function getActions(userId: string, q: Query) {
   const { page, pageSize, skip } = paging(q);
-  const where = { ActorUserId: userId };
+  const where = { ActorUserId: userId, Action: { notIn: HIDDEN_FROM_USER_LISTS } };
   const [items, total] = await Promise.all([
     prisma.audit_logs.findMany({ where, orderBy: { CreatedAt: "desc" }, skip, take: pageSize }),
     prisma.audit_logs.count({ where }),

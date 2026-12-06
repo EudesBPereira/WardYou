@@ -35,7 +35,7 @@ async function registrar(rotulo) {
   const email = `qa-approve-${rotulo}-${STAMP}@test.local`;
   const { json } = await api("/api/v1/auth/register", {
     method: "POST",
-    body: { fullName: `QA Approve ${rotulo}`, email, password: "QaApprove!2026", confirmPassword: "QaApprove!2026" },
+    body: { fullName: `QA Approve ${rotulo}`, email, password: "QaApprove!2026", confirmPassword: "QaApprove!2026", acceptedTermsVersion: "e2e" },
   });
   return { email, token: json.accessToken, userId: json.userId };
 }

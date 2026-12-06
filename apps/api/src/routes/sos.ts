@@ -77,6 +77,8 @@ const triggerSchema = z.object({
   latitude: z.number().optional(),
   longitude: z.number().optional(),
   sendLocation: z.boolean().default(false),
+  /** Bateria do aparelho de quem aciona (0..100). Opcional: sem ela o servidor usa a ultima conhecida. */
+  batteryLevel: z.number().int().min(0).max(100).optional(),
 });
 
 /**
@@ -171,12 +173,99 @@ export async function expireOverdueSos(opts: { throttle?: boolean } = {}): Promi
   }
 }
 
+/** Ate quando um ponto de localizacao ainda vale como "bateria atual" do SOS. */
+const BATTERY_FRESH_MS = 30 * 60_000;
+
+/**
+ * Bateria de quem acionou: a informada no SOS; senao a do ultimo ponto do
+ * aparelho (ate 30 min); senao a do cadastro de presenca. `null` se nada existe.
+ */
+async function resolveBattery(userId: string, informed: number | undefined, now: Date): Promise<number | null> {
+  if (informed !== undefined) return informed;
+  const ponto = await prisma.location_events.findFirst({
+    where: { UserId: userId, BatteryLevel: { not: null }, ReceivedAt: { gt: new Date(now.getTime() - BATTERY_FRESH_MS) } },
+    orderBy: { ReceivedAt: "desc" },
+    select: { BatteryLevel: true },
+  });
+  if (ponto?.BatteryLevel != null) return ponto.BatteryLevel;
+  const membro = await prisma.family_members.findFirst({
+    where: { UserId: userId, BatteryLevel: { not: null } },
+    orderBy: { LastSeenAt: "desc" },
+    select: { BatteryLevel: true },
+  });
+  return membro?.BatteryLevel ?? null;
+}
+
+export interface SosReceivedInput {
+  sosId: string;
+  familyId?: string | null;
+  triggeredByUserId: string;
+  triggeredByName: string;
+  triggeredByPhone: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  triggeredAt: string;
+  batteryLevel: number | null;
+}
+
+/** Payload do SOS recebido no canal REALTIME (autenticado; leva o telefone). */
+export function buildSosRealtimePayload(i: SosReceivedInput) {
+  return {
+    id: i.sosId,
+    userId: i.triggeredByUserId,
+    triggeredByUserId: i.triggeredByUserId,
+    triggeredByName: i.triggeredByName,
+    triggeredByPhone: i.triggeredByPhone,
+    latitude: i.latitude,
+    longitude: i.longitude,
+    triggeredAt: i.triggeredAt,
+    batteryLevel: i.batteryLevel,
+  };
+}
+
+/** Dados do PUSH do SOS recebido: tudo string (FCM), SEM telefone (minimizacao). */
+export function buildSosPushData(i: SosReceivedInput): Record<string, string> {
+  const data: Record<string, string> = {
+    type: "sos",
+    sosId: i.sosId,
+    triggeredAt: i.triggeredAt,
+    triggeredByUserId: i.triggeredByUserId,
+    triggeredByName: i.triggeredByName,
+  };
+  if (i.familyId) data.familyId = i.familyId;
+  if (i.latitude !== null && i.longitude !== null) {
+    data.latitude = String(i.latitude);
+    data.longitude = String(i.longitude);
+  }
+  if (i.batteryLevel !== null) data.batteryLevel = String(i.batteryLevel);
+  return data;
+}
+
+/** sosId -> quantas pessoas foram avisadas, lido da auditoria `SosTriggered` do proprio disparo. */
+async function recipientCounts(
+  userId: string,
+  sos: { Id: string; TriggeredAt: Date }[],
+): Promise<Map<string, number>> {
+  const map = new Map<string, number>();
+  if (sos.length === 0) return map;
+  const since = new Date(Math.min(...sos.map((s) => s.TriggeredAt.getTime())) - 60_000);
+  const rows = await prisma.audit_logs.findMany({
+    where: { ActorUserId: userId, Action: AUDIT_ACTION.SosTriggered, CreatedAt: { gte: since } },
+    select: { MetadataJson: true },
+  });
+  for (const r of rows) {
+    const m = r.MetadataJson as { sosId?: string; recipientCount?: number; deduplicado?: boolean } | null;
+    if (m?.sosId && typeof m.recipientCount === "number" && !m.deduplicado) map.set(m.sosId, m.recipientCount);
+  }
+  return map;
+}
+
 export async function registerSosRoutes(app: FastifyInstance) {
   // POST /api/v1/sos — trigger an SOS (optionally with location + family).
   app.post("/", { preHandler: app.authenticate }, async (request, reply) => {
     const parsed = triggerSchema.safeParse(request.body ?? {});
     if (!parsed.success) return reply.code(400).send({ message: "Payload de SOS inválido." });
-    const { latitude, longitude, sendLocation } = parsed.data;
+    const { latitude, longitude, sendLocation, batteryLevel: informedBattery } = parsed.data;
     let familyId = parsed.data.familyId;
     const userId = request.user.sub;
     const now = new Date();
@@ -232,7 +321,8 @@ export async function registerSosRoutes(app: FastifyInstance) {
         familyId: jaAberto.FamilyId,
         metadata: { sosId: jaAberto.Id, deduplicado: true },
       });
-      return { duplicado: mapSos(jaAberto) };
+      const counts = await recipientCounts(userId, [jaAberto]);
+      return { duplicado: { ...mapSos(jaAberto), recipientCount: counts.get(jaAberto.Id) ?? 0 } };
     }
 
     let locationEventId: string | null = null;
@@ -243,6 +333,7 @@ export async function registerSosRoutes(app: FastifyInstance) {
           UserId: userId,
           Latitude: latitude,
           Longitude: longitude,
+          BatteryLevel: informedBattery ?? null,
           SourceType: LOCATION_SOURCE_SOS,
           FamilyId: familyId ?? null,
           CapturedAt: now,
@@ -268,6 +359,25 @@ export async function registerSosRoutes(app: FastifyInstance) {
     const sos = criado.sos;
 
     let sosAuditMetadata: Record<string, unknown> = { sosId: sos.Id };
+    // Quantas pessoas foram avisadas (familia + companheiros de viagem) — "Enviado para N".
+    let recipientCount = 0;
+    // Quem acionou: nome e telefone (se o perfil tiver) + bateria, para o card de
+    // SOS recebido nao depender de uma segunda chamada.
+    const [quem, bateria] = await Promise.all([
+      prisma.users.findFirst({ where: { Id: userId }, select: { FullName: true, PhoneNumber: true } }),
+      resolveBattery(userId, informedBattery, now),
+    ]);
+    const received: SosReceivedInput = {
+      sosId: sos.Id,
+      familyId: familyId ?? null,
+      triggeredByUserId: userId,
+      triggeredByName: quem?.FullName ?? "Um familiar",
+      triggeredByPhone: quem?.PhoneNumber?.trim() || null,
+      latitude: sendLocation && latitude !== undefined ? latitude : null,
+      longitude: sendLocation && longitude !== undefined ? longitude : null,
+      triggeredAt: sos.TriggeredAt.toISOString(),
+      batteryLevel: bateria,
+    };
     if (familyId) {
       // High-priority OS push/realtime to family members — gated by their
       // SosReceive preference, except for a non-silenceable floor: an
@@ -275,8 +385,7 @@ export async function registerSosRoutes(app: FastifyInstance) {
       // managed dependent role (child/elder/dependent) in the same family,
       // regardless of the admin/guardian's own toggle. Their own notification
       // preference must not be able to blind them to a ward's emergency.
-      const [triggerer, members] = await Promise.all([
-        prisma.users.findFirst({ where: { Id: userId }, select: { FullName: true } }),
+      const [members] = await Promise.all([
         prisma.family_members.findMany({
           where: { FamilyId: familyId, Status: MEMBER_ACTIVE, UserId: { not: null } },
           select: { UserId: true, Role: true },
@@ -290,24 +399,18 @@ export async function registerSosRoutes(app: FastifyInstance) {
         optedIn,
       );
       sosAuditMetadata = { ...sosAuditMetadata, recipientIds, suppressedIds, flooredIds };
+      recipientCount += recipientIds.length;
 
       // Realtime keeps including the triggerer (their other devices/sessions
       // relied on the old family-room broadcast for this); push never did.
-      emitToUsers([userId, ...recipientIds], "SosTriggered", {
-        id: sos.Id,
-        userId,
-        latitude: latitude ?? null,
-        longitude: longitude ?? null,
-        triggeredAt: sos.TriggeredAt.toISOString(),
-      });
+      emitToUsers([userId, ...recipientIds], "SosTriggered", buildSosRealtimePayload(received));
       pushToUsers(recipientIds, {
         title: "🆘 SOS acionado",
-        body: `${triggerer?.FullName ?? "Um familiar"} precisa de ajuda.`,
-        data: { type: "sos", sosId: sos.Id, familyId },
+        body: `${received.triggeredByName} precisa de ajuda.`,
+        data: buildSosPushData(received),
         highPriority: true,
       });
     }
-    await writeAudit({ actorUserId: userId, action: "SosTriggered", sourceType: "Sos", familyId: familyId ?? null, metadata: sosAuditMetadata });
 
     // Travel companions: an SOS must also reach the active trips' members who
     // opted into ReceiveSosAlerts — they may not share a family with the
@@ -352,20 +455,14 @@ export async function registerSosRoutes(app: FastifyInstance) {
                 .filter((id) => id !== userId && !familyMemberIds.has(id)),
             ),
           ];
+          recipientCount += companionIds.length;
           if (companionIds.length > 0) {
-            const who = await prisma.users.findFirst({ where: { Id: userId }, select: { FullName: true } });
             const tripName = activeTrips[0].Name;
-            emitToUsers(companionIds, "SosTriggered", {
-              id: sos.Id,
-              userId,
-              latitude: latitude ?? null,
-              longitude: longitude ?? null,
-              triggeredAt: sos.TriggeredAt.toISOString(),
-            });
+            emitToUsers(companionIds, "SosTriggered", buildSosRealtimePayload(received));
             pushToUsers(companionIds, {
               title: "🆘 SOS no trajeto",
-              body: `${who?.FullName ?? "Um viajante"} precisa de ajuda (${tripName}).`,
-              data: { type: "sos", sosId: sos.Id },
+              body: `${received.triggeredByName} precisa de ajuda (${tripName}).`,
+              data: buildSosPushData({ ...received, familyId: null }),
               highPriority: true,
             });
           }
@@ -375,7 +472,18 @@ export async function registerSosRoutes(app: FastifyInstance) {
       /* trip alerting is best-effort — the SOS itself is already persisted */
     }
 
+    // Gravado depois da viagem para o total incluir os companheiros. O contador
+    // mora na auditoria porque sos_events nao tem coluna para isso (schema congelado).
+    await writeAudit({
+      actorUserId: userId,
+      action: "SosTriggered",
+      sourceType: "Sos",
+      familyId: familyId ?? null,
+      metadata: { ...sosAuditMetadata, recipientCount },
+    });
+
     return reply.code(201).send({
+      recipientCount,
       id: sos.Id,
       status: "active",
       triggeredAt: sos.TriggeredAt.toISOString(),
@@ -387,12 +495,27 @@ export async function registerSosRoutes(app: FastifyInstance) {
   // GET /api/v1/sos/active — the user's currently active SOS events.
   app.get("/active", { preHandler: app.authenticate }, async (request) => {
     await expireOverdueSos();
+    // Ativos E reconhecidos: depois do "estou indo" o alerta continua aberto para
+    // quem o acionou (que precisa do botao de encerrar). So encerrado/expirado sai.
+    // A varredura de TTL so olha Status=Active sem AcknowledgedAt, entao um
+    // reconhecido nunca expira sozinho.
     const sos = await prisma.sos_events.findMany({
-      where: { TriggeredByUserId: request.user.sub, Status: SOS_ACTIVE },
+      where: { TriggeredByUserId: request.user.sub, Status: { in: [SOS_ACTIVE, SOS_ACKNOWLEDGED] } },
       orderBy: { TriggeredAt: "desc" },
-      include: { location_events: { select: { Latitude: true, Longitude: true } } },
+      include: {
+        location_events: { select: { Latitude: true, Longitude: true } },
+        users_sos_events_AcknowledgedByUserIdTousers: { select: { FullName: true } },
+      },
     });
-    return sos.map(mapSos);
+    const counts = await recipientCounts(request.user.sub, sos);
+    return sos.map((e) => ({
+      ...mapSos(e),
+      acknowledged: e.Status === SOS_ACKNOWLEDGED || !!e.AcknowledgedAt,
+      acknowledgedAt: e.AcknowledgedAt?.toISOString() ?? null,
+      acknowledgedByUserId: e.AcknowledgedByUserId ?? null,
+      acknowledgedByName: e.users_sos_events_AcknowledgedByUserIdTousers?.FullName ?? null,
+      recipientCount: counts.get(e.Id) ?? 0,
+    }));
   });
 
   // GET /api/v1/sos/incoming — SOS abertos DE OUTRAS PESSOAS das minhas
@@ -418,14 +541,30 @@ export async function registerSosRoutes(app: FastifyInstance) {
       },
       orderBy: { TriggeredAt: "desc" },
       include: {
-        location_events: { select: { Latitude: true, Longitude: true } },
-        users_sos_events_TriggeredByUserIdTousers: { select: { FullName: true } },
+        location_events: { select: { Latitude: true, Longitude: true, BatteryLevel: true } },
+        users_sos_events_TriggeredByUserIdTousers: { select: { FullName: true, PhoneNumber: true } },
+        users_sos_events_AcknowledgedByUserIdTousers: { select: { FullName: true } },
       },
     });
+    // Bateria: a do ponto do SOS; na falta, a ultima do cadastro de presenca.
+    const semBateria = [...new Set(eventos.filter((e) => e.location_events?.BatteryLevel == null).map((e) => e.TriggeredByUserId))];
+    const baterias = new Map<string, number>();
+    if (semBateria.length > 0) {
+      const membros = await prisma.family_members.findMany({
+        where: { UserId: { in: semBateria }, BatteryLevel: { not: null } },
+        select: { UserId: true, BatteryLevel: true },
+      });
+      for (const m of membros) if (m.UserId && m.BatteryLevel != null) baterias.set(m.UserId, m.BatteryLevel);
+    }
     return eventos.map((e) => ({
       ...mapSos(e),
+      triggeredByUserId: e.TriggeredByUserId,
       triggeredByName: e.users_sos_events_TriggeredByUserIdTousers?.FullName ?? null,
+      triggeredByPhone: e.users_sos_events_TriggeredByUserIdTousers?.PhoneNumber?.trim() || null,
+      batteryLevel: e.location_events?.BatteryLevel ?? baterias.get(e.TriggeredByUserId) ?? null,
       acknowledgedAt: e.AcknowledgedAt?.toISOString() ?? null,
+      acknowledgedByUserId: e.AcknowledgedByUserId ?? null,
+      acknowledgedByName: e.users_sos_events_AcknowledgedByUserIdTousers?.FullName ?? null,
     }));
   });
 
@@ -457,16 +596,18 @@ export async function registerSosRoutes(app: FastifyInstance) {
       data: { Status: SOS_ACKNOWLEDGED, AcknowledgedAt: new Date(), AcknowledgedByUserId: request.user.sub },
       include: { location_events: { select: { Latitude: true, Longitude: true } } },
     });
-    emitToUser(updated.TriggeredByUserId, "SosUpdated", { id: updated.Id, status: "acknowledged" });
-    if (updated.FamilyId) emitToFamily(updated.FamilyId, "SosUpdated", { id: updated.Id, status: "acknowledged" });
+    const quemRespondeu = await prisma.users.findUnique({ where: { Id: request.user.sub }, select: { FullName: true } });
+    const byName = quemRespondeu?.FullName ?? "Um familiar";
+    const ackPayload = { id: updated.Id, status: "acknowledged", byUserId: request.user.sub, byName };
+    emitToUser(updated.TriggeredByUserId, "SosUpdated", ackPayload);
+    if (updated.FamilyId) emitToFamily(updated.FamilyId, "SosUpdated", ackPayload);
     // Push, e nao so realtime: quem acionou um SOS pode estar com o app
     // fechado, e saber que alguem esta vindo e justamente o que o recurso
     // entrega. Sem isto o "estou indo" morreria no servidor.
-    const quemRespondeu = await prisma.users.findUnique({ where: { Id: request.user.sub }, select: { FullName: true } });
     pushToUsers([updated.TriggeredByUserId], {
       title: "Alguém viu seu SOS",
-      body: `${quemRespondeu?.FullName ?? "Um familiar"} confirmou que viu seu alerta e está a caminho.`,
-      data: { type: "sos", sosId: updated.Id, status: "acknowledged" },
+      body: `${byName} confirmou que viu seu alerta e está a caminho.`,
+      data: { type: "sos_acknowledged", sosId: updated.Id, byUserId: request.user.sub, byName },
       highPriority: true,
     });
     await writeAudit({ actorUserId: request.user.sub, action: "SosAcknowledged", sourceType: "Sos", targetUserId: updated.TriggeredByUserId, familyId: updated.FamilyId, metadata: { sosId: updated.Id } });

@@ -72,3 +72,8 @@ export function emitToUsers(userIds: string[], event: string, payload: unknown) 
 export function emitToFamily(familyId: string, event: string, payload: unknown) {
   io?.to(`family:${familyId}`).emit(event, payload);
 }
+
+/** Derruba todos os sockets do usuario (conta excluida). */
+export function disconnectUser(userId: string) {
+  io?.in(`user:${userId}`).disconnectSockets(true);
+}

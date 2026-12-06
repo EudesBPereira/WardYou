@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { prisma } from "../db.js";
 import { AppError } from "../lib/errors.js";
-import { STATUS, mapMember } from "./familyService.js";
-import { hasActiveUserConsent, hasActiveFamilyConsent } from "./consentService.js";
+import { STATUS, ROLE, mapMember } from "./familyService.js";
+import { canShareForRole } from "./consentService.js";
 import { evaluateLocation } from "./zoneService.js";
 import { emitToFamily } from "../realtime.js";
 
@@ -113,12 +113,11 @@ export async function recordLocation(userId: string, input: RecordLocationInput)
     if (agora - anterior >= LOCATION_NOTIFY_EVERY_MS) {
       const familias = await prisma.family_members.findMany({
         where: { UserId: userId, Status: STATUS.active },
-        select: { FamilyId: true },
+        select: { FamilyId: true, Role: true },
       });
       for (const f of familias) {
-        const podeCompartilhar =
-          (await hasActiveUserConsent(userId, "LocationSharing")) ||
-          (await hasActiveFamilyConsent(f.FamilyId, userId, "LocationSharing"));
+        // Adulto: so o proprio consentimento vale; crianca: proprio OU parental (D4).
+        const podeCompartilhar = await canShareForRole(f.FamilyId, userId, f.Role, "LocationSharing");
         if (podeCompartilhar) {
           emitToFamily(f.FamilyId, "LocationUpdated", { familyId: f.FamilyId, userId });
         }
@@ -164,9 +163,10 @@ async function latestLocationsByUser(userIds: string[]): Promise<Map<string, Lat
  * Members across the caller's active families with their last known location.
  *
  * Location is shown when the viewer is the member themselves, or the member
- * has an active LocationSharing consent — either self-granted (user-level, via
- * the Consent Center) or family-granted (admin/guardian per member). The
- * `canViewLocation` flag travels on the wire so the UI can explain a hidden pin.
+ * has an active LocationSharing consent. Adulto: SO o consentimento do proprio
+ * titular (user-level) vale — consentimento familiar de terceiro e ignorado e a
+ * revogacao dele vence (D4). Crianca: proprio OU parental (family_consents).
+ * See consentService.decideShareWithFamily. The `canViewLocation` flag travels on the wire so the UI can explain a hidden pin.
  */
 export async function getFamilyMap(userId: string) {
   // Visualizador precisa ser membro ATIVO. Antes, bastava estar PENDENTE: quem
@@ -197,9 +197,7 @@ export async function getFamilyMap(userId: string) {
       const canViewLocation =
         !!m.UserId &&
         (m.UserId === userId ||
-          (m.Status === STATUS.active &&
-            ((await hasActiveUserConsent(m.UserId, "LocationSharing")) ||
-              (await hasActiveFamilyConsent(m.FamilyId, m.UserId, "LocationSharing")))));
+          (m.Status === STATUS.active && (await canShareForRole(m.FamilyId, m.UserId, m.Role, "LocationSharing"))));
       const show = canViewLocation && loc;
       return {
         ...base,
@@ -221,7 +219,9 @@ export async function getFamilyMap(userId: string) {
  * GET /families/:id). O rotulo e localizacao em texto: sem este filtro, quem
  * revogou o compartilhamento seguia com o endereco visivel na lista.
  */
-export async function redactLocationLabels<T extends { userId: string | null; familyId: string; lastLocationLabel: string | null }>(
+export async function redactLocationLabels<
+  T extends { userId: string | null; familyId: string; lastLocationLabel: string | null; role: string },
+>(
   viewerId: string,
   members: T[],
 ): Promise<T[]> {
@@ -235,9 +235,7 @@ export async function redactLocationLabels<T extends { userId: string | null; fa
     const key = `${m.familyId}:${m.userId}`;
     let can = cache.get(key);
     if (can === undefined) {
-      can =
-        (await hasActiveUserConsent(m.userId, "LocationSharing")) ||
-        (await hasActiveFamilyConsent(m.familyId, m.userId, "LocationSharing"));
+      can = await canShareForRole(m.familyId, m.userId, ROLE[m.role as keyof typeof ROLE] ?? null, "LocationSharing");
       cache.set(key, can);
     }
     out.push(can ? m : { ...m, lastLocationLabel: null });

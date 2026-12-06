@@ -3,7 +3,7 @@ import { prisma } from "../db.js";
 import { AppError } from "../lib/errors.js";
 import { ROLE } from "./familyService.js";
 import { emitToFamily } from "../realtime.js";
-import { hasActiveUserConsent, hasActiveFamilyConsent } from "./consentService.js";
+import { canShareWithFamily } from "./consentService.js";
 
 const MANAGEMENT_ROLES = new Set<number>([ROLE.admin, ROLE.guardian]);
 const STATUS_ACTIVE = 1;
@@ -215,10 +215,8 @@ export async function evaluateLocation(userId: string, latitude: number, longitu
       // hasActiveFamilyConsent). Before this check the event went out to the
       // whole family room unconditionally, regardless of consent.
       transitions.push({ zoneId: zone.Id, zoneName: zone.Name, entered: isInside });
-      const canShareWithFamily =
-        (await hasActiveUserConsent(userId, "LocationSharing")) ||
-        (await hasActiveFamilyConsent(zone.FamilyId, userId, "LocationSharing"));
-      if (canShareWithFamily) {
+      const canShare = await canShareWithFamily(zone.FamilyId, userId, "LocationSharing");
+      if (canShare) {
         emitToFamily(zone.FamilyId, "ZoneTransition", {
           zoneId: zone.Id,
           zoneName: zone.Name,

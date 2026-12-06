@@ -4,7 +4,7 @@ import { prisma } from "../db.js";
 import * as familyService from "../services/familyService.js";
 import * as locationService from "../services/locationService.js";
 import * as deviceService from "../services/deviceService.js";
-import { grantFamilyConsent } from "../services/consentService.js";
+import { INVITABLE_ROLES } from "../lib/inviteRole.js";
 
 const STATUS_DISABLED = 2;
 const STATUS_ACTIVE = 1;
@@ -13,7 +13,12 @@ const createFamilySchema = z.object({
   name: z.string().min(1),
   description: z.string().optional(),
 });
-const inviteSchema = z.object({ email: z.string().email().optional(), expiresInHours: z.number().optional() });
+const inviteSchema = z.object({
+  email: z.string().email().optional(),
+  expiresInHours: z.number().optional(),
+  // K8: papel pretendido, carregado pelo codigo do convite.
+  role: z.enum(INVITABLE_ROLES).optional(),
+});
 const joinSchema = z.object({ inviteCode: z.string().min(1), role: z.string().optional() });
 
 export async function registerFamilyRoutes(app: FastifyInstance) {
@@ -73,10 +78,14 @@ export async function registerFamilyRoutes(app: FastifyInstance) {
   );
 
   // GET/POST invite — reuse-or-create a generated invite for the family.
-  app.get<{ Params: { familyId: string } }>(
+  app.get<{ Params: { familyId: string }; Querystring: { role?: string } }>(
     "/:familyId/invites/current",
     { preHandler: app.authenticate },
-    async (request) => familyService.getOrCreateInvite(request.user.sub, request.params.familyId),
+    async (request, reply) => {
+      const role = z.enum(INVITABLE_ROLES).optional().safeParse(request.query.role || undefined);
+      if (!role.success) return reply.code(400).send({ message: "Papel de convite inválido." });
+      return familyService.getOrCreateInvite(request.user.sub, request.params.familyId, undefined, role.data);
+    },
   );
 
   const createInvite = async (
@@ -87,7 +96,14 @@ export async function registerFamilyRoutes(app: FastifyInstance) {
     if (!parsed.success) return reply.code(400).send({ message: "Payload de convite inválido." });
     return reply
       .code(201)
-      .send(await familyService.getOrCreateInvite(request.user.sub, request.params.familyId, parsed.data.email));
+      .send(
+        await familyService.getOrCreateInvite(
+          request.user.sub,
+          request.params.familyId,
+          parsed.data.email,
+          parsed.data.role,
+        ),
+      );
   };
   app.post<{ Params: { familyId: string } }>("/:familyId/invites", { preHandler: app.authenticate }, createInvite);
   app.post<{ Params: { familyId: string } }>("/:familyId/invite", { preHandler: app.authenticate }, createInvite);
@@ -109,31 +125,30 @@ export async function registerFamilyRoutes(app: FastifyInstance) {
   // POST /:familyId/members/:memberId/approve — approve a pending member (admin).
   // Optional body { role } assigns the member's role (child/elder/guardian/member)
   // at approval time — the moment that decides which app experience they get.
+  // Body { parentalConsent: { textVersion } } e OBRIGATORIO quando o papel final e
+  // crianca (ou o membro declarou ser menor): senao 400 PARENTAL_CONSENT_REQUIRED.
+  //
+  // Nao concede mais consentimento de localizacao "automatico" ao aprovar: para
+  // crianca o consentimento parental (gravado no service) cobre a localizacao; para
+  // idoso/adulto quem liga e o proprio titular, no aparelho dele (D4/D6).
   app.post<{ Params: { familyId: string; memberId: string } }>(
     "/:familyId/members/:memberId/approve",
     { preHandler: app.authenticate },
-    async (request) => {
-      const body = z.object({ role: z.string().optional() }).safeParse(request.body ?? {});
-      const member = await familyService.approveMember(
+    async (request, reply) => {
+      const body = z
+        .object({
+          role: z.string().optional(),
+          parentalConsent: z.object({ textVersion: z.string().min(1).max(32) }).optional(),
+        })
+        .safeParse(request.body ?? {});
+      if (!body.success) return reply.code(400).send({ message: "Payload de aprovação inválido." });
+      return familyService.approveMember(
         request.user.sub,
         request.params.familyId,
         request.params.memberId,
-        body.success ? body.data.role : undefined,
+        body.data.role,
+        { parentalConsent: body.data.parentalConsent, ip: request.ip },
       );
-      // A child/elder is a dependent whose guardian is meant to see their
-      // location by design — auto-grant a family-level LocationSharing consent
-      // on approval so the map isn't hidden "sem consentimento". Best-effort.
-      if ((member.role === "child" || member.role === "elder") && member.userId) {
-        try {
-          await grantFamilyConsent(request.user.sub, request.params.familyId, member.userId, {
-            type: "LocationSharing",
-            version: "auto-dependent-1",
-          });
-        } catch {
-          /* consent is best-effort; approval already succeeded */
-        }
-      }
-      return member;
     },
   );
 

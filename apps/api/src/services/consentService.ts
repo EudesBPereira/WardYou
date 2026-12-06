@@ -5,18 +5,16 @@ import { ROLE, STATUS } from "./familyService.js";
 import { writeAudit } from "./auditService.js";
 import { pushToUsers } from "./pushService.js";
 
-// ConsentType (legacy domain enum). Names are what the mobile client speaks.
-export const CONSENT_TYPE = {
-  LocationSharing: 1,
-  LiveLocation: 2,
-  DataAccess: 3,
-  Notifications: 4,
-  DeviceStatus: 5,
-  BatteryStatus: 6,
-  PreciseLocation: 7,
-  SosReceive: 8,
-} as const;
-export type ConsentTypeName = keyof typeof CONSENT_TYPE;
+// ConsentType (legacy domain enum + tipos de 2026-12). Names are what the mobile
+// client speaks. Definido em lib/consentTypes.ts (ver o motivo la).
+import {
+  CONSENT_TYPE,
+  USER_SELF_SERVICE_TYPES,
+  FAMILY_GRANTABLE_TYPES,
+  type ConsentTypeName,
+} from "../lib/consentTypes.js";
+export { CONSENT_TYPE };
+export type { ConsentTypeName };
 const CONSENT_TYPE_NAMES: Record<number, ConsentTypeName> = Object.fromEntries(
   Object.entries(CONSENT_TYPE).map(([k, v]) => [v, k as ConsentTypeName]),
 ) as Record<number, ConsentTypeName>;
@@ -27,6 +25,8 @@ const CONSENT_TYPE_NAMES: Record<number, ConsentTypeName> = Object.fromEntries(
 export const MANAGEMENT_ROLES = new Set<number>([ROLE.admin, ROLE.guardian]);
 export const DEPENDENT_ROLES = new Set<number>([ROLE.child, ROLE.elder, ROLE.dependent]);
 const STATUS_DISABLED = 2;
+/** Papeis cujo consentimento o responsavel pode dar em nome da pessoa: so crianca. */
+export const CONSENT_BY_GUARDIAN_ROLES = new Set<number>([ROLE.child]);
 
 /**
  * Consent types that default to ON (granted) in the absence of any row,
@@ -36,25 +36,28 @@ const STATUS_DISABLED = 2;
  *
  * - `SosReceive`: a life-safety alert must not be silent-by-default just
  *   because nobody has ever touched the toggle. See whoReceivesFamilySos.
- * - `LocationSharing` (decisao do fundador, 2026-09-13): ver a posicao dos
- *   familiares no mapa E a promessa central do produto, e ela nao pode
- *   depender de alguem ter descoberto um toggle. O padrao passa a ser
- *   COMPARTILHANDO, e o membro desliga quando quiser -- o interruptor existe
- *   em duas telas (app/profile.tsx e app/consents.tsx) e revoga de verdade,
- *   gravando uma linha que vence este default.
- *   ⚠️ Consequencia de privacidade, deliberada: um membro que nunca abriu a
- *   tela de consentimentos passa a aparecer no mapa. Isso precisa estar
- *   refletido em docs/PRIVACY.md e no aceite de entrada na familia antes de
- *   existir producao -- hoje nao esta.
+ * - `LocationSharing` JA FOI default-on (decisao de 2026-09-13) e deixou de ser
+ *   em 2026-12-06 (D4, pre-lancamento): compartilhar a PROPRIA posicao e opt-in
+ *   para adulto -- LGPD (consentimento livre e inequivoco) e a politica de
+ *   stalkerware da Play ("mesmo com permissao") proibem ligar por padrao. Sem
+ *   linha = nao compartilha. Crianca continua coberta pelo consentimento
+ *   parental (family_consents, gravado na aprovacao -- ver familyService).
  */
-const DEFAULT_ON_TYPES = new Set<number>([CONSENT_TYPE.SosReceive, CONSENT_TYPE.LocationSharing]);
+const DEFAULT_ON_TYPES = new Set<number>([CONSENT_TYPE.SosReceive]);
 
-function resolveType(type: string): number {
+function resolveType(type: string, allowed?: Set<number>): number {
   // Accept the enum name ("LocationSharing") or its numeric value.
-  if (type in CONSENT_TYPE) return CONSENT_TYPE[type as ConsentTypeName];
-  const n = Number(type);
-  if (CONSENT_TYPE_NAMES[n]) return n;
-  throw new AppError("ValidationError", "Tipo de consentimento inválido.", 400);
+  let resolved: number | undefined;
+  if (Object.prototype.hasOwnProperty.call(CONSENT_TYPE, type)) resolved = CONSENT_TYPE[type as ConsentTypeName];
+  else {
+    const n = Number(type);
+    if (CONSENT_TYPE_NAMES[n]) resolved = n;
+  }
+  if (resolved === undefined) throw new AppError("ValidationError", "Tipo de consentimento inválido.", 400);
+  if (allowed && !allowed.has(resolved)) {
+    throw new AppError("INVALID_CONSENT_TYPE", "Este tipo de consentimento não pode ser gerenciado por aqui.", 400);
+  }
+  return resolved;
 }
 
 interface ConsentRow {
@@ -152,7 +155,8 @@ export async function getMyConsents(userId: string) {
     where: { UserId: userId },
     orderBy: { GrantedAt: "desc" },
   });
-  const mapped = rows.map(mapConsent);
+  // A declaracao de idade e dado de cadastro, nao um toggle: fica fora da lista.
+  const mapped = rows.filter((r) => r.Type !== CONSENT_TYPE.AgeDeclaration).map(mapConsent);
 
   // Surface default-on types the user has never touched as already-active,
   // so the toggle in the app reflects reality (receiving) instead of lying
@@ -179,7 +183,7 @@ export async function getMyConsents(userId: string) {
 
 export async function accept(userId: string, type: string, input: AcceptConsentInput, ip?: string) {
   validate(input.version, input.allowedFromHour, input.allowedToHour);
-  const domainType = resolveType(type);
+  const domainType = resolveType(type, USER_SELF_SERVICE_TYPES);
   const now = new Date();
 
   await prisma.user_consents.updateMany({
@@ -207,7 +211,16 @@ export async function accept(userId: string, type: string, input: AcceptConsentI
 }
 
 export async function revoke(userId: string, type: string) {
-  const domainType = resolveType(type);
+  const domainType = resolveType(type, USER_SELF_SERVICE_TYPES);
+  // D11: quem e crianca nao desliga a propria localizacao -- quem decide e o
+  // responsavel (autonomia progressiva: o ajuste e dele, com aviso, nao da crianca).
+  if (domainType === CONSENT_TYPE.LocationSharing && (await isChildAnywhere(userId))) {
+    throw new AppError(
+      "CHILD_CANNOT_REVOKE",
+      "A localização de uma criança é gerenciada pelo responsável. Peça a ele para alterar.",
+      403,
+    );
+  }
   const active = await prisma.user_consents.findMany({
     where: { UserId: userId, Type: domainType, IsActive: true },
     orderBy: { GrantedAt: "desc" },
@@ -279,13 +292,23 @@ export async function grantFamilyConsent(
   await requireMembership(familyId, grantedByUserId, true);
   validate(input.version, input.allowedFromHour, input.allowedToHour);
 
-  const exists = await prisma.family_members.findFirst({
-    where: { FamilyId: familyId, UserId: targetUserId },
-    select: { Id: true },
+  const target = await prisma.family_members.findFirst({
+    where: { FamilyId: familyId, UserId: targetUserId, Status: { not: STATUS_DISABLED } },
+    select: { Id: true, Role: true },
   });
-  if (!exists) throw new AppError("FamilyMemberNotFound", "O usuário informado não pertence a esta família.", 404);
+  if (!target) throw new AppError("FamilyMemberNotFound", "O usuário informado não pertence a esta família.", 404);
 
-  const domainType = resolveType(input.type);
+  const domainType = resolveType(input.type, FAMILY_GRANTABLE_TYPES);
+  // D4: terceiro NAO consente por um adulto. Aqui a regra mora no portao de
+  // escrita (nao conceder) e no de leitura (canShareForRole ignora o que ja
+  // existia gravado) -- defesa dupla.
+  if (!CONSENT_BY_GUARDIAN_ROLES.has(target.Role)) {
+    throw new AppError(
+      "ADULT_OWN_CONSENT_REQUIRED",
+      "Um adulto precisa ligar o compartilhamento no próprio aparelho. Ninguém consente por ele.",
+      403,
+    );
+  }
   const now = new Date();
 
   await prisma.family_consents.updateMany({
@@ -313,6 +336,78 @@ export async function grantFamilyConsent(
   return mapConsent(consent);
 }
 
+/**
+ * Revoga um consentimento familiar ativo de um membro (a crianca, na pratica).
+ * Admin revoga qualquer um; guardian so os que ele mesmo concedeu.
+ */
+export async function revokeFamilyConsent(actorUserId: string, familyId: string, targetUserId: string, type: string) {
+  const actor = await requireMembership(familyId, actorUserId, true);
+  const domainType = resolveType(type);
+  const active = await prisma.family_consents.findMany({
+    where: {
+      FamilyId: familyId,
+      UserId: targetUserId,
+      Type: domainType,
+      IsActive: true,
+      ...(actor.Role === ROLE.admin ? {} : { GrantedByUserId: actorUserId }),
+    },
+    select: { Id: true },
+  });
+  if (active.length === 0) {
+    throw new AppError("ConsentNotFound", "Nenhum consentimento ativo foi encontrado para este tipo.", 404);
+  }
+  await prisma.family_consents.updateMany({
+    where: { Id: { in: active.map((r) => r.Id) } },
+    data: { IsActive: false, RevokedAt: new Date() },
+  });
+  await writeAudit({ actorUserId, action: "ConsentRevoked", sourceType: "Consent", targetUserId, familyId, metadata: { type, scope: "family" } });
+  return { revoked: active.length };
+}
+
+/**
+ * Registra, no cadastro, o aceite de Termos+Privacidade (com a versao do texto,
+ * IP e data/hora -- a prova que a LGPD pede) e, se veio, o ano de nascimento
+ * declarado. Sem mudar schema: sao linhas de user_consents dos tipos
+ * TermsAndPrivacy / AgeDeclaration (Version = versao / ano).
+ */
+export async function recordRegistrationConsents(
+  userId: string,
+  input: { termsVersion: string; birthYear?: number },
+  ip?: string,
+) {
+  const now = new Date();
+  const base = { UserId: userId, IpAddress: ip?.slice(0, 64) ?? null, CreatedAt: now, GrantedAt: now, IsActive: true };
+  await prisma.user_consents.create({
+    data: { Id: randomUUID(), Type: CONSENT_TYPE.TermsAndPrivacy, Version: input.termsVersion.trim().slice(0, 32), ...base },
+  });
+  if (input.birthYear !== undefined) {
+    await prisma.user_consents.create({
+      data: { Id: randomUUID(), Type: CONSENT_TYPE.AgeDeclaration, Version: String(input.birthYear), ...base },
+    });
+  }
+  await writeAudit({
+    actorUserId: userId,
+    action: "ConsentGranted",
+    sourceType: "Consent",
+    targetUserId: userId,
+    metadata: { type: "TermsAndPrivacy", version: input.termsVersion, ...(input.birthYear !== undefined ? { birthYear: input.birthYear } : {}) },
+  });
+}
+
+/** True when the user holds an active child membership in any family. */
+async function isChildAnywhere(userId: string): Promise<boolean> {
+  const m = await prisma.family_members.findFirst({
+    where: { UserId: userId, Role: ROLE.child, Status: STATUS.active },
+    select: { Id: true },
+  });
+  return !!m;
+}
+
+/** Consentimento do PROPRIO idoso (ou de quem for) para dados de saude. */
+export function hasHealthConsent(userId: string) {
+  return hasActiveUserConsent(userId, "HealthData");
+}
+
 /** True when the family has an active LocationSharing/BatteryStatus consent for
  *  the member, respecting the optional allowed-hour window. Used by the map. */
 export async function hasActiveFamilyConsent(familyId: string, userId: string, type: ConsentTypeName) {
@@ -322,6 +417,42 @@ export async function hasActiveFamilyConsent(familyId: string, userId: string, t
   });
   if (!consent) return false;
   return isAllowedNow(consent.AllowedFromHour, consent.AllowedToHour);
+}
+
+/**
+ * Decisao pura: o aparelho/posicao/bateria de um membro pode ser exposto a OUTROS
+ * membros da familia? (D4)
+ *  - crianca: consentimento proprio OU parental (family_consents) -- o responsavel
+ *    responde por ela;
+ *  - adulto (admin/guardian/member/elder): SO o consentimento do proprio titular.
+ *    Consentimento familiar gravado por terceiro e ignorado, e revogacao do
+ *    titular vence (userConsent=false => ninguem ve).
+ *  - sem papel (nao e membro ativo): nao.
+ * O proprio titular ver a si mesmo NAO passa por aqui (o chamador trata `self`).
+ */
+export function decideShareWithFamily(p: { targetRole: number | null; userConsent: boolean; familyConsent: boolean }): boolean {
+  if (p.targetRole === null) return false;
+  if (CONSENT_BY_GUARDIAN_ROLES.has(p.targetRole)) return p.userConsent || p.familyConsent;
+  return p.userConsent;
+}
+
+/** Aplica decideShareWithFamily lendo os consentimentos. `role` e o papel do alvo NESTA familia. */
+export async function canShareForRole(familyId: string, userId: string, role: number | null, type: ConsentTypeName) {
+  if (role === null) return false;
+  const userConsent = await hasActiveUserConsent(userId, type);
+  // Adulto: nem consulta o consentimento familiar.
+  const familyConsent =
+    !userConsent && CONSENT_BY_GUARDIAN_ROLES.has(role) ? await hasActiveFamilyConsent(familyId, userId, type) : false;
+  return decideShareWithFamily({ targetRole: role, userConsent, familyConsent });
+}
+
+/** Igual a canShareForRole, descobrindo o papel do alvo na familia (so membro ATIVO conta). */
+export async function canShareWithFamily(familyId: string, userId: string, type: ConsentTypeName) {
+  const m = await prisma.family_members.findFirst({
+    where: { FamilyId: familyId, UserId: userId, Status: STATUS.active },
+    select: { Role: true },
+  });
+  return canShareForRole(familyId, userId, m?.Role ?? null, type);
 }
 
 /** True when the subject has an active user-level consent of this type. */
