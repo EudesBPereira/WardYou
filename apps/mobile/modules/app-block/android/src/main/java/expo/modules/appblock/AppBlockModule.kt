@@ -298,46 +298,14 @@ class AppBlockModule : Module() {
     // Opens the system's "activate device administrator?" screen, with our
     // honest explanation of what it's for.
     Function("requestDeviceAdmin") {
-      val context = appContext.reactContext ?: return@Function Unit
-      try {
-        val intent = Intent(android.app.admin.DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN).apply {
-          putExtra(
-            android.app.admin.DevicePolicyManager.EXTRA_DEVICE_ADMIN,
-            android.content.ComponentName(context, AppBlockDeviceAdminReceiver::class.java),
-          )
-          putExtra(
-            android.app.admin.DevicePolicyManager.EXTRA_ADD_EXPLANATION,
-            context.getString(R.string.app_block_admin_description),
-          )
-          addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        }
-        context.startActivity(intent)
-      } catch (e: Exception) {
-        // OEM without the standard flow — the guidance card still explains it
-      }
+      openAddDeviceAdmin(R.string.app_block_admin_description)
     }
 
     // Same screen, but explained for the Modo Guarda on an ADULT device (D10):
     // the admin is asked ONLY so the screen can be locked on a snatch, and the
     // system dialog must say that -- not "uninstall protection for guardians".
     Function("requestDeviceAdminForAntifurto") {
-      val context = appContext.reactContext ?: return@Function Unit
-      try {
-        val intent = Intent(android.app.admin.DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN).apply {
-          putExtra(
-            android.app.admin.DevicePolicyManager.EXTRA_DEVICE_ADMIN,
-            android.content.ComponentName(context, AppBlockDeviceAdminReceiver::class.java),
-          )
-          putExtra(
-            android.app.admin.DevicePolicyManager.EXTRA_ADD_EXPLANATION,
-            context.getString(R.string.antifurto_admin_description),
-          )
-          addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        }
-        context.startActivity(intent)
-      } catch (e: Exception) {
-        // OEM without the standard flow
-      }
+      openAddDeviceAdmin(R.string.antifurto_admin_description)
     }
 
     // True once since the last check if the admin was deactivated (tamper).
@@ -614,7 +582,7 @@ class AppBlockModule : Module() {
 
     Function("stopSiren") {
       val context = appContext.reactContext
-      AppBlockSirenPlayer.stop()
+      AppBlockSirenPlayer.stop(context)
       if (context != null) AppBlockSirenService.stop(context)
     }
 
@@ -911,5 +879,43 @@ class AppBlockModule : Module() {
     const val A11Y_GRANTED_NOT_RUNNING = "granted_not_running"
     const val A11Y_NOT_GRANTED = "not_granted"
     const val A11Y_UNKNOWN = "unknown"
+  }
+
+  /**
+   * Abre a tela do sistema "Ativar app de administrador do dispositivo".
+   *
+   * FIXED 2026-12-06 (visto no aparelho, Android 14/MIUI): a tela abria e
+   * FECHAVA SOZINHA em menos de 1s. Logcat: `DeviceAdminAdd: Cannot start
+   * ADD_DEVICE_ADMIN as a new task`. O Settings do AOSP recusa (finish()) esse
+   * intent quando ele chega com FLAG_ACTIVITY_NEW_TASK -- e as duas funcoes
+   * abriam pelo contexto da aplicacao, que OBRIGA o NEW_TASK. Resultado: o
+   * Device Admin nunca podia ser ativado, e sem ele o Modo Guarda nao trava a
+   * tela num furto (D10) nem o controle parental protege contra desinstalacao.
+   *
+   * Correcao: abrir a partir da Activity atual, sem NEW_TASK. So cai no
+   * contexto da aplicacao se nao houver Activity (caso em que o sistema vai
+   * recusar de novo -- e o log diz isso, em vez de engolir).
+   */
+  private fun openAddDeviceAdmin(explanationRes: Int) {
+    val context = appContext.reactContext ?: return
+    val intent = Intent(android.app.admin.DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN).apply {
+      putExtra(
+        android.app.admin.DevicePolicyManager.EXTRA_DEVICE_ADMIN,
+        android.content.ComponentName(context, AppBlockDeviceAdminReceiver::class.java),
+      )
+      putExtra(android.app.admin.DevicePolicyManager.EXTRA_ADD_EXPLANATION, context.getString(explanationRes))
+    }
+    val activity = appContext.currentActivity
+    try {
+      if (activity != null) {
+        activity.startActivity(intent)
+      } else {
+        android.util.Log.w("wardyou-admin", "sem Activity atual: ADD_DEVICE_ADMIN vai como NEW_TASK e o sistema pode recusar")
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        context.startActivity(intent)
+      }
+    } catch (e: Exception) {
+      android.util.Log.w("wardyou-admin", "ADD_DEVICE_ADMIN falhou: " + e.javaClass.simpleName)
+    }
   }
 }
