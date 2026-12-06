@@ -42,7 +42,9 @@
     },
     "or": "or",
     "google": "Continue with Google",
-    "finishingSignIn": "Signing you in…"
+    "finishingSignIn": "Signing you in…",
+    "showPassword": "Show password",
+    "hidePassword": "Hide password"
   },
   "onboarding": {
     "title": "Let's set up the app",
@@ -426,7 +428,8 @@
       "period": "Dates",
       "pickStart": "Tap the calendar to choose your dates",
       "pickEnd": "tap the end date",
-      "days": "{{n}} day(s)"
+      "days_one": "{{count}} day",
+      "days_other": "{{count}} days"
     },
     "join": {
       "title": "Joining the trip...",
@@ -646,7 +649,8 @@
     "confirmRevoke": "Authenticate to revoke consent"
   },
   "zones": {
-    "membersCount": "{{n}} member(s)",
+    "membersCount_one": "{{count}} member",
+    "membersCount_other": "{{count}} members",
     "edit": {
       "subtitle": "Edit zone",
       "name": "Name",
@@ -982,7 +986,8 @@
     "revokeAll": "Revoke all consents",
     "revokeBody": "Turns off every active permission",
     "revokeConfirm": "Revoke all active consents?",
-    "revokeDone": "{{n}} consent(s) revoked.",
+    "revokeDone_one": "{{count}} consent revoked.",
+    "revokeDone_other": "{{count}} consents revoked.",
     "recentActivity": "Recent activity",
     "noActivity": "No activity recorded.",
     "delete": "Delete my account",
@@ -1062,7 +1067,8 @@
     "sleepTitle": "Bedtime",
     "sleepBody": "Screen blocked from {{from}} to {{to}}",
     "tasksTitle": "Earn more time",
-    "tasksBody": "{{count}} task(s) · earn up to {{min}} min",
+    "tasksBody_one": "{{count}} task · earn up to {{min}} min",
+    "tasksBody_other": "{{count}} tasks · earn up to {{min}} min",
     "tasksEmpty": "Complete tasks to earn screen time.",
     "sosTitle": "SOS",
     "sosBody": "Need help? Alert your family.",
@@ -1301,7 +1307,8 @@
     },
     "review": {
       "title": "Some items are left for later",
-      "body": "You skipped {{count}} item(s). Until they are fixed, part of the protection doesn't work. You can come back here from the protection card on the home screen.",
+      "body_one": "You skipped {{count}} item. Until it is fixed, part of the protection doesn't work. You can come back here from the protection card on the home screen.",
+      "body_other": "You skipped {{count}} items. Until they are fixed, part of the protection doesn't work. You can come back here from the protection card on the home screen.",
       "fix": "Set up",
       "finishAnyway": "Finish anyway"
     },
@@ -1370,7 +1377,10 @@
       "offline": "Device offline"
     },
     "allGood": "Everything your family needs is active on this device.",
-    "pending": "{{n}} item(s) to fix — {{criticos}} stop protection from working.",
+    "pendingCount_one": "{{count}} item to fix",
+    "pendingCount_other": "{{count}} items to fix",
+    "pendingCritical_one": "{{count}} stops protection from working.",
+    "pendingCritical_other": "{{count}} stop protection from working.",
     "issue": {
       "accessibility": {
         "title": "Accessibility is off",
@@ -1393,7 +1403,7 @@
         "oemHint": "Tap, then find WardYou in the app list"
       },
       "locationPermission": {
-        "title": "Location permission denied",
+        "title": "Location isn't allowed",
         "body": "Your family can't see where you are, and SOS goes out without a location.",
         "oemHint": ""
       },

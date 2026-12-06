@@ -92,18 +92,5 @@ export async function getPushPermissionStatus(): Promise<PushPermissionStatus> {
   }
 }
 
-/** O sistema ainda aceita mostrar o pedido de notificacao? `false` apos a
- *  negativa permanente (Android 13+: duas recusas) -- ai so os Ajustes resolvem. */
-export async function canAskPushAgain(): Promise<boolean> {
-  if (Platform.OS === "web") return false;
-  try {
-    const Notifications = require("expo-notifications");
-    const { status, canAskAgain } = await Notifications.getPermissionsAsync();
-    return status !== "granted" && canAskAgain !== false;
-  } catch {
-    return false;
-  }
-}
-
 /** Whether push can work on this platform (web cannot). */
 export const pushSupported = Platform.OS !== "web";

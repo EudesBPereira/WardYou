@@ -1,6 +1,7 @@
 import { Linking, Platform } from "react-native";
 import { create } from "zustand";
 import { ensureDisclosure } from "@/features/disclosure/disclosureStore";
+import { askSystemThenSettings } from "@/lib/permissionAsk";
 
 /**
  * Sobe quando um pedido de permissao de localizacao termina (concedido ou
@@ -34,7 +35,10 @@ async function ensureNativePermission(prompt = true): Promise<boolean> {
   const Location = require("expo-location");
   const current = await Location.getForegroundPermissionsAsync();
   if (current.status === "granted") return true;
-  if (!prompt || !current.canAskAgain) return false;
+  // Sem gate por `canAskAgain`: no Android ele mente apos um dialogo fechado
+  // sem resposta (lib/permissionAsk). Se o sistema nao puder mais perguntar, o
+  // pedido volta negado na hora, sem efeito colateral.
+  if (!prompt) return false;
   const asked = await Location.requestForegroundPermissionsAsync();
   useLocationGrantNonce.getState().bump();
   return asked.status === "granted";
@@ -198,8 +202,13 @@ async function requestLocationAlwaysInner(): Promise<LocationAlwaysResult> {
   const Location = require("expo-location");
   const fg = await Location.getForegroundPermissionsAsync();
   let fgGranted = fg.status === "granted";
-  if (!fgGranted && fg.canAskAgain) {
-    fgGranted = (await Location.requestForegroundPermissionsAsync()).status === "granted";
+  if (!fgGranted) {
+    // Gesto do usuario: se o sistema nao mostrar o dialogo, os Ajustes do app.
+    const res = await askSystemThenSettings(
+      () => Location.requestForegroundPermissionsAsync(),
+      () => void Linking.openSettings().catch(() => {}),
+    );
+    fgGranted = res.status === "granted";
   }
   if (!fgGranted) return { level: "denied", declined: false };
 

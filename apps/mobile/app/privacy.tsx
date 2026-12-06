@@ -61,7 +61,7 @@ export default function PrivacyScreen() {
         onPress: async () => {
           try {
             const r = await revokeAll.mutateAsync();
-            Alert.alert(t("privacy.revokeAll"), t("privacy.revokeDone", { n: r.revokedUserConsents + r.revokedFamilyConsents }));
+            Alert.alert(t("privacy.revokeAll"), t("privacy.revokeDone", { count: r.revokedUserConsents + r.revokedFamilyConsents }));
           } catch {
             Alert.alert(t("privacy.revokeAll"), t("common.genericError"));
           }

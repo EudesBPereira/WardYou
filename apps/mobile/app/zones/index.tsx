@@ -81,7 +81,7 @@ export default function ZonesScreen() {
                 icon="location"
                 iconTone="safe"
                 title={z.name}
-                subtitle={`${t("zones.radius", { m: z.radiusMeters })}${z.memberUserIds.length > 0 ? ` · ${t("zones.membersCount", { n: z.memberUserIds.length })}` : ""}`}
+                subtitle={`${t("zones.radius", { m: z.radiusMeters })}${z.memberUserIds.length > 0 ? ` · ${t("zones.membersCount", { count: z.memberUserIds.length })}` : ""}`}
                 showChevron
                 onPress={() => router.navigate(`/zones/${z.id}` as never)}
               />

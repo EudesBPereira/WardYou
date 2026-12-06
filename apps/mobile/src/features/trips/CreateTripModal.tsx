@@ -49,7 +49,7 @@ export function CreateTripModal({ visible, loading = false, quick = false, onCon
     if (!range.start) return t("trips.createModal.pickStart");
     if (!range.end) return `${dateFmt.format(range.start)} · ${t("trips.createModal.pickEnd")}`;
     const days = differenceInCalendarDays(range.end, range.start) + 1;
-    return `${dateFmt.format(range.start)} → ${dateFmt.format(range.end)} · ${t("trips.createModal.days", { n: days })}`;
+    return `${dateFmt.format(range.start)} → ${dateFmt.format(range.end)} · ${t("trips.createModal.days", { count: days })}`;
   })();
 
   const canConfirm = !!name.trim() && (quick || !!range.start);

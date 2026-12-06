@@ -132,7 +132,9 @@ export function ProtectionStatusCard({ modoCrianca }: { modoCrianca: boolean }) 
           <Text variant="caption" color="muted">
             {nivel === "completa"
               ? t("protection.allGood")
-              : t("protection.pending", { n: problemas.length, criticos })}
+              : criticos > 0
+                ? `${t("protection.pendingCount", { count: problemas.length })} — ${t("protection.pendingCritical", { count: criticos })}`
+                : `${t("protection.pendingCount", { count: problemas.length })}.`}
           </Text>
         </View>
       </View>

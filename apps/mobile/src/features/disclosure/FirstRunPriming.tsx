@@ -45,7 +45,10 @@ export function FirstRunPriming() {
           if (
             !cancelled &&
             fg.status !== "granted" &&
-            fg.canAskAgain &&
+            // "Nunca perguntado" (e nao canAskAgain, que mente no Android): o
+            // priming automatico so aparece uma vez, a frio; o resto e pelo
+            // cartao de protecao, por gesto do usuario.
+            fg.status === "undetermined" &&
             !(await wasPrimingDismissed("locationPriming"))
           ) {
             await requestLocationWithPriming();

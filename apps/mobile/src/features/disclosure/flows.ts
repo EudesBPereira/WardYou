@@ -2,8 +2,9 @@ import { Platform } from "react-native";
 import * as Location from "expo-location";
 import * as AppBlock from "@modules/app-block";
 import { storage } from "@/lib/storage";
+import { askSystemThenSettings, dialogWasShown } from "@/lib/permissionAsk";
 import { reportInstalledApps } from "@/features/parental/enforcement";
-import { canAskPushAgain, getPushPermissionStatus, registerForPush, usePushGrantNonce } from "@/services/push/pushService";
+import { getPushPermissionStatus, registerForPush, usePushGrantNonce } from "@/services/push/pushService";
 import { useLocationGrantNonce } from "@/services/location/locationService";
 import { ensureDisclosure, showScreen } from "./disclosureStore";
 import { mayHaveRestrictedSettings } from "./disclosureRules";
@@ -97,18 +98,18 @@ export async function requestPushWithPriming(): Promise<boolean> {
   if (status === "granted") return true;
   if (status === "unsupported") return false;
 
-  // Negativa permanente (Android 13+: duas recusas): so os Ajustes resolvem, e
-  // abrir uma tela de "vou pedir" que nao pede nada seria enganoso.
-  if (!(await canAskPushAgain())) {
-    AppBlock.openAppSettings();
-    return false;
-  }
-
+  // Sem atalho por `canAskAgain` direto aos Ajustes: no Android ele mente
+  // depois de um dialogo fechado sem resposta (ver lib/permissionAsk). O
+  // pedido e sempre tentado; se o sistema nao mostrar nada, ai sim, Ajustes.
   if (!(await showScreen("pushPriming"))) {
     await markPrimingDismissed("pushPriming");
     return false;
   }
+  const t0 = Date.now();
   const token = await registerForPush({ prompt: true });
+  if (token === null && !dialogWasShown(Date.now() - t0) && (await getPushPermissionStatus()) !== "granted") {
+    AppBlock.openAppSettings();
+  }
   // Mesmo recusado o contador sobe: o registro automatico re-mede e o cartao
   // de protecao reflete o resultado.
   usePushGrantNonce.getState().bump();
@@ -124,15 +125,16 @@ export async function requestLocationWithPriming(): Promise<boolean> {
   try {
     const fg = await Location.getForegroundPermissionsAsync();
     if (fg.status === "granted") return true;
-    if (!fg.canAskAgain) {
-      AppBlock.openAppSettings();
-      return false;
-    }
+    // NAO usar fg.canAskAgain para pular direto aos Ajustes: no Android ele
+    // mente depois de um dialogo fechado sem resposta (ver lib/permissionAsk).
     if (!(await showScreen("locationPriming"))) {
       await markPrimingDismissed("locationPriming");
       return false;
     }
-    const res = await Location.requestForegroundPermissionsAsync();
+    const res = await askSystemThenSettings(
+      () => Location.requestForegroundPermissionsAsync(),
+      () => AppBlock.openAppSettings(),
+    );
     return res.status === "granted";
   } catch {
     return false;

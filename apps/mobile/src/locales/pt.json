@@ -42,7 +42,9 @@
     },
     "or": "ou",
     "google": "Continuar com Google",
-    "finishingSignIn": "Entrando…"
+    "finishingSignIn": "Entrando…",
+    "showPassword": "Mostrar senha",
+    "hidePassword": "Ocultar senha"
   },
   "onboarding": {
     "title": "Vamos configurar o app",
@@ -426,7 +428,8 @@
       "period": "Período",
       "pickStart": "Toque no calendário para escolher as datas",
       "pickEnd": "toque na data de fim",
-      "days": "{{n}} dia(s)"
+      "days_one": "{{count}} dia",
+      "days_other": "{{count}} dias"
     },
     "join": {
       "title": "Entrando na viagem...",
@@ -646,7 +649,8 @@
     "confirmRevoke": "Autentique para revogar o consentimento"
   },
   "zones": {
-    "membersCount": "{{n}} membro(s)",
+    "membersCount_one": "{{count}} membro",
+    "membersCount_other": "{{count}} membros",
     "edit": {
       "subtitle": "Editar zona",
       "name": "Nome",
@@ -982,7 +986,8 @@
     "revokeAll": "Revogar todos os consentimentos",
     "revokeBody": "Desativa todas as permissões ativas",
     "revokeConfirm": "Revogar todos os consentimentos ativos?",
-    "revokeDone": "{{n}} consentimento(s) revogado(s).",
+    "revokeDone_one": "{{count}} consentimento revogado.",
+    "revokeDone_other": "{{count}} consentimentos revogados.",
     "recentActivity": "Atividade recente",
     "noActivity": "Nenhuma atividade registrada.",
     "delete": "Excluir minha conta",
@@ -1062,7 +1067,8 @@
     "sleepTitle": "Hora de dormir",
     "sleepBody": "Tela bloqueada das {{from}} às {{to}}",
     "tasksTitle": "Ganhe mais tempo",
-    "tasksBody": "{{count}} tarefa(s) · ganhe até {{min}} min",
+    "tasksBody_one": "{{count}} tarefa · ganhe até {{min}} min",
+    "tasksBody_other": "{{count}} tarefas · ganhe até {{min}} min",
     "tasksEmpty": "Complete tarefas para ganhar tempo de tela.",
     "sosTitle": "SOS",
     "sosBody": "Precisa de ajuda? Avise sua família.",
@@ -1301,7 +1307,8 @@
     },
     "review": {
       "title": "Ficaram itens para depois",
-      "body": "Você pulou {{count}} item(ns). Enquanto isso não for resolvido, parte da proteção não funciona. Dá para voltar aqui pelo cartão de proteção da tela inicial.",
+      "body_one": "Você pulou {{count}} item. Enquanto ele não for resolvido, parte da proteção não funciona. Dá para voltar aqui pelo cartão de proteção da tela inicial.",
+      "body_other": "Você pulou {{count}} itens. Enquanto eles não forem resolvidos, parte da proteção não funciona. Dá para voltar aqui pelo cartão de proteção da tela inicial.",
       "fix": "Configurar",
       "finishAnyway": "Concluir mesmo assim"
     },
@@ -1370,7 +1377,10 @@
       "offline": "Aparelho offline"
     },
     "allGood": "Tudo que a família precisa está ativo neste aparelho.",
-    "pending": "{{n}} item(ns) para resolver — {{criticos}} impedem a proteção de funcionar.",
+    "pendingCount_one": "{{count}} item para resolver",
+    "pendingCount_other": "{{count}} itens para resolver",
+    "pendingCritical_one": "{{count}} impede a proteção de funcionar.",
+    "pendingCritical_other": "{{count}} impedem a proteção de funcionar.",
     "issue": {
       "accessibility": {
         "title": "Acessibilidade desligada",
@@ -1393,7 +1403,7 @@
         "oemHint": "Toque e procure WardYou na lista de apps"
       },
       "locationPermission": {
-        "title": "Permissão de localização negada",
+        "title": "Localização não permitida",
         "body": "Sua família não consegue ver onde você está, e o SOS vai sem localização.",
         "oemHint": ""
       },
