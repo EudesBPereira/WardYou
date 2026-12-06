@@ -1,0 +1,165 @@
+// e2e dos fluxos de PRE-LANCAMENTO (rodada de 2026-12-06) contra uma API real
+// com Postgres real -- os caminhos que nenhum teste unitario exercita: aceite no
+// cadastro, localizacao opt-in de adulto, SOS reconhecido ("Estou indo"),
+// exclusao de conta (propria e da crianca) e exportacao.
+//
+//   E2E_BASE=http://127.0.0.1:3000 node scripts/e2e-launch.mjs
+//
+// Usuarios com e-mail wardyou-e2e-launch-*@test.local (cleanup-e2e-users.mjs).
+const BASE = process.env.E2E_BASE ?? "http://127.0.0.1:3000";
+const STAMP = Date.now();
+const PASSWORD = "E2e!Launch12345";
+const results = [];
+
+function check(name, cond, extra = "") {
+  results.push({ name, ok: !!cond });
+  console.log(`${cond ? "PASS" : "FAIL"}  ${name}${extra ? " — " + extra : ""}`);
+}
+
+async function api(path, { method = "GET", token, body } = {}) {
+  const res = await fetch(BASE + path, {
+    method,
+    headers: {
+      ...(body !== undefined ? { "content-type": "application/json" } : {}),
+      ...(token ? { authorization: `Bearer ${token}` } : {}),
+    },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  let json = null;
+  try { json = await res.json(); } catch {}
+  return { status: res.status, json };
+}
+
+const emailOf = (tag) => `wardyou-e2e-launch-${tag}-${STAMP}@test.local`;
+
+async function register(tag, extra = {}) {
+  return api("/api/v1/auth/register", {
+    method: "POST",
+    body: { fullName: `Launch ${tag}`, email: emailOf(tag), password: PASSWORD, confirmPassword: PASSWORD, ...extra },
+  });
+}
+
+async function registerAndLogin(tag) {
+  const reg = await register(tag, { acceptedTermsVersion: "2026-12-06", birthYear: tag === "child" ? 2015 : 1985 });
+  if (reg.status !== 200 && reg.status !== 201) throw new Error(`register ${tag}: ${reg.status} ${JSON.stringify(reg.json)}`);
+  return { email: emailOf(tag), userId: reg.json.userId, token: reg.json.accessToken };
+}
+
+const login = (tag) => api("/api/v1/auth/login", { method: "POST", body: { email: emailOf(tag), password: PASSWORD } });
+
+// --- 1. Cadastro exige aceite de Termos/Privacidade (E1/K1)
+const noTerms = await register("noterms");
+check("cadastro SEM aceite de Termos e recusado", noTerms.status === 400, `status=${noTerms.status}`);
+
+const admin = await registerAndLogin("admin");
+const adult = await registerAndLogin("adult");
+const child = await registerAndLogin("child");
+const solo = await registerAndLogin("solo");
+
+const fam = await api("/api/v1/families", { method: "POST", token: admin.token, body: { name: "Launch Família" } });
+check("cria familia", fam.status === 200 || fam.status === 201);
+const familyId = fam.json.id;
+for (const u of [adult, child]) {
+  await api("/api/v1/families/join", { method: "POST", token: u.token, body: { inviteCode: fam.json.inviteCode } });
+}
+const members = (await api("/api/v1/families/members", { token: admin.token })).json;
+const rowOf = (u) => members.find((m) => m.userId === u.userId);
+
+// --- 2. Consentimento parental na aprovacao de crianca (K2)
+const noParental = await api(`/api/v1/families/${familyId}/members/${rowOf(child).id}/approve`, {
+  method: "POST", token: admin.token, body: { role: "child" },
+});
+check("aprovar crianca SEM consentimento parental → 400", noParental.status === 400 && noParental.json?.code === "PARENTAL_CONSENT_REQUIRED", `${noParental.status} ${noParental.json?.code}`);
+const okChild = await api(`/api/v1/families/${familyId}/members/${rowOf(child).id}/approve`, {
+  method: "POST", token: admin.token, body: { role: "child", parentalConsent: { textVersion: "2026-12-06" } },
+});
+check("aprovar crianca COM consentimento parental", okChild.status === 200 && okChild.json?.role === "child");
+const okAdult = await api(`/api/v1/families/${familyId}/members/${rowOf(adult).id}/approve`, {
+  method: "POST", token: admin.token, body: { role: "member" },
+});
+check("aprovar adulto como membro", okAdult.status === 200);
+
+// --- 3. Localizacao de ADULTO e opt-in (D4)
+await api("/api/v1/locations", { method: "POST", token: adult.token, body: { latitude: -23.55, longitude: -46.63, accuracyMeters: 10 } });
+const mapOf = async () => (await api("/api/v1/families/map", { token: admin.token })).json ?? [];
+const adultPin = (map) => map.find((m) => m.userId === adult.userId);
+let map = await mapOf();
+check("adulto SEM aceite nao aparece no mapa", adultPin(map) && adultPin(map).latitude == null, JSON.stringify(adultPin(map)?.latitude));
+
+const thirdParty = await api(`/api/v1/families/${familyId}/members/${adult.userId}/consent`, {
+  method: "POST", token: admin.token, body: { type: "LocationSharing", version: "e2e" },
+});
+check("admin NAO concede localizacao em nome de adulto → 403", thirdParty.status === 403 && thirdParty.json?.code === "ADULT_OWN_CONSENT_REQUIRED", `${thirdParty.status} ${thirdParty.json?.code}`);
+map = await mapOf();
+check("...e o adulto continua fora do mapa", adultPin(map)?.latitude == null);
+
+const accept = await api("/api/v1/consents/LocationSharing/accept", { method: "POST", token: adult.token, body: { version: "e2e" } });
+check("adulto aceita compartilhar a propria localizacao", [200, 201, 204].includes(accept.status));
+await api("/api/v1/locations", { method: "POST", token: adult.token, body: { latitude: -23.56, longitude: -46.64, accuracyMeters: 10 } });
+map = await mapOf();
+check("adulto COM aceite aparece no mapa", adultPin(map)?.latitude != null);
+
+const revoke = await api("/api/v1/consents/LocationSharing/revoke", { method: "POST", token: adult.token, body: {} });
+check("adulto revoga", [200, 201, 204].includes(revoke.status));
+map = await mapOf();
+check("revogacao do titular vence: some do mapa", adultPin(map)?.latitude == null);
+
+// --- 4. Crianca nao desliga a propria localizacao (D11)
+const childRevoke = await api("/api/v1/consents/LocationSharing/revoke", { method: "POST", token: child.token, body: {} });
+check("crianca nao revoga a propria localizacao → 403", childRevoke.status === 403 && childRevoke.json?.code === "CHILD_CANNOT_REVOKE", `${childRevoke.status} ${childRevoke.json?.code}`);
+
+// --- 5. SOS reconhecido ("Estou indo") -- K5
+const sos = await api("/api/v1/sos", {
+  method: "POST", token: child.token,
+  body: { familyId, latitude: -23.57, longitude: -46.65, sendLocation: true, batteryLevel: 42 },
+});
+check("crianca aciona SOS", sos.status === 200 || sos.status === 201, `status=${sos.status}`);
+const sosId = sos.json?.id ?? sos.json?.sosId;
+const incoming = await api("/api/v1/sos/incoming", { token: admin.token });
+const inc = (incoming.json ?? []).find((s) => s.id === sosId);
+check("responsavel recebe SOS com posicao e nome", inc && inc.latitude != null && !!inc.triggeredByName, JSON.stringify(inc ?? null).slice(0, 160));
+const ack = await api(`/api/v1/sos/${sosId}/acknowledge`, { method: "PUT", token: admin.token });
+check("responsavel toca 'Estou indo'", ack.status === 200 || ack.status === 204, `status=${ack.status}`);
+const mine = await api("/api/v1/sos/active", { token: child.token });
+const mySos = (mine.json ?? []).find((s) => s.id === sosId);
+check("quem acionou ve 'X viu e esta indo' e o alerta NAO some", mySos && mySos.acknowledged === true && !!mySos.acknowledgedByName, JSON.stringify(mySos ?? null).slice(0, 160));
+check("recipientCount presente", typeof mySos?.recipientCount === "number", String(mySos?.recipientCount));
+const close = await api(`/api/v1/sos/${sosId}/close`, { method: "PUT", token: child.token });
+check("quem acionou ainda consegue encerrar", close.status === 200 || close.status === 204, `status=${close.status}`);
+
+// --- 6. Exportacao (LGPD art. 18)
+const exp = await api("/api/v1/privacy/export", { method: "POST", token: adult.token, body: {} });
+check("exportacao de dados responde", exp.status === 200, `status=${exp.status}`);
+
+// --- 7. hasPassword em /profile/me
+const me = await api("/api/v1/profile/me", { token: solo.token });
+check("/profile/me traz hasPassword=true para conta com senha", me.json?.hasPassword === true);
+
+// --- 8. Exclusao da conta da CRIANCA pelo responsavel (K4)
+const byAdult = await api(`/api/v1/privacy/account/${child.userId}`, { method: "DELETE", token: adult.token });
+check("adulto que nao e responsavel NAO apaga a crianca", byAdult.status === 403 || byAdult.status === 404 || byAdult.status === 409, `status=${byAdult.status}`);
+const delChild = await api(`/api/v1/privacy/account/${child.userId}`, { method: "DELETE", token: admin.token });
+check("responsavel apaga a conta da crianca → 204", delChild.status === 204, `${delChild.status} ${delChild.json?.code ?? ""}`);
+const childLogin = await login("child");
+check("crianca apagada nao consegue mais entrar", childLogin.status === 401 || childLogin.status === 400 || childLogin.status === 404, `status=${childLogin.status}`);
+const childOldToken = await api("/api/v1/profile/me", { token: child.token });
+check("token antigo da crianca deixa de valer", childOldToken.status === 401 || childOldToken.status === 404, `status=${childOldToken.status}`);
+const afterMembers = (await api("/api/v1/families/members", { token: admin.token })).json ?? [];
+check("crianca sumiu da familia", !afterMembers.some((m) => m.userId === child.userId));
+
+// --- 9. Exclusao da PROPRIA conta (K4)
+const noPwd = await api("/api/v1/privacy/account", { method: "DELETE", token: solo.token, body: {} });
+check("sem senha → 400 PASSWORD_REQUIRED", noPwd.status === 400, `${noPwd.status} ${noPwd.json?.code}`);
+const badPwd = await api("/api/v1/privacy/account", { method: "DELETE", token: solo.token, body: { password: "errada123!" } });
+check("senha errada → 403", badPwd.status === 403, `${badPwd.status} ${badPwd.json?.code}`);
+const delSelf = await api("/api/v1/privacy/account", { method: "DELETE", token: solo.token, body: { password: PASSWORD } });
+check("exclusao propria com senha → 204", delSelf.status === 204, `${delSelf.status} ${delSelf.json?.code ?? ""}`);
+const soloLogin = await login("solo");
+check("conta apagada nao entra mais", soloLogin.status !== 200, `status=${soloLogin.status}`);
+const reuse = await register("solo", { acceptedTermsVersion: "2026-12-06" });
+check("o e-mail fica livre para novo cadastro", reuse.status === 200 || reuse.status === 201, `status=${reuse.status}`);
+
+const passed = results.filter((r) => r.ok).length;
+console.log(`\n${passed}/${results.length} passed`);
+console.log(`CLEANUP_EMAILS=${["admin", "adult", "solo"].map(emailOf).join(",")}`);
+process.exit(passed === results.length ? 0 : 1);

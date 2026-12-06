@@ -81,14 +81,18 @@ const profA = await api("/api/v1/profile/me", { token: admin.token });
 check("admin profile = guardian", profA.json?.appProfile === "guardian");
 
 // Role change + last-admin guard
-const roleChange = await api(`/api/v1/families/${familyId}/members/${eRow.id}/role`, {
-  method: "PUT", token: admin.token, body: { role: "member" },
+// Regra de 2026-12-06 (A1): um adulto ATIVO nao vira crianca/idoso por decisao
+// de outro -- isso ligaria controle parental no aparelho de um adulto.
+const toChild = await api(`/api/v1/families/${familyId}/members/${eRow.id}/role`, {
+  method: "PUT", token: admin.token, body: { role: "child" },
 });
-check("PUT role elder→member", roleChange.status === 200 && roleChange.json.role === "member");
-const back = await api(`/api/v1/families/${familyId}/members/${eRow.id}/role`, {
-  method: "PUT", token: admin.token, body: { role: "elder" },
-});
-check("PUT role member→elder", back.status === 200 && back.json.role === "elder");
+check(
+  "PUT role adulto ativo→child bloqueado (409)",
+  toChild.status === 409 && toChild.json?.code === "ROLE_CHANGE_NEEDS_MEMBER_CONSENT",
+  `${toChild.status} ${toChild.json?.code}`,
+);
+const stillElder = await api("/api/v1/profile/me", { token: elder.token });
+check("papel do idoso nao mudou", stillElder.json?.appProfile === "elder");
 const meRow = membersList.json.find((m) => m.userId === admin.userId);
 const demote = await api(`/api/v1/families/${familyId}/members/${meRow.id}/role`, {
   method: "PUT", token: admin.token, body: { role: "member" },
@@ -164,6 +168,20 @@ check("guardian sees child connected", childRow?.isConnected === true);
 // Elder care: guardian manages medications → elder reads their own schedule
 const elders = await api("/api/v1/elder/elders", { token: admin.token });
 check("guardian lists elders", elders.status === 200 && elders.json.some((e) => e.userId === elder.userId));
+// Dado de saude (LGPD art. 11): sem o aceite do PROPRIO idoso, o cuidador nao toca.
+const medsNoConsent = await api(`/api/v1/elder/${elder.userId}/medications`, {
+  method: "PUT", token: admin.token,
+  body: { medications: [{ name: "Losartana", dosage: "50mg", times: ["08:00"], daysOfWeek: 127 }] },
+});
+check(
+  "cuidador sem aceite do idoso → 403 ELDER_CONSENT_REQUIRED",
+  medsNoConsent.status === 403 && medsNoConsent.json?.code === "ELDER_CONSENT_REQUIRED",
+  `${medsNoConsent.status} ${medsNoConsent.json?.code}`,
+);
+const healthOk = await api("/api/v1/consents/HealthData/accept", {
+  method: "POST", token: elder.token, body: { version: "e2e" },
+});
+check("idoso aceita HealthData no proprio aparelho", healthOk.status === 200 || healthOk.status === 201 || healthOk.status === 204);
 const meds = await api(`/api/v1/elder/${elder.userId}/medications`, {
   method: "PUT", token: admin.token,
   body: { medications: [{ name: "Losartana", dosage: "50mg", times: ["08:00", "20:00"], daysOfWeek: 127 }] },
