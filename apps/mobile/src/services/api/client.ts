@@ -121,6 +121,13 @@ async function send<T>(path: string, options: RequestOptions, retrying = false):
   return (await res.json()) as T;
 }
 
+/**
+ * Renova a sessao fora de uma chamada HTTP -- hoje so o realtime usa: o
+ * servidor derruba o socket quando o access token vence, e quem reconecta
+ * precisa de um token novo. Compartilha o mesmo refresh em voo das 401.
+ */
+export const refreshSession = (): Promise<boolean> => refreshTokens();
+
 export const apiClient = {
   get: <T>(path: string, signal?: AbortSignal) => send<T>(path, { method: "GET", signal }),
   post: <T>(path: string, body?: unknown, auth = true) => send<T>(path, { method: "POST", body, auth }),

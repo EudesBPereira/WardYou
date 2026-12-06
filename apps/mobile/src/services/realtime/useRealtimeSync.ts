@@ -3,6 +3,7 @@ import { AppState, Platform, Vibration } from "react-native";
 import { useQueryClient } from "@tanstack/react-query";
 import { env, useMocks } from "@/lib/env";
 import { useSession } from "@/stores/session";
+import { refreshSession } from "@/services/api/client";
 import { connectRealtime, disconnectRealtime, isRealtimeConnected, type RealtimeHandlers } from "./realtimeService";
 import { fullParentalSync } from "@/features/parental/enforcement";
 import { useSosAckStore } from "@/features/sos/ackStore";
@@ -106,7 +107,16 @@ export function useRealtimeSync() {
       FamilyJoinRequested: () => invalidate([["family"]]),
     };
 
-    connectRealtime(env.apiBaseUrl, token, handlers);
+    // Token lido na hora de cada (re)conexao, nunca o capturado por este efeito.
+    const getToken = () => useSession.getState().session?.accessToken;
+    // Token vencido (servidor derrubou o socket ou recusou o handshake): renova.
+    // Se der certo, `token` muda e este efeito reabre o socket com o novo; se a
+    // sessao for invalida, o refresh desloga; se for rede, o retorno ao
+    // primeiro plano tenta de novo.
+    const onAuthExpired = () => {
+      void refreshSession();
+    };
+    connectRealtime(env.apiBaseUrl, getToken, handlers, onAuthExpired);
 
     // RECONEXAO AO VOLTAR DO SEGUNDO PLANO.
     //
@@ -124,7 +134,7 @@ export function useRealtimeSync() {
     const sub = AppState.addEventListener("change", (estado) => {
       if (estado !== "active") return;
       if (!isRealtimeConnected()) {
-        connectRealtime(env.apiBaseUrl, token, handlers);
+        connectRealtime(env.apiBaseUrl, getToken, handlers, onAuthExpired);
       }
       qc.invalidateQueries();
     });

@@ -136,7 +136,7 @@ async function main() {
     app.server,
     (token) => {
       try {
-        const payload = app.jwt.verify<{ sub: string }>(token);
+        const payload = app.jwt.verify<{ sub: string; exp?: number }>(token);
         return isRevokedUser(payload.sub) ? null : payload;
       } catch {
         return null;

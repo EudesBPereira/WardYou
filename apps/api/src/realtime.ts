@@ -8,6 +8,8 @@ let io: IOServer | null = null;
 
 export interface VerifiedToken {
   sub: string;
+  /** Prazo do access token (segundos epoch). Obrigatorio no verify (requiredClaims). */
+  exp?: number;
 }
 
 /**
@@ -31,11 +33,27 @@ export function initRealtime(
     const payload = token ? verify(token) : null;
     if (!payload) return next(new Error("unauthorized"));
     socket.data.userId = payload.sub;
+    socket.data.exp = payload.exp;
     next();
   });
 
   io.on("connection", async (socket) => {
     const userId = socket.data.userId as string;
+    // O token so e conferido no handshake. Sem este prazo, um socket aberto
+    // continuava recebendo eventos da familia depois de o token vencer (M-3).
+    // O cliente trata a queda ("io server disconnect") renovando a sessao e
+    // reconectando com o token novo (apps/mobile realtimeService.ts).
+    const exp = socket.data.exp as number | undefined;
+    if (exp) {
+      const ms = exp * 1000 - Date.now();
+      if (ms <= 0) {
+        socket.disconnect(true);
+        return;
+      }
+      // setTimeout estoura acima de ~24,8 dias; o access token dura minutos.
+      const timer = setTimeout(() => socket.disconnect(true), Math.min(ms, 2 ** 31 - 1));
+      socket.on("disconnect", () => clearTimeout(timer));
+    }
     socket.join(`user:${userId}`);
     try {
       const memberships = await prisma.family_members.findMany({
