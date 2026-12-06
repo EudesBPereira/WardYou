@@ -183,3 +183,11 @@ test("isMinorByBirthYear: menor de 18 pelo ano civil", () => {
 test("isMinorByBirthYear: sem declaracao nao inventa idade", () => {
   assert.equal(isMinorByBirthYear(null), false);
 });
+
+test("janela de horario usa a hora LOCAL (America/Sao_Paulo), nao UTC (M-7)", () => {
+  const noite = [{ IsActive: true, AllowedFromHour: 22, AllowedToHour: 23 }];
+  // 01:30Z = 22:30 em Sao Paulo: dentro da janela local (em UTC seria 01h, fora).
+  assert.equal(decideConsent(noite, LOCATION, new Date("2026-09-14T01:30:00Z")), true);
+  // 22:30Z = 19:30 local: fora (em UTC estaria dentro).
+  assert.equal(decideConsent(noite, LOCATION, new Date("2026-09-13T22:30:00Z")), false);
+});

@@ -3,6 +3,7 @@ import { prisma } from "../db.js";
 import { AppError } from "../lib/errors.js";
 import { ROLE, STATUS } from "./familyService.js";
 import { writeAudit } from "./auditService.js";
+import { localParts } from "../lib/localTime.js";
 import { pushToUsers } from "./pushService.js";
 
 // ConsentType (legacy domain enum + tipos de 2026-12). Names are what the mobile
@@ -538,7 +539,11 @@ export function decideConsent(rows: ConsentDecisionRow[], domainType: number, no
 
 function isAllowedNow(from: number | null, to: number | null, now: Date = new Date()): boolean {
   if (from === null || to === null || from === to) return true;
-  const hour = now.getUTCHours();
+  // Hora LOCAL (lib/localTime, America/Sao_Paulo), como o resto do sistema
+  // (horarios de bloqueio, silencio de madrugada). Com getUTCHours a janela
+  // "22h-6h" que a pessoa escolhe valia 19h-3h (M-7, latente: o app ainda nao
+  // envia janela, mas ligar o recurso traria o deslocamento junto).
+  const hour = Number(localParts(now).hhmm.slice(0, 2));
   return from < to ? hour >= from && hour < to : hour >= from || hour < to;
 }
 
