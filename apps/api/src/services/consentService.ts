@@ -12,6 +12,7 @@ import {
   USER_SELF_SERVICE_TYPES,
   FAMILY_GRANTABLE_TYPES,
   type ConsentTypeName,
+  type DisclosureKind,
 } from "../lib/consentTypes.js";
 export { CONSENT_TYPE };
 export type { ConsentTypeName };
@@ -208,6 +209,47 @@ export async function accept(userId: string, type: string, input: AcceptConsentI
   await writeAudit({ actorUserId: userId, action: "ConsentGranted", sourceType: "Consent", targetUserId: userId, metadata: { type } });
   if (domainType === CONSENT_TYPE.LocationSharing) await notifyLocationSharingChange(userId, true);
   return mapConsent(consent);
+}
+
+/**
+ * Registra no servidor o aceite de uma divulgacao em destaque (E2). O app grava
+ * o aceite no aparelho e chama isto em seguida; aqui fica a prova que sobrevive
+ * a desinstalacao e a troca de aparelho. Idempotente por (kind, versao): o
+ * mesmo aceite reenviado nao cria linha nova.
+ */
+export async function recordDisclosure(userId: string, kind: DisclosureKind, textVersion: number, ip?: string) {
+  const version = `${kind}:v${textVersion}`;
+  const type = CONSENT_TYPE.PermissionDisclosure;
+  const current = await prisma.user_consents.findFirst({
+    where: { UserId: userId, Type: type, IsActive: true, Version: version },
+  });
+  if (current) return mapConsent(current);
+  const now = new Date();
+  // Versao anterior do texto do MESMO kind deixa de valer; os outros kinds ficam.
+  await prisma.user_consents.updateMany({
+    where: { UserId: userId, Type: type, IsActive: true, Version: { startsWith: `${kind}:` } },
+    data: { IsActive: false, RevokedAt: now },
+  });
+  const row = await prisma.user_consents.create({
+    data: {
+      Id: randomUUID(),
+      UserId: userId,
+      Type: type,
+      Version: version,
+      IpAddress: ip?.slice(0, 64) ?? null,
+      CreatedAt: now,
+      GrantedAt: now,
+      IsActive: true,
+    },
+  });
+  await writeAudit({
+    actorUserId: userId,
+    action: "ConsentGranted",
+    sourceType: "Consent",
+    targetUserId: userId,
+    metadata: { type: "PermissionDisclosure", kind, textVersion },
+  });
+  return mapConsent(row);
 }
 
 export async function revoke(userId: string, type: string) {

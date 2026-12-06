@@ -53,6 +53,9 @@ export interface AcceptRecord {
   v: number;
   /** ISO-8601 do aceite (auditoria local). */
   at: string;
+  /** O servidor ja registrou este aceite (POST /consents/disclosures). Ausente
+   *  = falta enviar; o app tenta de novo na proxima vez que o recurso pedir. */
+  s?: boolean;
 }
 
 export function isDisclosureKind(kind: ScreenKind): kind is DisclosureKind {
@@ -68,13 +71,19 @@ export function serializeAccept(kind: DisclosureKind, now: Date = new Date()): s
   return JSON.stringify(rec);
 }
 
+/** O mesmo aceite, marcado como registrado no servidor. */
+export function markSynced(rec: AcceptRecord): string {
+  const out: AcceptRecord = { v: rec.v, at: rec.at, s: true };
+  return JSON.stringify(out);
+}
+
 /** Le o que esta gravado; qualquer coisa fora do formato = nao aceitou. */
 export function parseAccept(raw: string | null | undefined): AcceptRecord | null {
   if (!raw) return null;
   try {
     const parsed = JSON.parse(raw) as Partial<AcceptRecord>;
     if (typeof parsed.v !== "number" || typeof parsed.at !== "string") return null;
-    return { v: parsed.v, at: parsed.at };
+    return parsed.s === true ? { v: parsed.v, at: parsed.at, s: true } : { v: parsed.v, at: parsed.at };
   } catch {
     return null;
   }

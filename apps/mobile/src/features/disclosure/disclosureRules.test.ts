@@ -4,6 +4,7 @@ import {
   DISCLOSURE_VERSION,
   acceptCovers,
   isDisclosureKind,
+  markSynced,
   mayHaveRestrictedSettings,
   parseAccept,
   serializeAccept,
@@ -52,4 +53,17 @@ test("configuracao restrita: so Android 13+", () => {
   assert.equal(mayHaveRestrictedSettings("ios", 33), false);
   assert.equal(mayHaveRestrictedSettings("android", "34"), true);
   assert.equal(mayHaveRestrictedSettings("android", "abc"), false);
+});
+
+test("marca de envio ao servidor: preservada no parse, ausente num aceite novo", () => {
+  const rec = parseAccept(serializeAccept("deviceAdmin", new Date("2026-12-06T10:00:00Z")));
+  assert.equal(rec?.s, undefined);
+  const synced = parseAccept(markSynced(rec!));
+  assert.equal(synced?.s, true);
+  assert.equal(synced?.v, rec?.v);
+  assert.equal(synced?.at, rec?.at);
+  // continua cobrindo o texto: a marca nao muda o significado do aceite
+  assert.equal(acceptCovers("deviceAdmin", synced), true);
+  // lixo no campo nao vira "enviado"
+  assert.equal(parseAccept(JSON.stringify({ v: 1, at: "x", s: "sim" }))?.s, undefined);
 });

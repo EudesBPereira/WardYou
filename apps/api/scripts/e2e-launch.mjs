@@ -131,6 +131,26 @@ check("quem acionou ainda consegue encerrar", close.status === 200 || close.stat
 const exp = await api("/api/v1/privacy/export", { method: "POST", token: adult.token, body: {} });
 check("exportacao de dados responde", exp.status === 200, `status=${exp.status}`);
 
+// --- 6b. Aceite da divulgacao em destaque registrado no servidor (E2, LGPD art. 8 par. 2)
+const disc = (body) => api("/api/v1/consents/disclosures", { method: "POST", token: adult.token, body });
+const d1 = await disc({ kind: "antifurtoDeviceAdmin", version: 1 });
+check("aceite de divulgacao registrado → 201", d1.status === 201, `status=${d1.status}`);
+const d1b = await disc({ kind: "antifurtoDeviceAdmin", version: 1 });
+check("reenvio do mesmo aceite e idempotente", d1b.status === 201 && d1b.json?.id === d1.json?.id);
+await disc({ kind: "backgroundLocation", version: 1 });
+await disc({ kind: "antifurtoDeviceAdmin", version: 2 });
+const myConsents = (await api("/api/v1/consents", { token: adult.token })).json ?? [];
+const discRows = myConsents.filter((c) => c.type === "PermissionDisclosure" && c.isActive);
+check(
+  "texto novo do MESMO kind substitui; outro kind fica",
+  discRows.length === 2 && discRows.some((c) => c.version === "antifurtoDeviceAdmin:v2") && discRows.some((c) => c.version === "backgroundLocation:v1"),
+  JSON.stringify(discRows.map((c) => c.version)),
+);
+const dBad = await disc({ kind: "camera", version: 1 });
+check("kind desconhecido → 400", dBad.status === 400, `status=${dBad.status}`);
+const dGeneric = await api("/api/v1/consents/PermissionDisclosure/accept", { method: "POST", token: adult.token, body: { version: "x" } });
+check("accept generico NAO grava divulgacao (revogaria os outros kinds)", dGeneric.status === 400, `status=${dGeneric.status}`);
+
 // --- 7. hasPassword em /profile/me
 const me = await api("/api/v1/profile/me", { token: solo.token });
 check("/profile/me traz hasPassword=true para conta com senha", me.json?.hasPassword === true);

@@ -1,6 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import * as consentService from "../services/consentService.js";
+import { DISCLOSURE_KINDS } from "../lib/consentTypes.js";
 
 const acceptSchema = z.object({
   version: z.string().min(1),
@@ -8,12 +9,22 @@ const acceptSchema = z.object({
   allowedToHour: z.number().int().min(0).max(23).optional(),
 });
 const grantSchema = acceptSchema.extend({ type: z.string().min(1) });
+const disclosureSchema = z.object({ kind: z.enum(DISCLOSURE_KINDS), version: z.number().int().min(1).max(999) });
 
 export async function registerConsentRoutes(app: FastifyInstance) {
   // GET /api/v1/consents — the caller's own consents.
   app.get("/consents", { preHandler: app.authenticate }, async (request) =>
     consentService.getMyConsents(request.user.sub),
   );
+
+  // POST /api/v1/consents/disclosures — aceite de divulgacao em destaque (E2).
+  // Registrada ANTES de /consents/:type/accept para nao ser capturada pelo parametro.
+  app.post("/consents/disclosures", { preHandler: app.authenticate }, async (request, reply) => {
+    const parsed = disclosureSchema.safeParse(request.body ?? {});
+    if (!parsed.success) return reply.code(400).send({ message: "Divulgação inválida." });
+    const row = await consentService.recordDisclosure(request.user.sub, parsed.data.kind, parsed.data.version, request.ip);
+    return reply.code(201).send(row);
+  });
 
   // POST /api/v1/consents/:type/accept — grant a user-level consent.
   app.post<{ Params: { type: string } }>(

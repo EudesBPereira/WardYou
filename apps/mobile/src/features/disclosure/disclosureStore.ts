@@ -1,7 +1,11 @@
 import { create } from "zustand";
 import { storage } from "@/lib/storage";
+import { hasApi, useMocks } from "@/lib/env";
+import { apiClient } from "@/services/api/client";
+import { useSession } from "@/stores/session";
 import {
   acceptCovers,
+  markSynced,
   parseAccept,
   serializeAccept,
   storageKeyFor,
@@ -70,7 +74,10 @@ export async function isDisclosureAccepted(kind: DisclosureKind): Promise<boolea
  * tela exista e que o aceite seja afirmativo, nao que va para o servidor.
  */
 export async function ensureDisclosure(kind: DisclosureKind): Promise<boolean> {
-  if (await isDisclosureAccepted(kind)) return true;
+  if (await isDisclosureAccepted(kind)) {
+    void syncDisclosure(kind);
+    return true;
+  }
   const agreed = await showScreen(kind);
   if (agreed) {
     try {
@@ -78,6 +85,28 @@ export async function ensureDisclosure(kind: DisclosureKind): Promise<boolean> {
     } catch {
       /* gravar e best-effort: o pedido segue, e na proxima a tela reaparece */
     }
+    void syncDisclosure(kind);
   }
   return agreed;
+}
+
+/**
+ * Leva o aceite gravado no aparelho para o servidor (user_consents tipo
+ * PermissionDisclosure). A Play nao exige, mas a LGPD poe no controlador o
+ * onus de provar o consentimento (art. 8 par. 2) e o registro do aparelho some
+ * ao desinstalar. Nunca bloqueia o fluxo: sem rede, sem sessao ou com erro,
+ * fica sem a marca `s` e vai na proxima vez que o recurso chamar
+ * `ensureDisclosure`.
+ */
+async function syncDisclosure(kind: DisclosureKind): Promise<void> {
+  if (!hasApi || useMocks || useSession.getState().status !== "authenticated") return;
+  try {
+    const key = storageKeyFor(kind);
+    const rec = parseAccept(await storage.getItem(key));
+    if (!rec || rec.s || !acceptCovers(kind, rec)) return;
+    await apiClient.post("/api/v1/consents/disclosures", { kind, version: rec.v });
+    await storage.setItem(key, markSynced(rec));
+  } catch {
+    /* proxima tentativa no proximo ensureDisclosure */
+  }
 }

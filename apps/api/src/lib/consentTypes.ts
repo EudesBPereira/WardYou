@@ -24,7 +24,23 @@ export const CONSENT_TYPE = {
   /** Consentimento parental especifico (ECA Digital / LGPD art. 14). Version = versao do texto.
    *  Gravado em family_consents pelo responsavel que aprova a crianca. */
   ParentalConsent: 12,
+  /** Aceite da divulgacao em destaque antes de um pedido de permissao do sistema
+   *  (politica de Dados do Usuario da Play). Version = "<kind>:v<versao do texto>",
+   *  uma linha ativa POR kind. So POST /consents/disclosures grava -- nao entra no
+   *  accept generico, que revogaria os outros kinds. Prova do consentimento e do
+   *  controlador (LGPD art. 8 par. 2): o registro no aparelho some ao desinstalar. */
+  PermissionDisclosure: 13,
 } as const;
+
+/** Divulgacoes em destaque do app (apps/mobile features/disclosure/disclosureRules.ts). */
+export const DISCLOSURE_KINDS = [
+  "accessibility",
+  "usageAccess",
+  "backgroundLocation",
+  "deviceAdmin",
+  "antifurtoDeviceAdmin",
+] as const;
+export type DisclosureKind = (typeof DISCLOSURE_KINDS)[number];
 export type ConsentTypeName = keyof typeof CONSENT_TYPE;
 
 /** Tipos que o usuario pode aceitar/revogar por conta propria em POST /consents/:type/*. */
