@@ -152,9 +152,13 @@ function patchAppBuildGradle(src, { versionCode } = {}) {
 
   // 4) versionCode: valor gravado + override por -PwardyouVersionCode.
   if (versionCode != null) {
-    const re = /versionCode\s+(?:\d+|\(findProperty\('wardyouVersionCode'\) \?: \d+\)\.toString\(\)\.toInteger\(\))/;
+    // ATRIBUICAO, nao chamada: em Groovy `versionCode (x).toString()` e lido
+    // como `versionCode(x)` seguido de `.toString()` no RETORNO da chamada
+    // (null) -> "For input string: null". O regex aceita as tres formas para o
+    // prebuild sem --clean continuar idempotente.
+    const re = /versionCode\s*(?:=\s*)?(?:\d+|\(findProperty\('wardyouVersionCode'\) \?: \d+\)\.toString\(\)\.toInteger\(\))/;
     if (!re.test(out)) throw new Error("withReleaseSigning: `versionCode` nao encontrado em defaultConfig");
-    out = out.replace(re, `versionCode (findProperty('wardyouVersionCode') ?: ${Number(versionCode)}).toString().toInteger()`);
+    out = out.replace(re, `versionCode = (findProperty('wardyouVersionCode') ?: ${Number(versionCode)}).toString().toInteger()`);
   }
 
   // 5) pin do CMake (so se ainda nao houver um).
