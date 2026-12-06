@@ -186,4 +186,74 @@ object AppBlockPrefs {
 
   fun isAntifurtoSoundEnabled(context: Context): Boolean =
     prefs(context).getBoolean(KEY_ANTIFURTO_SOUND_ENABLED, true)
+
+  // --- Antifurto trigger nonce (E16 / 06 A3) ---
+  // The deep link wardyou://antifurto-triggered fires the SOS and locks the
+  // screen, so ANY app or web page able to open a wardyou:// URL could raise a
+  // false alarm to the whole family. The native detector therefore mints a
+  // random one-time token each time it really triggers, puts it in the link it
+  // alone sends (full-screen-intent PendingIntent + direct start) and keeps a
+  // copy here; the JS route only proceeds if AppBlock.consumeAntifurtoNonce()
+  // confirms the token. 128 bits from SecureRandom, 10 min validity (the
+  // full-screen intent can wait for the owner to wake the phone).
+  //
+  // "Single use" has one deliberate exception: the SAME token may be presented
+  // again for NONCE_REDELIVERY_MS after it was first accepted. The detector
+  // sends the link twice on purpose (FSI notification + direct startActivity)
+  // and the route may mount twice; rejecting the 2nd would bounce the owner
+  // off the live alarm screen. The token is only ever inside our own intents,
+  // so tolerating a redelivery does not help an attacker.
+  private const val KEY_AF_NONCE = "antifurto_nonce"
+  private const val KEY_AF_NONCE_AT = "antifurto_nonce_at"
+  private const val KEY_AF_NONCE_USED_AT = "antifurto_nonce_used_at"
+  private const val NONCE_TTL_MS = 10 * 60 * 1000L
+  private const val NONCE_REDELIVERY_MS = 15 * 1000L
+
+  @Synchronized
+  fun issueAntifurtoNonce(context: Context): String {
+    val bytes = ByteArray(16)
+    java.security.SecureRandom().nextBytes(bytes)
+    val nonce = bytes.joinToString("") { "%02x".format(it) }
+    prefs(context).edit()
+      .putString(KEY_AF_NONCE, nonce)
+      .putLong(KEY_AF_NONCE_AT, System.currentTimeMillis())
+      .putLong(KEY_AF_NONCE_USED_AT, 0L)
+      .apply()
+    return nonce
+  }
+
+  @Synchronized
+  fun consumeAntifurtoNonce(context: Context, candidate: String?): Boolean {
+    if (candidate.isNullOrEmpty()) return false
+    val p = prefs(context)
+    val stored = p.getString(KEY_AF_NONCE, null) ?: return false
+    val now = System.currentTimeMillis()
+    val issuedAt = p.getLong(KEY_AF_NONCE_AT, 0L)
+    if (issuedAt <= 0L || now - issuedAt > NONCE_TTL_MS || now < issuedAt) return false
+    // Constant-time compare: cheap, and keeps the habit.
+    if (!java.security.MessageDigest.isEqual(stored.toByteArray(), candidate.toByteArray())) return false
+    val usedAt = p.getLong(KEY_AF_NONCE_USED_AT, 0L)
+    if (usedAt > 0L) return now - usedAt <= NONCE_REDELIVERY_MS
+    p.edit().putLong(KEY_AF_NONCE_USED_AT, now).apply()
+    return true
+  }
+
+  // --- Location sharing active on this device (ECA Digital art. 17 notice) ---
+  // Mirrored from JS (presence tracking) so the child's persistent
+  // notification can list "localizacao" among the active controls. Native
+  // cannot read the JS storage where the consent flag lives.
+  private const val KEY_LOCATION_CONTROL = "location_control_active"
+
+  fun setLocationControlActive(context: Context, active: Boolean) {
+    prefs(context).edit().putBoolean(KEY_LOCATION_CONTROL, active).apply()
+  }
+
+  fun isLocationControlActive(context: Context): Boolean =
+    prefs(context).getBoolean(KEY_LOCATION_CONTROL, false)
+
+  /** Are there hard-block windows configured? (cheap string test, no parse) */
+  fun hasHardBlockWindows(context: Context): Boolean {
+    val json = hardBlockWindows(context).trim()
+    return json.isNotEmpty() && json != "[]"
+  }
 }

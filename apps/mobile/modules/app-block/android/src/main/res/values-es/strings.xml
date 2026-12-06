@@ -23,4 +23,12 @@
   <string name="antifurto_trigger_channel">Alerta de posible robo</string>
   <string name="antifurto_trigger_title">Movimiento brusco detectado</string>
   <string name="antifurto_trigger_body">Toca para ver la alarma del Modo Guardia.</string>
+  <string name="app_block_shield_body_controls">Controles activos: %1$s.</string>
+  <string name="app_block_control_apps">apps</string>
+  <string name="app_block_control_sites">sitios web</string>
+  <string name="app_block_control_schedule">horarios de bloqueo</string>
+  <string name="app_block_control_usage">tiempo de uso</string>
+  <string name="app_block_control_location">ubicación</string>
+  <string name="antifurto_admin_description">Permite que el Modo Guardia bloquee la pantalla de este dispositivo cuando detecte un tirón o un movimiento brusco. No borra datos, no controla contraseñas y no lee el contenido del dispositivo.</string>
+  <string name="antifurto_admin_disable_warning">Si lo desactivas, el Modo Guardia no podrá bloquear la pantalla de este dispositivo.</string>
 </resources>

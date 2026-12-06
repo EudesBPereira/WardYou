@@ -333,7 +333,12 @@ class AppBlockAccessibilityService : AccessibilityService() {
     val label = try {
       pm.getApplicationLabel(pm.getApplicationInfo(blockedPkg, 0)).toString()
     } catch (e: Exception) {
-      blockedPkg
+      // No QUERY_ALL_PACKAGES (removed 2026-12-06): a package without a
+      // launcher icon is not visible to getApplicationInfo. Show a readable
+      // guess ("com.google.android.gms" -> "Gms"), never the dotted id.
+      blockedPkg.substringAfterLast('.').replace('_', ' ').replace('-', ' ').trim()
+        .replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
+        .ifBlank { blockedPkg }
     }
     AppBlockOverlay.show(this, blockedPkg, label, onShown)
   }

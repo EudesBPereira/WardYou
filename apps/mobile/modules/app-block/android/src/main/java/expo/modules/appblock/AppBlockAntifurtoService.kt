@@ -16,6 +16,8 @@ import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.PowerManager
+import android.os.SystemClock
 import android.util.Log
 import kotlin.math.sqrt
 
@@ -69,6 +71,27 @@ import kotlin.math.sqrt
  * AppBlockShieldService already charges on a child device. Do not promise
  * "no battery impact" anywhere downstream of this comment; it has not been
  * measured. Next step: Settings → Battery → per-app usage after 24h armed.
+ *
+ * SCREEN OFF / CPU SUSPENDED (07 ALTO-3, fixed 2026-12-06): a regular
+ * accelerometer does NOT wake the CPU -- with the screen off and the phone on
+ * battery its events sit in the sensor-hub FIFO until something else wakes the
+ * device, so the alarm could arrive late or never, exactly while the phone is
+ * in a pocket. Two paths, chosen at start and LOGGED (tag wardyou-antifurto,
+ * line "caminho de deteccao"):
+ *  1. WAKE-UP accelerometer (`getDefaultSensor(TYPE_ACCELEROMETER, true)`):
+ *     the hub wakes the CPU only when it delivers. Batched with up to
+ *     BATCH_LATENCY_US so the AP is woken ~1x/s, not 16x/s; the confirmation
+ *     logic uses event.timestamp (not delivery time) so a batch does not look
+ *     like one instant. Battery cost: small; this is the same mechanism step
+ *     counters use. Not measured on a device.
+ *  2. No wake-up variant on the device: regular accelerometer + a
+ *     PARTIAL_WAKE_LOCK held ONLY while this service lives (= while the Modo
+ *     Guarda is armed; released in onDestroy, i.e. on disarm / stopService).
+ *     Battery cost: HIGH -- the CPU can never suspend, a continuous few
+ *     tens of mA (order of several % per hour; a full day armed can cost a large
+ *     part of the battery). Play Vitals also flags "stuck partial wake locks"
+ *     above ~1 h/24 h with the screen off, so this path should stay the rare
+ *     exception. Never use it when path 1 exists.
  *
  * CALIBRATION: THRESHOLD_G below has never been tuned against real-world
  * data (tracked in SUMMARY.md). It is confirmed to fire for a deliberate,
@@ -125,6 +148,14 @@ class AppBlockAntifurtoService : Service(), SensorEventListener {
     private const val NOTABLE_G = 1.5f
     private const val LOG_MIN_INTERVAL_MS = 250L
 
+    /** Maximum sensor batching (wake-up path only): ~16 samples at SENSOR_DELAY_UI.
+     *  Applied only if the sensor's FIFO can hold it (see onCreate). */
+    private const val BATCH_LATENCY_US = 1_000_000
+    /** ~SENSOR_DELAY_UI in microseconds (the 4-arg registerListener takes us). */
+    private const val SAMPLING_PERIOD_US = 66_667
+    /** Events older than this at delivery are logged as late (A2 test). */
+    private const val LATE_EVENT_MS = 2_000L
+
     fun start(context: Context) {
       val intent = Intent(context, AppBlockAntifurtoService::class.java)
       try {
@@ -155,6 +186,9 @@ class AppBlockAntifurtoService : Service(), SensorEventListener {
   private var spikeIndex = 0
   private var lastTriggerAt = 0L
   private var lastLogAt = 0L
+  /** Only held on the no-wake-up-sensor fallback path; see class doc. */
+  private var wakeLock: PowerManager.WakeLock? = null
+  private var detectionPath = "nenhum"
 
   override fun onBind(intent: Intent?): IBinder? = null
 
@@ -162,15 +196,64 @@ class AppBlockAntifurtoService : Service(), SensorEventListener {
     super.onCreate()
     val sm = getSystemService(Context.SENSOR_SERVICE) as? SensorManager
     sensorManager = sm
-    val accelerometer = sm?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
-    if (accelerometer != null) {
-      sm?.registerListener(this, accelerometer, SensorManager.SENSOR_DELAY_UI)
-    } else {
+    if (sm == null) {
+      Log.w(LOG_TAG, "SensorManager indisponivel -- deteccao automatica indisponivel")
+      return
+    }
+    // Path 1: wake-up accelerometer (CPU stays free to suspend between batches).
+    val wakeUpSensor = try {
+      sm.getDefaultSensor(Sensor.TYPE_ACCELEROMETER, true)
+    } catch (e: Exception) {
+      null
+    }
+    if (wakeUpSensor != null) {
+      // Batch only if the hub FIFO can actually hold ~1 s of samples.
+      val latencyUs = if (wakeUpSensor.fifoMaxEventCount >= 32) BATCH_LATENCY_US else 0
+      val ok = try {
+        sm.registerListener(this, wakeUpSensor, SAMPLING_PERIOD_US, latencyUs)
+      } catch (e: Exception) {
+        false
+      }
+      if (ok) {
+        detectionPath = "sensor-wakeup"
+        Log.i(
+          LOG_TAG,
+          "caminho de deteccao: sensor-wakeup (acelerometro que acorda a CPU) batchUs=$latencyUs " +
+            "fifo=${wakeUpSensor.fifoMaxEventCount}",
+        )
+        return
+      }
+      Log.w(LOG_TAG, "registro do acelerometro wake-up recusado -- caindo para o wakelock")
+    }
+    // Path 2: regular accelerometer + partial wakelock, only while armed.
+    val accelerometer = sm.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
+    if (accelerometer == null) {
       // Confirmed possible on some low-end/emulator devices with no
       // accelerometer at all — antifurto detection simply cannot run there.
       // The FGS still starts (so canLockScreen/SOS stay reachable manually);
       // there is nothing else to fall back to for automatic detection.
       Log.w(LOG_TAG, "aparelho sem TYPE_ACCELEROMETER -- deteccao automatica indisponivel")
+      return
+    }
+    sm.registerListener(this, accelerometer, SensorManager.SENSOR_DELAY_UI)
+    try {
+      val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager
+      val lock = pm?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "wardyou:antifurto")
+      lock?.setReferenceCounted(false)
+      lock?.acquire()
+      wakeLock = lock
+      detectionPath = "wakelock-parcial"
+      Log.w(
+        LOG_TAG,
+        "caminho de deteccao: wakelock-parcial (aparelho sem acelerometro wake-up) -- " +
+          "CPU nao suspende enquanto o Modo Guarda estiver armado; custo de bateria ALTO",
+      )
+    } catch (e: Exception) {
+      detectionPath = "acelerometro-comum-sem-wakelock"
+      Log.w(
+        LOG_TAG,
+        "wakelock indisponivel: " + e.javaClass.simpleName + " -- deteccao com a tela apagada NAO garantida",
+      )
     }
   }
 
@@ -210,6 +293,15 @@ class AppBlockAntifurtoService : Service(), SensorEventListener {
     } catch (e: Exception) {
       // ignore
     }
+    // Release the wakelock on EVERY exit path of the service (disarm,
+    // stopService, startForeground failure -> stopSelf, process teardown).
+    try {
+      wakeLock?.let { if (it.isHeld) it.release() }
+    } catch (e: Exception) {
+      // ignore
+    }
+    if (wakeLock != null) Log.i(LOG_TAG, "wakelock liberado (Modo Guarda desarmado/servico encerrado)")
+    wakeLock = null
     super.onDestroy()
   }
 
@@ -225,6 +317,12 @@ class AppBlockAntifurtoService : Service(), SensorEventListener {
     val magnitude = sqrt((gX * gX + gY * gY + gZ * gZ).toDouble()).toFloat()
 
     val now = System.currentTimeMillis()
+    // Time of the SAMPLE, not of its delivery: with a wake-up/batched sensor (or
+    // after a CPU suspend) several samples arrive in one burst, and stamping
+    // them all "now" would let three unrelated bumps pass the confirmation
+    // window as if they were one sustained pull. event.timestamp is
+    // elapsed-realtime based on all supported devices; only differences are used.
+    val eventMs = event.timestamp / 1_000_000L
     if (magnitude >= NOTABLE_G && now - lastLogAt >= LOG_MIN_INTERVAL_MS) {
       lastLogAt = now
       // CALIBRATION DATA — see the class doc. Never log x/y/z raw or
@@ -251,9 +349,9 @@ class AppBlockAntifurtoService : Service(), SensorEventListener {
     // Entao exigimos CONFIRM_SAMPLES leituras acima do limiar dentro de
     // CONFIRM_WINDOW_MS. Pico solitario e descartado -- e LOGADO, para
     // continuarmos calibrando com dado real em vez de palpite.
-    spikeTimes[spikeIndex] = now
+    spikeTimes[spikeIndex] = eventMs
     spikeIndex = (spikeIndex + 1) % spikeTimes.size
-    val recentes = spikeTimes.count { it > 0L && now - it <= CONFIRM_WINDOW_MS }
+    val recentes = spikeTimes.count { it > 0L && eventMs - it in 0L..CONFIRM_WINDOW_MS }
     if (recentes < CONFIRM_SAMPLES) {
       Log.i(
         LOG_TAG,
@@ -264,6 +362,15 @@ class AppBlockAntifurtoService : Service(), SensorEventListener {
     }
     lastTriggerAt = now
     spikeTimes.fill(0L)
+    // How late did the hub hand us this sample? On the A2 test (screen off,
+    // phone on battery) this line is the measurement that decides whether the
+    // wake-up path really works.
+    val ageMs = SystemClock.elapsedRealtimeNanos() / 1_000_000L - eventMs
+    if (ageMs > LATE_EVENT_MS) {
+      Log.w(LOG_TAG, "amostra ATRASADA ageMs=$ageMs caminho=$detectionPath")
+    } else {
+      Log.i(LOG_TAG, "amostra no prazo ageMs=$ageMs caminho=$detectionPath")
+    }
     handleTrigger(now)
   }
 
@@ -296,15 +403,25 @@ class AppBlockAntifurtoService : Service(), SensorEventListener {
     lockHandler.postDelayed({
       // Logar o RESULTADO, nao a intencao. Ate 13/09 esta linha dizia
       // "travando a tela" sempre, mesmo quando lockNow() devolvia false --
-      // e ela devolve false toda vez que a acessibilidade esta desligada e
-      // nao ha Device Admin, que e exatamente o caso em que o fundador viu o
-      // alarme disparar sem a tela bloquear. Um log que afirma o que nao
-      // aconteceu custa uma rodada inteira de diagnostico.
-      val travou = AppBlockLock.lockNow(context)
-      if (travou) {
-        Log.i(LOG_TAG, "tela TRAVADA")
+      // e ela devolve false toda vez que nao ha Device Admin ativo (nem
+      // acessibilidade ligada), que e exatamente o caso em que o fundador
+      // viu o alarme disparar sem a tela bloquear. D10: o caminho do Modo
+      // Guarda e o Device Admin (force-lock); a acessibilidade so entra se ja
+      // estiver rodando (aparelho de crianca).
+      val via = AppBlockLock.lockNowVia(context)
+      if (via == null) {
+        Log.w(LOG_TAG, "tela NAO travou -- sem Device Admin ativo (e sem acessibilidade rodando)")
       } else {
-        Log.w(LOG_TAG, "tela NAO travou -- acessibilidade desligada e sem Device Admin")
+        Log.i(LOG_TAG, "pedido de trava emitido via=$via -- verificando o keyguard")
+        // lockNow()/performGlobalAction sao fire-and-forget: confirmar o
+        // resultado de verdade, meio segundo depois.
+        lockHandler.postDelayed({
+          when (AppBlockLock.isKeyguardShowing(context)) {
+            true -> Log.i(LOG_TAG, "tela TRAVADA via=$via (keyguard ativo)")
+            false -> Log.w(LOG_TAG, "pedido de trava via=$via, mas o keyguard NAO esta ativo")
+            null -> Log.w(LOG_TAG, "pedido de trava via=$via; keyguard nao pode ser medido")
+          }
+        }, 700L)
       }
     }, LOCK_DELAY_MS)
   }
@@ -349,7 +466,11 @@ class AppBlockAntifurtoService : Service(), SensorEventListener {
         )
         nm.createNotificationChannel(ch)
       }
-      val uri = Uri.parse("wardyou://antifurto-triggered?at=$atMs")
+      // E16: the link carries a one-time token minted HERE. The JS route
+      // (app/antifurto-triggered.tsx) refuses to fire the SOS / lock without
+      // it, so a link opened by a web page or another app does nothing.
+      val nonce = AppBlockPrefs.issueAntifurtoNonce(context)
+      val uri = Uri.parse("wardyou://antifurto-triggered?at=$atMs&n=$nonce")
       val activityIntent = Intent(Intent.ACTION_VIEW, uri).apply {
         setPackage(context.packageName)
         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)

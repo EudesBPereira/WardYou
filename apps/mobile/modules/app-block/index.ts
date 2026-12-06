@@ -169,6 +169,20 @@ export function requestDeviceAdmin(): void {
   // no-op
 }
 
+export function requestDeviceAdminForAntifurto(): void {
+  // no-op
+}
+
+/** No native detector on this platform: there is no origin to trust, so fail
+ *  closed. */
+export function consumeAntifurtoNonce(_nonce: string | null | undefined): boolean {
+  return false;
+}
+
+export function setLocationControlActive(_active: boolean): void {
+  // no-op
+}
+
 export function consumeAdminDisabledFlag(): boolean {
   return false;
 }

@@ -317,6 +317,29 @@ class AppBlockModule : Module() {
       }
     }
 
+    // Same screen, but explained for the Modo Guarda on an ADULT device (D10):
+    // the admin is asked ONLY so the screen can be locked on a snatch, and the
+    // system dialog must say that -- not "uninstall protection for guardians".
+    Function("requestDeviceAdminForAntifurto") {
+      val context = appContext.reactContext ?: return@Function Unit
+      try {
+        val intent = Intent(android.app.admin.DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN).apply {
+          putExtra(
+            android.app.admin.DevicePolicyManager.EXTRA_DEVICE_ADMIN,
+            android.content.ComponentName(context, AppBlockDeviceAdminReceiver::class.java),
+          )
+          putExtra(
+            android.app.admin.DevicePolicyManager.EXTRA_ADD_EXPLANATION,
+            context.getString(R.string.antifurto_admin_description),
+          )
+          addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        context.startActivity(intent)
+      } catch (e: Exception) {
+        // OEM without the standard flow
+      }
+    }
+
     // True once since the last check if the admin was deactivated (tamper).
     // Consumed by the heartbeat so the guardian gets told even though the app
     // was closed when it happened.
@@ -484,6 +507,28 @@ class AppBlockModule : Module() {
     // Device Admin needed. Requires the WardYou accessibility service to be
     // enabled and Android 9+ (GLOBAL_ACTION_LOCK_SCREEN is API 28).
 
+    // Antifurto trigger nonce (E16): the JS route behind the deep link
+    // wardyou://antifurto-triggered calls this with the `n` parameter the
+    // NATIVE detector put in the link. True only for the token the detector
+    // minted (random, <=10 min old, single use -- see AppBlockPrefs).
+    Function("consumeAntifurtoNonce") { nonce: String? ->
+      val context = context() ?: return@Function false
+      AppBlockPrefs.consumeAntifurtoNonce(context, nonce)
+    }
+
+    // JS tells native that this member is sharing location, so the child's
+    // persistent notification lists "localizacao" among the active controls
+    // (ECA Digital art. 17). Re-posts the shield notification when it changes.
+    Function("setLocationControlActive") { active: Boolean ->
+      val context = appContext.reactContext ?: return@Function Unit
+      val changed = AppBlockPrefs.isLocationControlActive(context) != active
+      AppBlockPrefs.setLocationControlActive(context, active)
+      if (changed && AppBlockPrefs.isEnabled(context)) AppBlockShieldService.start(context)
+    }
+
+    // Lock capability, by the D10 rule: Device Admin (force-lock) is THE path;
+    // the accessibility global action only counts when the service is already
+    // bound (a child device -- never requested for the Modo Guarda).
     Function("canLockScreen") {
       val context = appContext.reactContext
       // Either path works: the a11y global action (API 28+) or, now that we
@@ -644,22 +689,7 @@ class AppBlockModule : Module() {
 
   private fun hasUsageAccess(): Boolean {
     val context = context() ?: return false
-    val appOps = context.getSystemService(Context.APP_OPS_SERVICE) as? AppOpsManager ?: return false
-    val mode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-      appOps.unsafeCheckOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), context.packageName)
-    } else {
-      @Suppress("DEPRECATION")
-      appOps.checkOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), context.packageName)
-    }
-    // Some OEM builds report MODE_DEFAULT (not MODE_ALLOWED) for a user-granted
-    // usage access; in that case the permission check itself is authoritative
-    // (PACKAGE_USAGE_STATS is an appop-backed permission: GRANTED only when
-    // the user actually allowed it). Standard documented workaround.
-    if (mode == AppOpsManager.MODE_DEFAULT) {
-      return context.checkCallingOrSelfPermission(android.Manifest.permission.PACKAGE_USAGE_STATS) ==
-        android.content.pm.PackageManager.PERMISSION_GRANTED
-    }
-    return mode == AppOpsManager.MODE_ALLOWED
+    return AppBlockControls.hasUsageAccess(context)
   }
 
   private fun getUsageTodayJson(): String {

@@ -3,11 +3,76 @@
   <!-- Special permission granted by the user via Settings → Usage access. Lets
        the child device read its own per-app foreground time for the daily limit. -->
   <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" tools:ignore="ProtectedPermissions" />
-  <!-- See all installed apps (Android 11+ package visibility) so the child can
-       list its apps for the guardian and the blocker can resolve the launcher/
-       dialer to keep them usable. Allowed for parental-control apps (needs the
-       Play Console declaration at submission). -->
-  <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" tools:ignore="QueryAllPackagesPermission" />
+  <!-- QUERY_ALL_PACKAGES REMOVED 2026-12-06 (Play policy: not allowed when a
+       scoped <queries> declaration is enough; parental control is not on the
+       permitted-use list). Every PackageManager call in this module was mapped
+       and each one works with the scoped visibility below:
+         - getInstalledAppsJson            -> queryIntentActivities(MAIN+LAUNCHER)
+         - IME rows of that list           -> InputMethod service query
+         - essentialAllow() launcher/dialer/Settings resolution -> HOME, DIAL,
+           CALL_BUTTON, SETTINGS intents
+         - browserPackages()               -> VIEW http/https (BROWSABLE)
+         - label lookups (getApplicationInfo) for any package that is visible
+           through the above; for the rest the code falls back to a humanized
+           package name (never throws).
+       A package that is none of the above (no launcher icon, not an IME, not a
+       browser) is not visible and therefore not listed for the guardian; it can
+       still be KICKED (the accessibility service compares package strings from
+       window events, which needs no visibility). -->
+  <queries>
+    <!-- Every app with a launcher icon: the list the guardian allows/limits. -->
+    <intent>
+      <action android:name="android.intent.action.MAIN" />
+      <category android:name="android.intent.category.LAUNCHER" />
+    </intent>
+    <!-- All installed launchers: they must stay in the never-block set or the
+         Home-kick loops forever. -->
+    <intent>
+      <action android:name="android.intent.action.MAIN" />
+      <category android:name="android.intent.category.HOME" />
+    </intent>
+    <!-- Dialer + in-call button (essential apps). -->
+    <intent>
+      <action android:name="android.intent.action.DIAL" />
+    </intent>
+    <intent>
+      <action android:name="android.intent.action.DIAL" />
+      <data android:scheme="tel" />
+    </intent>
+    <intent>
+      <action android:name="android.intent.action.CALL_BUTTON" />
+    </intent>
+    <!-- The device's Settings app (must never be blocked: it is the way back
+         to fix permissions). -->
+    <intent>
+      <action android:name="android.settings.SETTINGS" />
+    </intent>
+    <!-- Browsers (website blocking reads their address bar). -->
+    <intent>
+      <action android:name="android.intent.action.VIEW" />
+      <category android:name="android.intent.category.BROWSABLE" />
+      <data android:scheme="https" />
+    </intent>
+    <intent>
+      <action android:name="android.intent.action.VIEW" />
+      <category android:name="android.intent.category.BROWSABLE" />
+      <data android:scheme="http" />
+    </intent>
+    <!-- Keyboards (IMEs) usually have no launcher icon: the installed-apps list
+         adds the enabled ones and needs their labels. -->
+    <intent>
+      <action android:name="android.view.InputMethod" />
+    </intent>
+    <!-- Explicit-component jumps (AppBlockModule.openAutostartSettings): an
+         explicit Intent to a package that is not visible fails with
+         ActivityNotFoundException under package filtering, so the OEM
+         autostart managers must be declared by name. Not used for enumeration. -->
+    <package android:name="com.android.settings" />
+    <package android:name="com.miui.securitycenter" />
+    <package android:name="com.huawei.systemmanager" />
+    <package android:name="com.coloros.safecenter" />
+    <package android:name="com.vivo.permissionmanager" />
+  </queries>
   <!-- "Shield" keep-alive foreground service: keeps the process at foreground
        priority while enforcement is on, so OEM task killers (MIUI etc.) don't
        kill the app and silently disable the AccessibilityService. specialUse
@@ -17,6 +82,10 @@
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
   <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+  <!-- Modo Guarda fallback ONLY on devices without a wake-up accelerometer: a
+       partial wakelock held while the detector is armed and released on disarm
+       (AppBlockAntifurtoService). Normal permission, no prompt. -->
+  <uses-permission android:name="android.permission.WAKE_LOCK" />
   <!-- Lets the watchdog's AlarmManager tick use setExactAndAllowWhileIdle() as a
        genuinely exempt exact alarm instead of falling back to an inexact one.
        This matters specifically for AppBlockShieldService.start()'s
@@ -54,7 +123,7 @@
     <!-- Google Play Stalkerware policy (answer/9888380, answer/12955211): every
          monitoring app must declare itself, in ALL version codes. Expected side
          effect: Play Protect tells the device owner a monitoring app is
-         installed -- the child onboarding should anticipate that notice. -->
+         installed; the child onboarding should anticipate that notice. -->
     <meta-data android:name="isMonitoringTool" android:value="child_monitoring" />
     <service
       android:name=".AppBlockAccessibilityService"
@@ -93,7 +162,7 @@
       android:foregroundServiceType="specialUse">
       <property
         android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-        android:value="Parental-control protection keep-alive: keeps the app-blocking enforcement process alive while a guardian's policy is active on a child device." />
+        android:value="Parental-control enforcement: applies the app, website and screen-time rules set by the child's guardian, with a permanent notification visible to the child while the rules are active. The service runs only while a guardian policy is enabled on this device and stops when the guardian disables it." />
     </service>
     <!-- Anti-theft siren FGS: see AppBlockSirenService.kt for why this is a
          SEPARATE service from AppBlockShieldService above (must keep sounding
@@ -109,7 +178,7 @@
       android:foregroundServiceType="specialUse">
       <property
         android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-        android:value="Anti-theft alarm: plays an audible siren on STREAM_ALARM until the device owner authenticates, so a thief closing or swiping away the app cannot silence it." />
+        android:value="Anti-theft alarm (Modo Guarda): plays an audible siren on the alarm stream with a permanent notification until the device owner authenticates, so a thief closing or swiping away the app cannot silence it. Runs only after the user-armed detector triggers or the user starts the alarm manually." />
     </service>
     <!-- Antifurto ("Modo Guarda") native snatch detector: foreground service
          registering a continuous SensorManager accelerometer listener so
@@ -126,7 +195,7 @@
       android:foregroundServiceType="specialUse">
       <property
         android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-        android:value="Anti-theft motion detector: watches the accelerometer for a sudden-movement spike while Modo Guarda is armed, so it can lock the screen and arm the alarm even with the screen off or the app closed." />
+        android:value="Anti-theft motion detector (Modo Guarda): watches the accelerometer for a sudden-movement spike only while the user has armed Modo Guarda, with a permanent notification, so it can lock the screen and sound the alarm even with the screen off or the app closed. Stops when the user disarms it." />
     </service>
     <!-- Device admin: while active, Android REFUSES to uninstall the app — the
          fix for a child long-pressing the icon and tapping "Desinstalar".

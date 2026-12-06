@@ -23,4 +23,12 @@
   <string name="antifurto_trigger_channel">Alerta de possível furto</string>
   <string name="antifurto_trigger_title">Movimento brusco detectado</string>
   <string name="antifurto_trigger_body">Toque para ver o alarme do Modo Guarda.</string>
+  <string name="app_block_shield_body_controls">Controles ativos: %1$s.</string>
+  <string name="app_block_control_apps">apps</string>
+  <string name="app_block_control_sites">sites</string>
+  <string name="app_block_control_schedule">horários de bloqueio</string>
+  <string name="app_block_control_usage">tempo de uso</string>
+  <string name="app_block_control_location">localização</string>
+  <string name="antifurto_admin_description">Permite que o Modo Guarda bloqueie a tela deste aparelho quando detectar uma arrancada ou movimento brusco. Não apaga dados, não controla senhas e não lê o conteúdo do aparelho.</string>
+  <string name="antifurto_admin_disable_warning">Se você desativar, o Modo Guarda não conseguirá bloquear a tela deste aparelho.</string>
 </resources>

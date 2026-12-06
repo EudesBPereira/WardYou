@@ -169,9 +169,20 @@ class AppBlockShieldService : Service() {
       @Suppress("DEPRECATION")
       Notification.Builder(this)
     }
+    // ECA Digital art. 17 / Play monitoring-app policy: the persistent notice on
+    // the child's device says WHICH controls are active, not just "protected".
+    // Built from the real native state (AppBlockControls); if nothing can be
+    // listed the generic honest text is used instead.
+    val controls = AppBlockControls.activeLabelIds(this).map { getString(it) }
+    val bodyText = if (controls.isNotEmpty()) {
+      getString(R.string.app_block_shield_body_controls, controls.joinToString(", "))
+    } else {
+      getString(R.string.app_block_shield_body)
+    }
     return builder
       .setContentTitle(getString(R.string.app_block_shield_title))
-      .setContentText(getString(R.string.app_block_shield_body))
+      .setContentText(bodyText)
+      .setStyle(Notification.BigTextStyle().bigText(bodyText))
       .setSmallIcon(icon)
       .setOngoing(true)
       .apply { if (contentIntent != null) setContentIntent(contentIntent) }

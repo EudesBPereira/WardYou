@@ -23,4 +23,12 @@
   <string name="antifurto_trigger_channel">Alerte de vol possible</string>
   <string name="antifurto_trigger_title">Mouvement brusque détecté</string>
   <string name="antifurto_trigger_body">Touche pour voir l\'alarme du Mode Garde.</string>
+  <string name="app_block_shield_body_controls">Contrôles actifs : %1$s.</string>
+  <string name="app_block_control_apps">applis</string>
+  <string name="app_block_control_sites">sites web</string>
+  <string name="app_block_control_schedule">horaires de blocage</string>
+  <string name="app_block_control_usage">temps d\'écran</string>
+  <string name="app_block_control_location">position</string>
+  <string name="antifurto_admin_description">Permet au Mode Garde de verrouiller l\'écran de cet appareil lorsqu\'il détecte un arrachage ou un mouvement brusque. N\'efface aucune donnée, ne contrôle pas les mots de passe et ne lit rien sur l\'appareil.</string>
+  <string name="antifurto_admin_disable_warning">Si tu désactives ceci, le Mode Garde ne pourra plus verrouiller l\'écran de cet appareil.</string>
 </resources>

@@ -25,7 +25,13 @@ class AppBlockDeviceAdminReceiver : DeviceAdminReceiver() {
 
   /** Shown by the system when someone tries to deactivate the admin. */
   override fun onDisableRequested(context: Context, intent: Intent): CharSequence {
-    return context.getString(R.string.app_block_admin_disable_warning)
+    // Adult device that only uses the Modo Guarda (no parental policy): the
+    // admin exists to lock the screen, and "your guardians will be notified"
+    // would be false there. Say what is actually lost.
+    val antifurtoOnly = AppBlockPrefs.isAntifurtoArmed(context) && !AppBlockPrefs.isEnabled(context)
+    return context.getString(
+      if (antifurtoOnly) R.string.antifurto_admin_disable_warning else R.string.app_block_admin_disable_warning,
+    )
   }
 
   override fun onDisabled(context: Context, intent: Intent) {

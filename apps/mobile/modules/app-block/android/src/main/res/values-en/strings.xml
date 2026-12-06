@@ -23,4 +23,12 @@
   <string name="antifurto_trigger_channel">Possible theft alert</string>
   <string name="antifurto_trigger_title">Sudden movement detected</string>
   <string name="antifurto_trigger_body">Tap to see the Guard Mode alarm.</string>
+  <string name="app_block_shield_body_controls">Active controls: %1$s.</string>
+  <string name="app_block_control_apps">apps</string>
+  <string name="app_block_control_sites">websites</string>
+  <string name="app_block_control_schedule">blocking schedules</string>
+  <string name="app_block_control_usage">screen time</string>
+  <string name="app_block_control_location">location</string>
+  <string name="antifurto_admin_description">Lets Guard Mode lock this device\'s screen when it detects a snatch or sudden movement. It never wipes data, controls passwords or reads anything on the device.</string>
+  <string name="antifurto_admin_disable_warning">If you turn this off, Guard Mode will not be able to lock this device\'s screen.</string>
 </resources>

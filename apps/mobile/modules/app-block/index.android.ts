@@ -105,6 +105,10 @@ interface AppBlockNativeModule {
   requestOverlayPermission(): void;
   isDeviceAdminActive(): boolean;
   requestDeviceAdmin(): void;
+  /** Added 2026-12-06; absent on an older APK. */
+  requestDeviceAdminForAntifurto?(): void;
+  consumeAntifurtoNonce?(nonce: string | null): boolean;
+  setLocationControlActive?(active: boolean): void;
   consumeAdminDisabledFlag(): boolean;
   addListener?(eventName: string, listener: () => void): { remove(): void };
 }
@@ -262,8 +266,9 @@ export function getInstalledApps(): InstalledApp[] {
   }
 }
 
-/** Whether the antifurto screen lock can work right now (accessibility service
- *  enabled + Android 9+). */
+/** Whether the antifurto screen lock can work right now: the Device Admin
+ *  (force-lock) is active -- the path the Modo Guarda asks for (D10) -- or, on a
+ *  child device, the accessibility service is already bound (Android 9+). */
 export function canLockScreen(): boolean {
   try {
     return nativeModule?.canLockScreen() ?? false;
@@ -528,6 +533,44 @@ export function isDeviceAdminActive(): boolean {
 export function requestDeviceAdmin(): void {
   try {
     nativeModule?.requestDeviceAdmin();
+  } catch {
+    /* best-effort */
+  }
+}
+
+/** Opens the same "activate device administrator?" screen, but explained for
+ *  the Modo Guarda on an adult device (the admin is requested ONLY so the
+ *  screen can be locked on a snatch). Falls back to the generic request on an
+ *  APK that predates it. */
+export function requestDeviceAdminForAntifurto(): void {
+  try {
+    if (nativeModule?.requestDeviceAdminForAntifurto) nativeModule.requestDeviceAdminForAntifurto();
+    else nativeModule?.requestDeviceAdmin();
+  } catch {
+    /* best-effort */
+  }
+}
+
+/** E16: confirms that a `wardyou://antifurto-triggered` link carries the
+ *  one-time token the NATIVE detector minted when it really triggered (random,
+ *  <= 10 min old, single use). `false` for a missing/forged/expired/reused
+ *  token -- and on an APK that predates this (fail closed: a link without a
+ *  verifiable origin must not raise an SOS to the family). */
+export function consumeAntifurtoNonce(nonce: string | null | undefined): boolean {
+  try {
+    if (!nonce) return false;
+    return nativeModule?.consumeAntifurtoNonce?.(nonce) ?? false;
+  } catch {
+    return false;
+  }
+}
+
+/** Tells native whether this member is sharing location, so the child's
+ *  persistent notification can list it among the active controls (ECA Digital
+ *  art. 17). Best-effort; no-op on an older APK. */
+export function setLocationControlActive(active: boolean): void {
+  try {
+    nativeModule?.setLocationControlActive?.(active);
   } catch {
     /* best-effort */
   }
