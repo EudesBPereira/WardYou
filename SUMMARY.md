@@ -15,7 +15,29 @@
 > **Todo o código acionável foi entregue** — o que resta é validação em aparelho (usuário) + ações externas
 > (Google OAuth público, LGPD, pagamentos, Play Store) — ver seções abaixo.
 
-## 🚦 ESTADO PARA RETOMAR (2026-09-13) — LEIA ISTO PRIMEIRO
+## 🚀 PRÉ-LANÇAMENTO (2026-12-06) — LEIA ISTO PRIMEIRO
+
+Rodada de 8 especialistas (jurídico, lojas, UX, concorrência, backend/segurança, app mobile, nativo
+Android, site). **Plano consolidado e ordem de ataque: [docs/launch/00-PLANO-DE-LANCAMENTO.md](docs/launch/00-PLANO-DE-LANCAMENTO.md)**
+— começar pela seção 0 (15 decisões do fundador) e seção 2 (16 bloqueadores de engenharia, E1–E16).
+
+- **Veredito: não lançar ainda.** O que falta é quase todo conformidade: consentimento (LGPD + política
+  de stalkerware da Play — adultos não podem ser monitorados "mesmo com permissão"), divulgação em
+  destaque, exclusão de conta real, política publicada, AAB assinado. Android primeiro; iOS fase 2.
+- **Corrigido e commitado nesta rodada** (`ce963a2`..`b24ad5d`): membro pendente via o mapa da família;
+  release sem `.env` aceitava qualquer login (mocks); troca de conta herdava cache e pushes (inclusive
+  SOS) da conta anterior; JWT sem iss/aud; rate limit; crash de `startForeground` derrubando a
+  acessibilidade; `isMonitoringTool`; permissões sem uso (microfone/câmera); Modo Guarda declara na home
+  aparelho sem senha de tela, falta de tela cheia (Android 14+) e de alarmes exatos.
+- **NÃO deployado / NÃO buildado.** A API mudou bastante (rodar e2e no QA antes do deploy). O Kotlin
+  mudou e **nunca foi compilado** — o próximo build é a primeira compilação. O QA estava fora do ar
+  ("Container App - Unavailable") e o login do `az` expirou.
+- **Correções ao que este arquivo dizia:** o CVE do `fast-jwt` **não** está corrigido (6.2.4 instalado,
+  ver 05 B-4); o rastreamento fora de viagem **já existe** (`presenceLocationTracking`, `c31bde5`).
+- **Site** em `apps/website` (`npm run dev` → :8080). Não publicado; legais com faixa de rascunho.
+- **Docs legais** em `docs/legal/` — rascunhos para advogado inscrito na OAB, não publicar antes.
+
+## 🚦 (histórico) ESTADO PARA RETOMAR (2026-09-13)
 
 Rodada de time (arquiteto + backend + QA em aparelho + enforcement nativo), 9 commits.
 Os dois aparelhos seguem conectados: `1166437c` Redmi Note 10 = **criança/enforcement**,
