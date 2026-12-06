@@ -190,6 +190,34 @@ check(
 );
 adminSock.close();
 
+// --- 7c. Zona segura: chegada/saida, sem oscilar na borda (histerese)
+// Raio 200 m em (-23.60, -46.70). 1 grau de latitude ~ 111.2 km.
+const ZLAT = -23.6, ZLNG = -46.7;
+const northOf = (m) => ({ latitude: ZLAT + m / 111200, longitude: ZLNG, accuracyMeters: 10 });
+const zone = await api("/api/v1/zones", {
+  method: "POST", token: admin.token,
+  body: { familyId, name: "Escola E2E", latitude: ZLAT, longitude: ZLNG, radiusMeters: 200, memberUserIds: [child.userId] },
+});
+check("cria zona segura", zone.status === 200 || zone.status === 201, `status=${zone.status}`);
+const zSock = io(BASE, { path: "/realtime", auth: { token: admin.token }, transports: ["websocket"], reconnection: false });
+await new Promise((res) => { zSock.on("connect", res); setTimeout(res, 10000); });
+const zEvents = [];
+zSock.on("ZoneTransition", (p) => zEvents.push(p));
+const childAt = async (m) => {
+  await api("/api/v1/locations", { method: "POST", token: child.token, body: northOf(m) });
+  await new Promise((r) => setTimeout(r, 500));
+};
+await childAt(1000); // linha de base: fora
+await childAt(50);   // entrou
+check("chegada na zona avisa o responsavel", zEvents.length === 1 && zEvents[0].entered === true && zEvents[0].userId === child.userId, JSON.stringify(zEvents));
+await childAt(230);  // borda + jitter (raio 200, folga 50): continua dentro
+await childAt(150);
+await childAt(240);
+check("oscilar na borda NAO gera saida/chegada", zEvents.length === 1, JSON.stringify(zEvents.map((e) => e.entered)));
+await childAt(600);  // saiu de verdade
+check("saida real avisa", zEvents.length === 2 && zEvents[1].entered === false, JSON.stringify(zEvents.map((e) => e.entered)));
+zSock.close();
+
 // --- 8. Exclusao da conta da CRIANCA pelo responsavel (K4)
 const byAdult = await api(`/api/v1/privacy/account/${child.userId}`, { method: "DELETE", token: adult.token });
 check("adulto que nao e responsavel NAO apaga a crianca", byAdult.status === 403 || byAdult.status === 404 || byAdult.status === 409, `status=${byAdult.status}`);

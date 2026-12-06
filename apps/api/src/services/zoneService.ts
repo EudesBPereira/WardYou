@@ -4,9 +4,19 @@ import { AppError } from "../lib/errors.js";
 import { ROLE } from "./familyService.js";
 import { emitToFamily } from "../realtime.js";
 import { canShareWithFamily } from "./consentService.js";
+import { pushToUsers } from "./pushService.js";
+import { nextInside, zoneAlertText } from "../lib/zoneRules.js";
 
 const MANAGEMENT_ROLES = new Set<number>([ROLE.admin, ROLE.guardian]);
 const STATUS_ACTIVE = 1;
+/** Quem recebe o push de chegada/saida: os adultos da familia. Crianca e idoso
+ *  nao recebem aviso do movimento dos outros (o realtime continua indo para a
+ *  sala da familia inteira, so atualiza o mapa de quem esta com o app aberto). */
+const ZONE_ALERT_ROLES = [ROLE.admin, ROLE.guardian, ROLE.member];
+/** Mesmo aviso (zona, pessoa, sentido) no maximo uma vez neste prazo. Segunda
+ *  trava contra rajada alem da histerese; estado por processo (replica unica). */
+const ZONE_ALERT_COOLDOWN_MS = 10 * 60_000;
+const lastZoneAlert = new Map<string, number>();
 
 export interface UpsertZoneInput {
   familyId: string;
@@ -187,10 +197,11 @@ export async function evaluateLocation(userId: string, latitude: number, longitu
     const allowed = restrictions.get(zone.Id);
     if (allowed && !allowed.has(userId)) continue;
 
-    const isInside = haversineMeters(latitude, longitude, zone.Latitude, zone.Longitude) <= zone.RadiusMeters;
+    const distance = haversineMeters(latitude, longitude, zone.Latitude, zone.Longitude);
     const occupancy = await prisma.safety_zone_occupancies.findFirst({
       where: { ZoneId: zone.Id, UserId: userId },
     });
+    const isInside = nextInside(occupancy ? occupancy.IsInside : null, distance, zone.RadiusMeters);
 
     if (!occupancy) {
       await prisma.safety_zone_occupancies.create({
@@ -224,8 +235,38 @@ export async function evaluateLocation(userId: string, latitude: number, longitu
           userId,
           entered: isInside,
         });
+        // Sem push o aviso so chegava a quem estava com o app ABERTO -- e
+        // "avise quando ela sair da escola" e justamente para o app fechado.
+        void pushZoneTransition(zone.FamilyId, zone.Id, zone.Name, userId, isInside);
       }
     }
   }
   return transitions;
+}
+
+async function pushZoneTransition(familyId: string, zoneId: string, zoneName: string, userId: string, entered: boolean) {
+  try {
+    const key = `${zoneId}:${userId}:${entered ? 1 : 0}`;
+    const now = Date.now();
+    const last = lastZoneAlert.get(key);
+    if (last !== undefined && now - last < ZONE_ALERT_COOLDOWN_MS) return;
+    lastZoneAlert.set(key, now);
+    const members = await prisma.family_members.findMany({
+      where: { FamilyId: familyId, Status: STATUS_ACTIVE, Role: { in: ZONE_ALERT_ROLES }, UserId: { not: null } },
+      select: { UserId: true },
+    });
+    const recipients = members.map((m) => m.UserId!).filter((id) => id !== userId);
+    if (recipients.length === 0) return;
+    const subject = await prisma.family_members.findFirst({
+      where: { FamilyId: familyId, UserId: userId },
+      select: { DisplayName: true, users: { select: { FullName: true } } },
+    });
+    const name = subject?.DisplayName?.trim() || subject?.users?.FullName?.trim() || "Alguém da família";
+    pushToUsers(recipients, {
+      ...zoneAlertText(name, zoneName, entered),
+      data: { type: "zone", familyId, zoneId, userId, entered: entered ? "1" : "0" },
+    });
+  } catch (err) {
+    console.error("[zones] falha ao avisar transicao", err instanceof Error ? err.message : err);
+  }
 }
