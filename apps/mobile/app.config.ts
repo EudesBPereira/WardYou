@@ -68,6 +68,9 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       "android.permission.CAMERA",
       "android.permission.ACTIVITY_RECOGNITION",
       "android.permission.WRITE_EXTERNAL_STORAGE",
+      // Nenhum servico usa o tipo mediaPlayback (a sirene e specialUse); sem
+      // isto a Play Console pede justificativa de FGS de midia.
+      "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK",
     ],
     // App Links: verified https://app.wardyou.com/... deep links (requires the
     // assetlinks.json file hosted at that domain).
@@ -103,6 +106,9 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     // Assinatura de release (upload key), versionCode override e pin do CMake no
     // build.gradle gerado. Ver plugins/withReleaseSigning.js.
     "./plugins/withReleaseSigning",
+    // Build de TESTE contra a API local (WARDYOU_LOCAL_API=1): cleartext so
+    // para localhost. Sem a variavel, remove a liberacao. Ver o plugin.
+    "./plugins/withLocalApiCleartext",
     // Biometric app lock + SOS/antifurto dismiss. iOS needs a Face ID usage
     // string; Android's USE_BIOMETRIC permission is added by the plugin.
     [

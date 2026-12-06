@@ -31,6 +31,11 @@ param(
 
 $ErrorActionPreference = "Stop"
 $repo   = (Resolve-Path "$PSScriptRoot\..\..\..").Path
+# Recusa android/ preparado para a API LOCAL (build-local-api.ps1): ele libera
+# HTTP em claro para localhost e nao pode chegar a testadores nem a loja.
+if (Test-Path (Join-Path $repo "apps\mobile\android\app\src\main\res\xml\wardyou_local_api_network.xml")) {
+  throw "android/ esta configurado para a API LOCAL (cleartext). Rode 'npx expo prebuild --platform android --no-install' SEM WARDYOU_LOCAL_API antes."
+}
 $mobile = Join-Path $repo "apps\mobile"
 $droid  = Join-Path $mobile "android"
 $signDir = Join-Path $mobile "android-signing"

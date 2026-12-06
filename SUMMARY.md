@@ -29,9 +29,24 @@ Android, site). **Plano consolidado e ordem de ataque: [docs/launch/00-PLANO-DE-
   SOS) da conta anterior; JWT sem iss/aud; rate limit; crash de `startForeground` derrubando a
   acessibilidade; `isMonitoringTool`; permissões sem uso (microfone/câmera); Modo Guarda declara na home
   aparelho sem senha de tela, falta de tela cheia (Android 14+) e de alarmes exatos.
-- **NÃO deployado / NÃO buildado.** A API mudou bastante (rodar e2e no QA antes do deploy). O Kotlin
-  mudou e **nunca foi compilado** — o próximo build é a primeira compilação. O QA estava fora do ar
-  ("Container App - Unavailable") e o login do `az` expirou.
+- **Rodada de implementação (mesmo dia, `d6af1c3`..`2c0c27f`)**: contratos K1–K8 e decisões D4–D14
+  implementados (relatórios em `docs/launch/impl/`). Kotlin **compilou**; APK 1.0.0 instalado no
+  `eb2b48c0`. Detalhe do que entrou e do que ficou: `docs/launch/impl/*.md`.
+- **API NÃO deployada no QA.** O QA está "Unavailable" e o token do `az` foi **revogado** (troca de
+  senha em 14/11): só o fundador destrava, com
+  `az login --tenant "653dc5b4-a0df-4cec-af7d-a96c5305739e"`. Depois: `deploy-qa.ps1` e e2e no QA
+  (incluindo push, que localmente não existe).
+- **Stack local (para testar sem o QA)** — validada em 2026-12-06:
+  - Postgres: container Docker `wardyou-pg`, porta **5433** (a 5432 é de um Postgres nativo do
+    Windows). Usuário `wardyou`, banco `wardyou_local`. Schema por `prisma db push`.
+  - API: `cd apps/api && npx tsx --env-file=.env.local src/server.ts` (`.env.local` gitignored).
+  - e2e contra ela (`E2E_BASE=http://127.0.0.1:3000`): trips 15/15, approval-realtime 9/9,
+    kids 46/46, **launch 31/31** (novo: aceite no cadastro, consentimento parental, opt-in de adulto,
+    SOS "Estou indo", exportação, exclusão de conta própria e da criança).
+  - Telefone contra a API local: `powershell -File apps/mobile/scripts/build-local-api.ps1 -Instalar
+    eb2b48c0` (cleartext **só** para localhost + `adb reverse tcp:3000 tcp:3000`). `ship.ps1` e
+    `build-aab.ps1` **recusam** rodar com o `android/` nesse estado — rodar prebuild sem
+    `WARDYOU_LOCAL_API` antes.
 - **Correções ao que este arquivo dizia:** o CVE do `fast-jwt` **não** está corrigido (6.2.4 instalado,
   ver 05 B-4); o rastreamento fora de viagem **já existe** (`presenceLocationTracking`, `c31bde5`).
 - **Site** em `apps/website` (`npm run dev` → :8080). Não publicado; legais com faixa de rascunho.

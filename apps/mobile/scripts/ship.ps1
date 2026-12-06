@@ -17,6 +17,11 @@ $ErrorActionPreference = "Stop"
 $repo = (Resolve-Path "$PSScriptRoot\..\..\..").Path
 $apk  = Join-Path $repo "apps\mobile\android\app\build\outputs\apk\release\app-release.apk"
 $sa   = "$env:USERPROFILE\.wardyou\wardyou-fcm.json"
+# Recusa android/ preparado para a API LOCAL (build-local-api.ps1): ele libera
+# HTTP em claro para localhost e nao pode chegar a testadores nem a loja.
+if (Test-Path (Join-Path $repo "apps\mobile\android\app\src\main\res\xml\wardyou_local_api_network.xml")) {
+  throw "android/ esta configurado para a API LOCAL (cleartext). Rode 'npx expo prebuild --platform android --no-install' SEM WARDYOU_LOCAL_API antes."
+}
 
 $jdk = (Get-ChildItem "C:\Program Files\Microsoft\jdk-17*" -Directory | Select-Object -First 1).FullName
 $env:JAVA_HOME = $jdk
