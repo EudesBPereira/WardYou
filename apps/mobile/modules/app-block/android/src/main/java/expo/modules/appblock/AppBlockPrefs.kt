@@ -187,6 +187,47 @@ object AppBlockPrefs {
   fun isAntifurtoSoundEnabled(context: Context): Boolean =
     prefs(context).getBoolean(KEY_ANTIFURTO_SOUND_ENABLED, true)
 
+  // --- Antifurto: credencial do SOS NATIVO (sem JS) ---
+  // O servico do antifurto manda o SOS direto para a API quando dispara
+  // (AppBlockAntifurtoRemote), porque com o app em segundo plano o JS nao sobe
+  // a tempo (ou nunca). Para isso precisa de uma credencial que o nativo
+  // enxergue: o JS emite um token ESPECIFICO do antifurto (POST
+  // /api/v1/sos/antifurto/token) e o entrega via AppBlockModule.setAntifurtoRemote.
+  // O token so serve para DISPARAR SOS desta conta e atualizar a posicao desse
+  // SOS (nao le nada, nao troca senha, nao acessa a API normal) e expira em 30
+  // dias. Fica em prefs PRIVADAS do app (MODE_PRIVATE), como o resto deste
+  // arquivo; nunca vai para log.
+  private const val KEY_AF_REMOTE_URL = "antifurto_remote_base_url"
+  private const val KEY_AF_REMOTE_TOKEN = "antifurto_remote_token"
+  private const val KEY_AF_REMOTE_EXPIRES = "antifurto_remote_expires_at"
+
+  class AntifurtoRemote(val baseUrl: String, val token: String, val expiresAtMs: Long)
+
+  fun setAntifurtoRemote(context: Context, baseUrl: String, token: String, expiresAtMs: Long) {
+    prefs(context).edit()
+      .putString(KEY_AF_REMOTE_URL, baseUrl.trim().trimEnd('/'))
+      .putString(KEY_AF_REMOTE_TOKEN, token)
+      .putLong(KEY_AF_REMOTE_EXPIRES, expiresAtMs)
+      .commit() // sincrono: o processo pode morrer logo apos o arme
+  }
+
+  fun clearAntifurtoRemote(context: Context) {
+    prefs(context).edit()
+      .remove(KEY_AF_REMOTE_URL)
+      .remove(KEY_AF_REMOTE_TOKEN)
+      .remove(KEY_AF_REMOTE_EXPIRES)
+      .commit()
+  }
+
+  /** A credencial gravada (mesmo expirada), ou null se nunca foi setada. */
+  fun antifurtoRemote(context: Context): AntifurtoRemote? {
+    val p = prefs(context)
+    val url = p.getString(KEY_AF_REMOTE_URL, null)
+    val token = p.getString(KEY_AF_REMOTE_TOKEN, null)
+    if (url.isNullOrBlank() || token.isNullOrBlank()) return null
+    return AntifurtoRemote(url, token, p.getLong(KEY_AF_REMOTE_EXPIRES, 0L))
+  }
+
   // --- Volume do STREAM_ALARM antes da sirene (A5) ---
   // A sirene forca o volume de alarme ao maximo e, ate 2026-12-06, nunca o
   // devolvia: o despertador do dono ficava no talo para sempre. O valor

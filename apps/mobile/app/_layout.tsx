@@ -31,6 +31,7 @@ import { JetBrainsMono_500Medium } from "@expo-google-fonts/jetbrains-mono";
 import { loadPersistedLanguage } from "@/i18n";
 import { useSession } from "@/stores/session";
 import { useOnboardingStore } from "@/stores/onboarding";
+import { useAntifurtoRemoteSync } from "@/features/sos/antifurtoRemote";
 import { useAppLock } from "@/stores/appLock";
 import { useAntifurtoStore } from "@/stores/antifurto";
 import { AppLockGate } from "@/components/AppLockGate";
@@ -113,6 +114,7 @@ function AuthGate() {
   usePresenceLocationBroadcast();
   usePushRegistration();
   useAppBlockRequests();
+  useAntifurtoRemoteSync();
 
   const { data: profile, isLoading: profileLoading } = useMyProfile();
   const onboardingHydrated = useOnboardingStore((s) => s.hydrated);

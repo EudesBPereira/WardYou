@@ -235,6 +235,28 @@ class AppBlockModule : Module() {
       AppBlockPrefs.setAntifurtoSoundEnabled(context, enabled)
     }
 
+    // Credencial do SOS NATIVO do antifurto (ver AppBlockAntifurtoRemote): o
+    // token so serve para disparar SOS desta conta e atualizar a posicao desse
+    // SOS, expira em 30 dias, e fica nas prefs PRIVADAS do app. O JS emite o
+    // token (POST /api/v1/sos/antifurto/token) e entrega aqui.
+    Function("setAntifurtoRemote") { baseUrl: String, token: String, expiresAtMs: Double ->
+      val context = appContext.reactContext ?: return@Function Unit
+      AppBlockPrefs.setAntifurtoRemote(context, baseUrl, token, expiresAtMs.toLong())
+    }
+
+    Function("clearAntifurtoRemote") {
+      val context = appContext.reactContext ?: return@Function Unit
+      AppBlockPrefs.clearAntifurtoRemote(context)
+    }
+
+    // true so se ha credencial e ela ainda nao expirou (o JS usa para decidir
+    // se precisa emitir um token novo).
+    Function("hasAntifurtoRemote") {
+      val context = context() ?: return@Function false
+      val r = AppBlockPrefs.antifurtoRemote(context)
+      r != null && r.expiresAtMs > System.currentTimeMillis()
+    }
+
     // --- Keep-alive / exact-alarm permission (watchdog resurrection) ---
     // Without this, AppBlockWatchdog's AlarmManager tick degrades to an
     // inexact alarm and its startForegroundService() call gets silently

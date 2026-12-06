@@ -218,3 +218,15 @@ export function openHibernationSettings(): void {
 export function openLocationSettings(): void {
   // no-op
 }
+
+export function setAntifurtoRemote(_baseUrl: string, _token: string, _expiresAtMs: number): void {
+  // no-op
+}
+
+export function clearAntifurtoRemote(): void {
+  // no-op
+}
+
+export function hasAntifurtoRemote(): boolean {
+  return false;
+}

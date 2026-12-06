@@ -87,6 +87,10 @@ interface AppBlockNativeModule {
   setAntifurtoArmed?(armed: boolean): void;
   isAntifurtoArmed?(): boolean;
   setAntifurtoSoundEnabled?(enabled: boolean): void;
+  /** Added 2026-12-06 (SOS nativo do antifurto, sem JS). Ausente num APK anterior. */
+  setAntifurtoRemote?(baseUrl: string, token: string, expiresAtMs: number): void;
+  clearAntifurtoRemote?(): void;
+  hasAntifurtoRemote?(): boolean;
   canScheduleExactAlarms(): boolean;
   requestScheduleExactAlarm(): void;
   /** Added 2026-12-06; absent on an older APK. */
@@ -401,6 +405,42 @@ export function setAntifurtoSoundEnabled(enabled: boolean): void {
     nativeModule?.setAntifurtoSoundEnabled?.(enabled);
   } catch {
     /* best-effort */
+  }
+}
+
+/**
+ * Entrega ao nativo a credencial do SOS do antifurto, para o proprio servico
+ * (AppBlockAntifurtoService -> AppBlockAntifurtoRemote) mandar o SOS quando
+ * disparar, sem depender do JS subir. `token` e o emitido por
+ * POST /api/v1/sos/antifurto/token: so serve para disparar SOS desta conta e
+ * expira em 30 dias (`expiresAtMs` = epoch ms da expiracao). Fica nas prefs
+ * privadas do app. `baseUrl` sem o sufixo /api/v1 (ex. https://host). Chamar
+ * ao armar o Modo Guarda e sempre que o token for renovado. Best-effort: APK
+ * antigo ignora (o caminho JS continua valendo).
+ */
+export function setAntifurtoRemote(baseUrl: string, token: string, expiresAtMs: number): void {
+  try {
+    nativeModule?.setAntifurtoRemote?.(baseUrl, token, expiresAtMs);
+  } catch {
+    /* best-effort */
+  }
+}
+
+/** Apaga a credencial do SOS nativo (logout, desarme, troca de conta). */
+export function clearAntifurtoRemote(): void {
+  try {
+    nativeModule?.clearAntifurtoRemote?.();
+  } catch {
+    /* best-effort */
+  }
+}
+
+/** true se ha credencial nativa E ela nao expirou (decide se precisa emitir token novo). */
+export function hasAntifurtoRemote(): boolean {
+  try {
+    return nativeModule?.hasAntifurtoRemote?.() ?? false;
+  } catch {
+    return false;
   }
 }
 

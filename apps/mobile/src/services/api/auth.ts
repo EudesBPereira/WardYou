@@ -1,3 +1,4 @@
+import * as AppBlock from "@modules/app-block";
 import * as WebBrowser from "expo-web-browser";
 import * as Linking from "expo-linking";
 import { apiClient, ApiError } from "./client";
@@ -26,6 +27,14 @@ function mockAuth(email: string, fullName?: string): AuthResponse {
     refreshTokenExpiresAt: new Date(now + 30 * 24 * 60 * 60_000).toISOString(),
     avatarUrl: null,
   };
+}
+
+function clearAntifurtoRemoteSafe() {
+  try {
+    AppBlock.clearAntifurtoRemote();
+  } catch {
+    // APK sem a funcao: nada a limpar
+  }
 }
 
 export const authApi = {
@@ -118,6 +127,9 @@ export const authApi = {
         await apiClient.post("/api/v1/auth/logout", deviceId ? { refreshToken, deviceId } : { refreshToken });
       }
     } finally {
+      // O token do SOS nativo do antifurto e desta conta: nao pode sobreviver
+      // ao logout (nem disparar SOS em nome de quem saiu).
+      clearAntifurtoRemoteSafe();
       await useSession.getState().clear();
     }
   },

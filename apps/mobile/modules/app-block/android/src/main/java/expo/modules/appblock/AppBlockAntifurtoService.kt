@@ -205,6 +205,9 @@ class AppBlockAntifurtoService : Service(), SensorEventListener {
   private var wakeLock: PowerManager.WakeLock? = null
   private var detectionPath = "nenhum"
 
+  /** SOS enviado pelo proprio servico (sem JS) -- ver AppBlockAntifurtoRemote. */
+  private var remote: AppBlockAntifurtoRemote? = null
+
   // M2: o que foi registrado em onCreate, para o heartbeat refazer EXATAMENTE
   // o mesmo registro (mesmo sensor, mesma taxa, mesmo batching).
   private var activeSensor: Sensor? = null
@@ -383,6 +386,12 @@ class AppBlockAntifurtoService : Service(), SensorEventListener {
   override fun onDestroy() {
     lockHandler.removeCallbacks(heartbeat)
     try {
+      remote?.stop()
+    } catch (e: Exception) {
+      // ignore
+    }
+    remote = null
+    try {
       sensorManager?.unregisterListener(this)
     } catch (e: Exception) {
       // ignore
@@ -491,6 +500,9 @@ class AppBlockAntifurtoService : Service(), SensorEventListener {
     } else {
       Log.i(LOG_TAG, "sirene desligada pelo usuario -- so trava e SOS")
     }
+    // SOS nativo: thread de fundo propria, nao bloqueia nada abaixo. Sai ANTES da
+    // trava de tela (a rede nao depende da tela) e sem esperar o app acordar.
+    startRemoteSos(atMs)
     wakeAppForSos(context, atMs)
     // A trava fecha a sequencia, com o mesmo atraso curto que o caminho JS
     // usava: da tempo de o service da sirene subir e de a notificacao de
@@ -519,6 +531,15 @@ class AppBlockAntifurtoService : Service(), SensorEventListener {
         }, 700L)
       }
     }, LOCK_DELAY_MS)
+  }
+
+  private fun startRemoteSos(atMs: Long) {
+    try {
+      val r = remote ?: AppBlockAntifurtoRemote(applicationContext).also { remote = it }
+      r.start(atMs)
+    } catch (e: Exception) {
+      Log.w(LOG_TAG, "SOS nativo falhou ao iniciar: ${e.javaClass.simpleName}")
+    }
   }
 
   /**
