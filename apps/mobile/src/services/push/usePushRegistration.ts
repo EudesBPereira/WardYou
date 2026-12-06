@@ -44,6 +44,8 @@ function handleNotificationData(data: Record<string, unknown> | undefined) {
     // o responsavel libera ou mantem bloqueado.
     else if (type === "new-app" && typeof data?.childUserId === "string")
       router.navigate(`/parental/${data.childUserId}/apps` as never);
+    // Chegou/saiu de uma zona: o mapa da familia mostra onde a pessoa esta agora.
+    else if (type === "zone") router.navigate("/family-map" as never);
     else if (type === "extra-time-decided" || type === "task-reviewed") router.navigate("/(tabs)" as never);
   } catch {
     /* navigation best-effort */

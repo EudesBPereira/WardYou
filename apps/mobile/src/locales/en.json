@@ -1435,7 +1435,7 @@
       "battery": {
         "title": "Battery is restricting the app",
         "body": "The system may kill background protection to save battery.",
-        "oemHint": "Choose “Unrestricted” on the screen that opens"
+        "oemHint": "Choose “Unrestricted” (or “No restrictions”) on the screen that opens"
       },
       "hibernation": {
         "title": "Android may pause WardYou",

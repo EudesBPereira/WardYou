@@ -46,9 +46,12 @@ interface AppLockState {
 const SUPPRESS_WINDOW_MS = 5 * 60_000;
 let suppressUntil = 0;
 
-/** Call right before opening a native share sheet / export flow. */
-export function suppressNextRelock(): void {
-  suppressUntil = Date.now() + SUPPRESS_WINDOW_MS;
+/** Call right before opening a native share sheet / export flow.
+ *  `windowMs` encurta a janela quando a ida e curta e previsivel (ex.: virar
+ *  uma chave nos Ajustes) -- quanto menor, menos tempo um retorno "de graca"
+ *  fica armado se a pessoa desistir no meio. */
+export function suppressNextRelock(windowMs: number = SUPPRESS_WINDOW_MS): void {
+  suppressUntil = Date.now() + windowMs;
 }
 
 /** Consumes (clears) the suppression and reports whether it was active. */

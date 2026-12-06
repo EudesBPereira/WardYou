@@ -9,6 +9,7 @@ import { colors } from "@/theme";
 import { useLocationGrantNonce } from "@/services/location/locationService";
 import { usePushGrantNonce } from "@/services/push/pushService";
 import { pendingSteps } from "@/features/childSetup/setupRules";
+import { suppressNextRelock } from "@/stores/appLock";
 import { diagnosticar, type Diagnostico, type NivelProtecao } from "./diagnostics";
 
 const ICONE: Record<NivelProtecao, keyof typeof Ionicons.glyphMap> = {
@@ -43,6 +44,17 @@ function tomDoNivel(nivel: NivelProtecao) {
  *  o bastante para nao pesar no aparelho da crianca, baixo o bastante para que
  *  ninguem fique olhando uma leitura velha achando que e a de agora. */
 const INTERVALO_REMEDICAO_MS = 15_000;
+
+// Quase todo resolvedor manda a pessoa para os Ajustes do sistema. Na volta, o
+// app lock pedia digital de novo -- visto no aparelho em 2026-12-06: corrigir
+// os 4 itens da home custava 4 biometrias. Mesmo mecanismo do share sheet
+// (stores/appLock.ts), com janela curta: da para virar a chave e voltar; quem
+// demora mais que isso volta a ver o bloqueio, como sempre.
+const JANELA_AJUSTES_MS = 2 * 60_000;
+function resolverSemRetrancar(resolver: () => void): void {
+  suppressNextRelock(JANELA_AJUSTES_MS);
+  resolver();
+}
 
 export function ProtectionStatusCard({ modoCrianca }: { modoCrianca: boolean }) {
   // O Modo Guarda muda o que este aparelho PRECISA ter ligado: a trava de tela
@@ -144,7 +156,7 @@ export function ProtectionStatusCard({ modoCrianca }: { modoCrianca: boolean }) 
           {problemas.map((p) => (
             <Pressable
               key={p.id}
-              onPress={p.resolver}
+              onPress={p.resolver ? () => resolverSemRetrancar(p.resolver!) : undefined}
               disabled={!p.resolver}
               accessibilityRole={p.resolver ? "button" : "text"}
               accessibilityLabel={t(`protection.issue.${p.id}.title`)}
