@@ -85,6 +85,16 @@ export const authApi = {
     return auth;
   },
 
+  /** Termos + ano de nascimento de conta criada sem o formulario (Google).
+   *  Guarda se e menor, como o cadastro faz: o onboarding nao oferece
+   *  "Sou responsavel" a menor de 18. */
+  async acceptTermsLate(req: { acceptedTermsVersion: string; birthYear: number }): Promise<void> {
+    if (useMocks) return;
+    const r = await apiClient.post<{ isMinor: boolean }>("/api/v1/consents/registration", req);
+    const userId = useSession.getState().session?.userId;
+    if (userId) await useConsentGates.getState().patch(userId, { minor: r.isMinor });
+  },
+
   /** Request a password-reset email. Always resolves (the API never reveals
    *  whether the address exists); the reset itself happens on the web page the
    *  emailed link opens. */

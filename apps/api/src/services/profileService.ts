@@ -1,5 +1,6 @@
 import { prisma } from "../db.js";
 import { isGoogleOnlyAccount } from "./accountDeletionService.js";
+import { hasAcceptedTerms } from "./consentService.js";
 import { AppError } from "../lib/errors.js";
 import { ROLE, ROLE_NAMES, STATUS } from "./familyService.js";
 
@@ -78,6 +79,9 @@ export async function getMyProfile(userId: string) {
     // confirmacao da exclusao de conta pede senha (DELETE /privacy/account).
     hasPassword: !(await isGoogleOnlyAccount(userId)),
     appProfile: deriveAppProfile(activeRoles, hasPendingMembership),
+    // false = conta sem aceite de Termos (cadastro pelo Google): o app segura a
+    // pessoa na tela de aceite antes de qualquer outra coisa.
+    termsAccepted: await hasAcceptedTerms(userId),
     families: memberships.map((m) => ({
       familyId: m.FamilyId,
       familyName: m.families?.Name ?? "",

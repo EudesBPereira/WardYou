@@ -4,6 +4,7 @@ import { AppError } from "../lib/errors.js";
 import { ROLE, STATUS } from "./familyService.js";
 import { writeAudit } from "./auditService.js";
 import { localParts } from "../lib/localTime.js";
+import { getDeclaredBirthYear, isMinorByBirthYear } from "../lib/declaredAge.js";
 import { pushToUsers } from "./pushService.js";
 
 // ConsentType (legacy domain enum + tipos de 2026-12). Names are what the mobile
@@ -435,6 +436,35 @@ export async function recordRegistrationConsents(
     targetUserId: userId,
     metadata: { type: "TermsAndPrivacy", version: input.termsVersion, ...(input.birthYear !== undefined ? { birthYear: input.birthYear } : {}) },
   });
+}
+
+/** Ha aceite ATIVO de Termos+Privacidade? Conta criada pelo Google nao passa
+ *  pelo formulario de cadastro -- o app usa isto (via perfil) para cobrar o
+ *  aceite antes de deixar a pessoa entrar. */
+export async function hasAcceptedTerms(userId: string): Promise<boolean> {
+  const row = await prisma.user_consents.findFirst({
+    where: { UserId: userId, Type: CONSENT_TYPE.TermsAndPrivacy, IsActive: true },
+    select: { Id: true },
+  });
+  return !!row;
+}
+
+/**
+ * Aceite de Termos + ano de nascimento DEPOIS de a conta existir (cadastro pelo
+ * Google, que cria a conta no primeiro login). Mesma prova do cadastro por
+ * e-mail (recordRegistrationConsents). Idempotente: quem ja aceitou nao ganha
+ * linha duplicada -- um toque duplo ou uma retentativa de rede nao sujam a prova.
+ */
+export async function acceptTermsAfterSignup(
+  userId: string,
+  input: { termsVersion: string; birthYear: number },
+  ip?: string,
+): Promise<{ recorded: boolean; isMinor: boolean }> {
+  if (await hasAcceptedTerms(userId)) {
+    return { recorded: false, isMinor: isMinorByBirthYear(await getDeclaredBirthYear(userId)) };
+  }
+  await recordRegistrationConsents(userId, input, ip);
+  return { recorded: true, isMinor: isMinorByBirthYear(input.birthYear) };
 }
 
 /** True when the user holds an active child membership in any family. */

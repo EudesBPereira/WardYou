@@ -66,6 +66,13 @@
     "minorBody": "People under 18 can't be the guardian. Choose \"This device belongs to a child\" or ask an adult to set up the family."
   },
   "legal": {
+    "late": {
+      "title": "One last step",
+      "body": "Before you start, confirm your birth year and accept the terms that govern WardYou.",
+      "action": "Accept and continue",
+      "signOut": "Sign out",
+      "required": "Fill in the year and tick the box to continue."
+    },
     "accept": "I have read and accept the <terms>Terms of Use</terms> and the <privacy>Privacy Policy</privacy>.",
     "acceptA11y": "Accept the Terms of Use and the Privacy Policy",
     "acceptRequired": "Tick the box above to create your account.",

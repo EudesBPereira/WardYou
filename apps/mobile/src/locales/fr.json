@@ -66,6 +66,13 @@
     "minorBody": "Une personne de moins de 18 ans ne peut pas être le responsable. Choisissez « Cet appareil appartient à un enfant » ou demandez à un adulte de configurer la famille."
   },
   "legal": {
+    "late": {
+      "title": "Plus qu'une étape",
+      "body": "Avant de commencer, confirmez votre année de naissance et acceptez les conditions d'utilisation de WardYou.",
+      "action": "Accepter et continuer",
+      "signOut": "Se déconnecter",
+      "required": "Indiquez l'année et cochez la case pour continuer."
+    },
     "accept": "J'ai lu et j'accepte les <terms>Conditions d'utilisation</terms> et la <privacy>Politique de confidentialité</privacy>.",
     "acceptA11y": "Accepter les Conditions d'utilisation et la Politique de confidentialité",
     "acceptRequired": "Cochez la case ci-dessus pour créer le compte.",

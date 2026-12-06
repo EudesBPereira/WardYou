@@ -9,6 +9,10 @@ const acceptSchema = z.object({
   allowedToHour: z.number().int().min(0).max(23).optional(),
 });
 const grantSchema = acceptSchema.extend({ type: z.string().min(1) });
+const lateTermsSchema = z.object({
+  acceptedTermsVersion: z.string().trim().min(1).max(32),
+  birthYear: z.number().int().min(1900),
+});
 const disclosureSchema = z.object({ kind: z.enum(DISCLOSURE_KINDS), version: z.number().int().min(1).max(999) });
 
 export async function registerConsentRoutes(app: FastifyInstance) {
@@ -24,6 +28,22 @@ export async function registerConsentRoutes(app: FastifyInstance) {
     if (!parsed.success) return reply.code(400).send({ message: "Divulgação inválida." });
     const row = await consentService.recordDisclosure(request.user.sub, parsed.data.kind, parsed.data.version, request.ip);
     return reply.code(201).send(row);
+  });
+
+  // POST /api/v1/consents/registration — Termos + idade de quem entrou pelo
+  // Google (a conta nasce no primeiro login, sem o formulario de cadastro).
+  // Tambem ANTES de /consents/:type/accept.
+  app.post("/consents/registration", { preHandler: app.authenticate }, async (request, reply) => {
+    const parsed = lateTermsSchema.safeParse(request.body ?? {});
+    if (!parsed.success || parsed.data.birthYear > new Date().getUTCFullYear()) {
+      return reply.code(400).send({ message: "Aceite inválido.", code: "INVALID_TERMS_ACCEPTANCE" });
+    }
+    const r = await consentService.acceptTermsAfterSignup(
+      request.user.sub,
+      { termsVersion: parsed.data.acceptedTermsVersion, birthYear: parsed.data.birthYear },
+      request.ip,
+    );
+    return reply.code(r.recorded ? 201 : 200).send({ isMinor: r.isMinor });
   });
 
   // POST /api/v1/consents/:type/accept — grant a user-level consent.

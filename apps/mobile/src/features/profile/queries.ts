@@ -16,6 +16,9 @@ export interface ProfileDto {
   email: string;
   avatarUrl: string | null;
   appProfile: AppProfile;
+  /** false = conta sem aceite de Termos (cadastro pelo Google): o AuthGate
+   *  segura em /accept-terms. Ausente (API antiga) = nao bloqueia. */
+  termsAccepted?: boolean;
   families: {
     familyId: string;
     familyName: string;
@@ -33,6 +36,7 @@ async function fetchMyProfile(): Promise<ProfileDto> {
       email: s?.email ?? "mock@wardyou.com",
       avatarUrl: null,
       appProfile: "guardian",
+      termsAccepted: true,
       families: [],
     };
   }

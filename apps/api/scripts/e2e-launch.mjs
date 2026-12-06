@@ -58,6 +58,25 @@ const adult = await registerAndLogin("adult");
 const child = await registerAndLogin("child");
 const solo = await registerAndLogin("solo");
 
+// --- 1b. Conta sem aceite de Termos (o login Google cria a conta sem o formulario)
+// O perfil denuncia (termsAccepted=false) e o app segura na tela de aceite.
+// Simulado revogando o aceite -- da no mesmo estado sem precisar do Google.
+const late = await registerAndLogin("late");
+const profileOf = async (u) => (await api("/api/v1/profile/me", { token: u.token })).json;
+check("conta cadastrada pelo formulario: termsAccepted=true", (await profileOf(late))?.termsAccepted === true);
+await api("/api/v1/consents/TermsAndPrivacy/revoke", { method: "POST", token: late.token, body: {} });
+check("sem aceite ativo: termsAccepted=false", (await profileOf(late))?.termsAccepted === false);
+const lateBad = await api("/api/v1/consents/registration", { method: "POST", token: late.token, body: { acceptedTermsVersion: "2026-12-06", birthYear: 3000 } });
+check("aceite tardio com ano invalido → 400", lateBad.status === 400, `status=${lateBad.status}`);
+const lateYear = new Date().getUTCFullYear() - 15;
+const lateOk = await api("/api/v1/consents/registration", { method: "POST", token: late.token, body: { acceptedTermsVersion: "2026-12-06", birthYear: lateYear } });
+check("aceite tardio → 201, menor detectado", lateOk.status === 201 && lateOk.json?.isMinor === true, `${lateOk.status} ${JSON.stringify(lateOk.json)}`);
+check("depois do aceite: termsAccepted=true", (await profileOf(late))?.termsAccepted === true);
+const lateAgain = await api("/api/v1/consents/registration", { method: "POST", token: late.token, body: { acceptedTermsVersion: "2026-12-06", birthYear: 1985 } });
+check("aceite repetido → 200 sem duplicar (idempotente)", lateAgain.status === 200, `status=${lateAgain.status}`);
+const lateAnon = await api("/api/v1/consents/registration", { method: "POST", body: { acceptedTermsVersion: "2026-12-06", birthYear: 1985 } });
+check("aceite tardio sem token → 401", lateAnon.status === 401, `status=${lateAnon.status}`);
+
 const fam = await api("/api/v1/families", { method: "POST", token: admin.token, body: { name: "Launch Família" } });
 check("cria familia", fam.status === 200 || fam.status === 201);
 const familyId = fam.json.id;
@@ -244,5 +263,5 @@ check("o e-mail fica livre para novo cadastro", reuse.status === 200 || reuse.st
 
 const passed = results.filter((r) => r.ok).length;
 console.log(`\n${passed}/${results.length} passed`);
-console.log(`CLEANUP_EMAILS=${["admin", "adult", "solo"].map(emailOf).join(",")}`);
+console.log(`CLEANUP_EMAILS=${["admin", "adult", "solo", "late"].map(emailOf).join(",")}`);
 process.exit(passed === results.length ? 0 : 1);

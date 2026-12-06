@@ -146,6 +146,14 @@ function AuthGate() {
     const inOnboarding = firstSegment === "onboarding";
     const inPending = firstSegment === "pending-approval";
     const acknowledgedAdult = !!modeByUserId[profile.userId];
+    const inAcceptTerms = firstSegment === "accept-terms";
+
+    // Antes de tudo: conta sem aceite de Termos (nasceu pelo login Google, que
+    // pula o formulario de cadastro) nao entra em nada -- nem onboarding.
+    if (profile.termsAccepted === false) {
+      if (!inAcceptTerms) router.replace("/accept-terms" as never);
+      return;
+    }
 
     if (profile.appProfile === "pending") {
       if (!inPending) router.replace("/pending-approval" as never);
@@ -159,7 +167,7 @@ function AuthGate() {
       if (firstSegment !== consentGate.slice(1)) router.replace(consentGate as never);
       return;
     }
-    if (inOnboarding || inPending) {
+    if (inOnboarding || inPending || inAcceptTerms) {
       router.replace("/(tabs)");
     }
   }, [status, segments, router, profile, profileLoading, onboardingHydrated, modeByUserId, consentGate]);
