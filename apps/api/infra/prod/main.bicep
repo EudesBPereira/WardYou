@@ -459,6 +459,13 @@ var healthGet = {
   port: 3000
   scheme: 'HTTP'
 }
+// Readiness: 200 so com o banco respondendo (SELECT 1, prazo de 3 s). Liveness
+// segue em /health: banco fora tira a replica do balanceador, nao a reinicia.
+var readyGet = {
+  path: '/ready'
+  port: 3000
+  scheme: 'HTTP'
+}
 
 resource app 'Microsoft.App/containerApps@2024-03-01' = if (deployApp) {
   name: appName
@@ -517,7 +524,7 @@ resource app 'Microsoft.App/containerApps@2024-03-01' = if (deployApp) {
             }
             {
               type: 'Readiness'
-              httpGet: healthGet // trocar para /ready (SELECT 1) quando a API o expuser
+              httpGet: readyGet
               periodSeconds: 10
               timeoutSeconds: 5
               failureThreshold: 3

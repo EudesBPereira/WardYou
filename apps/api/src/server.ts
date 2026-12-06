@@ -1,6 +1,7 @@
 import Fastify, { type FastifyReply, type FastifyRequest } from "fastify";
 import cors from "@fastify/cors";
 import jwt from "@fastify/jwt";
+import { jwtPluginOptions } from "./lib/jwtOptions.js";
 import { ZodError } from "zod";
 import { redactUrl } from "./lib/logRedact.js";
 import { isRevokedUser } from "./lib/revokedUsers.js";
@@ -77,11 +78,7 @@ async function main() {
     origin: allowed.includes("*") ? true : allowed,
     credentials: true,
   });
-  await app.register(jwt, {
-    secret: env.JWT_SECRET,
-    sign: { iss: env.JWT_ISSUER, aud: env.JWT_AUDIENCE },
-    verify: { allowedIss: env.JWT_ISSUER, allowedAud: env.JWT_AUDIENCE },
-  });
+  await app.register(jwt, jwtPluginOptions(env.JWT_SECRET, env.JWT_ISSUER, env.JWT_AUDIENCE));
 
   // `{ preHandler: app.authenticate }` guard for protected routes.
   app.decorate("authenticate", async (request: FastifyRequest, reply: FastifyReply) => {
