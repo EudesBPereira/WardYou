@@ -86,6 +86,12 @@ export type IdProblema =
    *  So da para guiar, nao detectar. */
   | "oemBattery"
   | "battery"
+  /** "Pausar atividade do app se nao for usado" ligado (Android 11+). Meses sem
+   *  ABRIR o app = permissoes revogadas e app parado, e app parado nao recebe
+   *  FCM: o SOS da familia deixa de chegar sem nenhum aviso. Vale para todo
+   *  perfil -- o responsavel que so abre o app quando algo acontece e o caso
+   *  tipico. `degrada`: hoje funciona; o risco e o futuro silencioso. */
+  | "hibernation"
   | "overlay"
   | "exactAlarm"
   | "deviceAdmin"
@@ -317,6 +323,9 @@ export async function diagnosticar({
         severidade: emViagem || antifurtoArmado ? "critica" : "degrada",
         resolver: AppBlock.requestIgnoreBatteryOptimizations,
       });
+    }
+    if (!AppBlock.isExemptFromHibernation()) {
+      problemas.push({ id: "hibernation", severidade: "degrada", resolver: AppBlock.openHibernationSettings });
     }
     // `critica`, not `degrada`: confirmed on-device (Redmi Note 10 / MIUI,
     // Android 12, 2026-09-11) that without this permission the blocked-app

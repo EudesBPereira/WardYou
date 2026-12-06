@@ -162,7 +162,7 @@ export function ProtectionStatusCard({ modoCrianca }: { modoCrianca: boolean }) 
                 </Text>
                 {/* Instrucao literal do caminho na MIUI e afins — foi onde ate o
                     proprio fundador travou ao ativar a acessibilidade. */}
-                {oemAgressiva && Platform.OS === "android" && temDicaOem(p.id) ? (
+                {Platform.OS === "android" && (p.id === "hibernation" || (oemAgressiva && temDicaOem(p.id))) ? (
                   <Text variant="caption" style={{ color: colors.brand[500] }}>
                     {t(`protection.issue.${p.id}.oemHint`)}
                   </Text>

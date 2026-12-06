@@ -107,6 +107,9 @@ interface AppBlockNativeModule {
   requestDeviceAdmin(): void;
   /** Added 2026-12-06; absent on an older APK. */
   requestDeviceAdminForAntifurto?(): void;
+  /** Added 2026-12-06 (hibernacao); absent on an older APK. */
+  isExemptFromHibernation?(): boolean;
+  openHibernationSettings?(): void;
   consumeAntifurtoNonce?(nonce: string | null): boolean;
   setLocationControlActive?(active: boolean): void;
   consumeAdminDisabledFlag(): boolean;
@@ -505,6 +508,26 @@ export function openAutostartSettings(): void {
 export function openLocationSettings(): void {
   try {
     nativeModule?.openLocationSettings();
+  } catch {
+    /* best-effort */
+  }
+}
+
+/** O app esta isento da hibernacao ("Pausar atividade se nao for usado")?
+ *  APK antigo sem a funcao: `true` (nao acusa o que nao consegue medir). */
+export function isExemptFromHibernation(): boolean {
+  try {
+    return nativeModule?.isExemptFromHibernation ? nativeModule.isExemptFromHibernation() : true;
+  } catch {
+    return true;
+  }
+}
+
+/** Tela onde a pessoa desliga o "Pausar atividade do app se nao for usado". */
+export function openHibernationSettings(): void {
+  try {
+    if (nativeModule?.openHibernationSettings) nativeModule.openHibernationSettings();
+    else nativeModule?.openAppSettings();
   } catch {
     /* best-effort */
   }

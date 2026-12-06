@@ -207,6 +207,14 @@ export function openAppSettings(): void {
   // no-op
 }
 
+export function isExemptFromHibernation(): boolean {
+  return true;
+}
+
+export function openHibernationSettings(): void {
+  // no-op
+}
+
 export function openLocationSettings(): void {
   // no-op
 }

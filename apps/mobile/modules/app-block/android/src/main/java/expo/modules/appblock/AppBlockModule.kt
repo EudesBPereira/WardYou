@@ -488,6 +488,44 @@ class AppBlockModule : Module() {
 
     // App details page — where MIUI keeps "Exibir janelas pop-up em segundo
     // plano" (needed for the blocked screen) and battery saver per-app modes.
+    // Hibernacao ("Pausar atividade do app se nao for usado", Android 11+).
+    // Um app que fica meses sem ser ABERTO perde as permissoes e vai para o
+    // estado "parado" -- e app parado NAO recebe FCM. Um responsavel que so abre
+    // o WardYou quando algo acontece deixaria de receber SOS sem aviso.
+    // `isAutoRevokeWhitelisted` = a pessoa desligou o "pausar" para este app.
+    // Abaixo do Android 11 nao ha hibernacao por app: conta como isento.
+    Function("isExemptFromHibernation") {
+      val context = context() ?: return@Function true
+      if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return@Function true
+      try {
+        context.packageManager.isAutoRevokeWhitelisted
+      } catch (e: Exception) {
+        true
+      }
+    }
+
+    // Abre a tela de permissoes do app, onde fica o "Pausar atividade do app se
+    // nao for usado". Sem a tela dedicada (OEM), cai nas Informacoes do app.
+    Function("openHibernationSettings") {
+      val context = appContext.reactContext ?: return@Function Unit
+      val pkg = context.packageName
+      try {
+        val intent = Intent(Intent.ACTION_AUTO_REVOKE_PERMISSIONS, android.net.Uri.fromParts("package", pkg, null)).apply {
+          addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        context.startActivity(intent)
+      } catch (e: Exception) {
+        try {
+          context.startActivity(
+            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:$pkg"))
+              .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+          )
+        } catch (_: Exception) {
+          // ignore
+        }
+      }
+    }
+
     Function("openAppSettings") {
       val context = appContext.reactContext ?: return@Function Unit
       try {
