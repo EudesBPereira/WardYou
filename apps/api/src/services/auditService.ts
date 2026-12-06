@@ -43,6 +43,8 @@ export const AUDIT_ACTION = {
   ProtectionStatusChanged: 52,
   AccountDeleted: 53,
   ChildSilenceAlerted: 54,
+  // Emissao do token escopado que o servico nativo do antifurto usa para disparar o SOS.
+  AntifurtoTokenIssued: 55,
 } as const;
 export type AuditActionName = keyof typeof AUDIT_ACTION;
 const ACTION_NAMES: Record<number, string> = Object.fromEntries(

@@ -15,3 +15,27 @@ export function jwtPluginOptions(secret: string, issuer: string, audience: strin
     verify: { allowedIss: issuer, allowedAud: audience, requiredClaims: REQUIRED_JWT_CLAIMS },
   };
 }
+
+// --- Token escopado do antifurto nativo -------------------------------------
+//
+// O servico nativo Android dispara o SOS sozinho, sem o JS do app, e precisa de
+// uma credencial que sobreviva ao access token de 15 min. Dar a ele o refresh
+// token seria entregar a conta inteira a um processo que roda em background; em
+// vez disso ele recebe um JWT de PODER MINIMO: audience propria e claim `scope`,
+// valido so para /sos/antifurto/trigger e /sos/antifurto/location.
+//
+// A separacao e por `aud`: o guard normal verifica allowedAud = audience do app
+// (+ requiredClaims com `aud`), entao este token cai la com 401; e o inverso
+// vale, porque a verificacao abaixo exige a audience do antifurto.
+export const ANTIFURTO_AUDIENCE = "WardYou.Antifurto";
+export const ANTIFURTO_SCOPE = "antifurto-trigger";
+export const ANTIFURTO_TOKEN_DAYS = 30;
+
+/** Opcoes de verify do token escopado. `scope` nao entra aqui: nao e claim registrado; ver lib/antifurtoToken.ts. */
+export function antifurtoVerifyOptions(issuer: string) {
+  return {
+    allowedIss: issuer,
+    allowedAud: ANTIFURTO_AUDIENCE,
+    requiredClaims: [...REQUIRED_JWT_CLAIMS, "scope"],
+  };
+}

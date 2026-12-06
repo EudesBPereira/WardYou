@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { FastifyInstance } from "fastify";
+import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { prisma } from "../db.js";
 import { AppError } from "../lib/errors.js";
@@ -8,6 +8,10 @@ import { AUDIT_ACTION, writeAudit } from "../services/auditService.js";
 import { pushToUsers } from "../services/pushService.js";
 import { MANAGEMENT_ROLES, DEPENDENT_ROLES, whoReceivesFamilySos } from "../services/consentService.js";
 import { withKeyedLock } from "../lib/keyedLock.js";
+import { env } from "../env.js";
+import { isRevokedUser } from "../lib/revokedUsers.js";
+import { antifurtoLocations, antifurtoTokenIssues, antifurtoTriggers } from "../lib/rateLimit.js";
+import { signAntifurtoToken, verifyAntifurtoToken } from "../lib/antifurtoToken.js";
 
 const MEMBER_ACTIVE = 1; // FamilyMemberStatus.Active
 
@@ -260,236 +264,454 @@ async function recipientCounts(
   return map;
 }
 
-export async function registerSosRoutes(app: FastifyInstance) {
-  // POST /api/v1/sos — trigger an SOS (optionally with location + family).
-  app.post("/", { preHandler: app.authenticate }, async (request, reply) => {
-    const parsed = triggerSchema.safeParse(request.body ?? {});
-    if (!parsed.success) return reply.code(400).send({ message: "Payload de SOS inválido." });
-    const { latitude, longitude, sendLocation, batteryLevel: informedBattery } = parsed.data;
-    let familyId = parsed.data.familyId;
-    const userId = request.user.sub;
-    const now = new Date();
+/**
+ * Dados de um disparo de SOS, ja validados por quem chama. Compartilhado entre
+ * POST /sos (o app, via JS) e POST /sos/antifurto/trigger (o servico nativo, sem
+ * JS): a regra de criar o alerta e avisar a familia tem que ser UMA so, senao o
+ * caminho que ninguem testa diverge do que a familia recebe de verdade.
+ */
+export interface TriggerSosInput {
+  familyId?: string;
+  latitude?: number;
+  longitude?: number;
+  accuracyMeters?: number;
+  sendLocation: boolean;
+  batteryLevel?: number;
+}
 
-    // O familyId vem do cliente: sem checar, qualquer usuario autenticado podia
-    // disparar "SOS acionado" (push de alta prioridade + posicao) para uma
-    // familia ALHEIA so conhecendo o UUID. Se nao for membro ativo, o SOS e
-    // criado mesmo assim (nunca se recusa pedido de socorro), mas sem familia.
-    if (familyId) {
-      const souMembro = await prisma.family_members.findFirst({
-        where: { FamilyId: familyId, UserId: userId, Status: MEMBER_ACTIVE },
-        select: { Id: true },
-      });
-      if (!souMembro) familyId = undefined;
-    }
+export type TriggerSosOutcome =
+  | { duplicated: true; sosId: string; body: Record<string, unknown> }
+  | { duplicated: false; sosId: string; body: Record<string, unknown> };
 
-    // UMA emergencia, UM alerta. Se esta pessoa ja tem um SOS em aberto,
-    // devolve o que existe em vez de criar outro.
-    //
-    // Sem isto, em 13/09 o QA acumulou 32 SOS abertos, quatro deles criados no
-    // MESMO milissegundo: o antifurto acorda o app por deep link a cada
-    // disparo, a tela remonta, e a trava de "ja disparei" (um ref do
-    // componente) morre junto com a montagem anterior. O efeito para o
-    // fundador foi o botao "Cancelar SOS" parecer quebrado -- ele fechava um
-    // alerta e o banner mostrava o proximo da fila.
-    //
-    // A correcao mora no SERVIDOR de proposito. Uma trava no cliente protege
-    // apenas o caminho que alguem lembrou de blindar; aqui ela vale para
-    // qualquer chamador, presente ou futuro, e para qualquer bug de remontagem
-    // que venha a aparecer. Num alerta de emergencia, duplicar e caro nos dois
-    // sentidos: polui quem recebe e faz o cancelamento parecer nao funcionar.
-    //
-    // "Procura; se nao achar, cria" sem indice unico nao e atomico: as quatro
-    // chamadas no MESMO milissegundo passavam todas pelo findFirst antes de
-    // qualquer create. O lock por usuario serializa as chamadas deste processo
-    // (com mais de uma replica so um indice unico parcial no banco fecha a
-    // corrida de vez).
-    const criado = await withKeyedLock(`sos:${userId}`, async () => {
-    const jaAberto = await prisma.sos_events.findFirst({
-      where: {
-        TriggeredByUserId: userId,
-        Status: { in: [SOS_ACTIVE, SOS_ACKNOWLEDGED] },
-        TriggeredAt: { gt: new Date(now.getTime() - SOS_DEDUP_WINDOW_MS) },
-      },
-      orderBy: { TriggeredAt: "desc" },
-      include: { location_events: { select: { Latitude: true, Longitude: true } } },
+/**
+ * Cria o SOS (ou devolve o ja aberto), grava a posicao, avisa familia e
+ * companheiros de viagem e audita. `auditExtra` entra no metadata das duas
+ * auditorias (ex.: { source: "antifurto-native" }).
+ */
+export async function triggerSosForUser(
+  userId: string,
+  input: TriggerSosInput,
+  auditExtra: Record<string, unknown> = {},
+): Promise<TriggerSosOutcome> {
+  const { latitude, longitude, sendLocation, batteryLevel: informedBattery } = input;
+  let familyId = input.familyId;
+  const now = new Date();
+
+  // O familyId vem do cliente: sem checar, qualquer usuario autenticado podia
+  // disparar "SOS acionado" (push de alta prioridade + posicao) para uma
+  // familia ALHEIA so conhecendo o UUID. Se nao for membro ativo, o SOS e
+  // criado mesmo assim (nunca se recusa pedido de socorro), mas sem familia.
+  if (familyId) {
+    const souMembro = await prisma.family_members.findFirst({
+      where: { FamilyId: familyId, UserId: userId, Status: MEMBER_ACTIVE },
+      select: { Id: true },
     });
-    if (jaAberto) {
-      await writeAudit({
-        actorUserId: userId,
-        action: "SosTriggered",
-        sourceType: "Sos",
-        familyId: jaAberto.FamilyId,
-        metadata: { sosId: jaAberto.Id, deduplicado: true },
-      });
-      const counts = await recipientCounts(userId, [jaAberto]);
-      return { duplicado: { ...mapSos(jaAberto), recipientCount: counts.get(jaAberto.Id) ?? 0 } };
-    }
+    if (!souMembro) familyId = undefined;
+  }
 
-    let locationEventId: string | null = null;
-    if (sendLocation && latitude !== undefined && longitude !== undefined) {
-      const loc = await prisma.location_events.create({
-        data: {
-          Id: randomUUID(),
-          UserId: userId,
-          Latitude: latitude,
-          Longitude: longitude,
-          BatteryLevel: informedBattery ?? null,
-          SourceType: LOCATION_SOURCE_SOS,
-          FamilyId: familyId ?? null,
-          CapturedAt: now,
-          ReceivedAt: now,
-        },
-      });
-      locationEventId = loc.Id;
-    }
-
-    const sos = await prisma.sos_events.create({
-      data: {
-        Id: randomUUID(),
-        TriggeredByUserId: userId,
-        FamilyId: familyId ?? null,
-        LocationEventId: locationEventId,
-        Status: SOS_ACTIVE,
-        TriggeredAt: now,
-      },
-    });
-    return { sos };
-    });
-    if ("duplicado" in criado) return criado.duplicado;
-    const sos = criado.sos;
-
-    let sosAuditMetadata: Record<string, unknown> = { sosId: sos.Id };
-    // Quantas pessoas foram avisadas (familia + companheiros de viagem) — "Enviado para N".
-    let recipientCount = 0;
-    // Quem acionou: nome e telefone (se o perfil tiver) + bateria, para o card de
-    // SOS recebido nao depender de uma segunda chamada.
-    const [quem, bateria] = await Promise.all([
-      prisma.users.findFirst({ where: { Id: userId }, select: { FullName: true, PhoneNumber: true } }),
-      resolveBattery(userId, informedBattery, now),
-    ]);
-    const received: SosReceivedInput = {
-      sosId: sos.Id,
-      familyId: familyId ?? null,
-      triggeredByUserId: userId,
-      triggeredByName: quem?.FullName ?? "Um familiar",
-      triggeredByPhone: quem?.PhoneNumber?.trim() || null,
-      latitude: sendLocation && latitude !== undefined ? latitude : null,
-      longitude: sendLocation && longitude !== undefined ? longitude : null,
-      triggeredAt: sos.TriggeredAt.toISOString(),
-      batteryLevel: bateria,
-    };
-    if (familyId) {
-      // High-priority OS push/realtime to family members — gated by their
-      // SosReceive preference, except for a non-silenceable floor: an
-      // admin/guardian always hears about an SOS triggered by a member in a
-      // managed dependent role (child/elder/dependent) in the same family,
-      // regardless of the admin/guardian's own toggle. Their own notification
-      // preference must not be able to blind them to a ward's emergency.
-      const [members] = await Promise.all([
-        prisma.family_members.findMany({
-          where: { FamilyId: familyId, Status: MEMBER_ACTIVE, UserId: { not: null } },
-          select: { UserId: true, Role: true },
-        }),
-      ]);
-      const candidateIds = members.map((m) => m.UserId!).filter((id) => id && id !== userId);
-      const optedIn = await whoReceivesFamilySos(candidateIds);
-      const { recipientIds, suppressedIds, flooredIds } = resolveFamilySosRecipients(
-        userId,
-        members.map((m) => ({ userId: m.UserId!, role: m.Role })),
-        optedIn,
-      );
-      sosAuditMetadata = { ...sosAuditMetadata, recipientIds, suppressedIds, flooredIds };
-      recipientCount += recipientIds.length;
-
-      // Realtime keeps including the triggerer (their other devices/sessions
-      // relied on the old family-room broadcast for this); push never did.
-      emitToUsers([userId, ...recipientIds], "SosTriggered", buildSosRealtimePayload(received));
-      pushToUsers(recipientIds, {
-        title: "🆘 SOS acionado",
-        body: `${received.triggeredByName} precisa de ajuda.`,
-        data: buildSosPushData(received),
-        highPriority: true,
-      });
-    }
-
-    // Travel companions: an SOS must also reach the active trips' members who
-    // opted into ReceiveSosAlerts — they may not share a family with the
-    // triggerer at all (traveler mode). Additive: family flow above unchanged.
-    try {
-      const memberships = await prisma.travel_group_members.findMany({
-        where: { UserId: userId, IsActive: true, LeftAt: null },
-        select: { TravelGroupId: true },
-      });
-      const tripIds = memberships.map((m) => m.TravelGroupId);
-      if (tripIds.length > 0) {
-        const activeTrips = await prisma.travel_groups.findMany({
-          where: { Id: { in: tripIds }, IsActive: true, EndsAt: { gt: now } },
-          select: { Id: true, Name: true },
-        });
-        if (activeTrips.length > 0) {
-          // UserId is non-nullable on travel_group_members (unlike family_members).
-          const companions = await prisma.travel_group_members.findMany({
-            where: {
-              TravelGroupId: { in: activeTrips.map((t) => t.Id) },
-              IsActive: true,
-              LeftAt: null,
-              ReceiveSosAlerts: true,
-            },
-            select: { UserId: true },
-          });
-          // Family recipients already got realtime+push above — don't double-alert.
-          const familyMemberIds = familyId
-            ? new Set(
-                (
-                  await prisma.family_members.findMany({
-                    where: { FamilyId: familyId, Status: MEMBER_ACTIVE, UserId: { not: null } },
-                    select: { UserId: true },
-                  })
-                ).map((m) => m.UserId!),
-              )
-            : new Set<string>();
-          const companionIds = [
-            ...new Set(
-              companions
-                .map((c) => c.UserId)
-                .filter((id) => id !== userId && !familyMemberIds.has(id)),
-            ),
-          ];
-          recipientCount += companionIds.length;
-          if (companionIds.length > 0) {
-            const tripName = activeTrips[0].Name;
-            emitToUsers(companionIds, "SosTriggered", buildSosRealtimePayload(received));
-            pushToUsers(companionIds, {
-              title: "🆘 SOS no trajeto",
-              body: `${received.triggeredByName} precisa de ajuda (${tripName}).`,
-              data: buildSosPushData({ ...received, familyId: null }),
-              highPriority: true,
-            });
-          }
-        }
-      }
-    } catch {
-      /* trip alerting is best-effort — the SOS itself is already persisted */
-    }
-
-    // Gravado depois da viagem para o total incluir os companheiros. O contador
-    // mora na auditoria porque sos_events nao tem coluna para isso (schema congelado).
+  // UMA emergencia, UM alerta. Se esta pessoa ja tem um SOS em aberto,
+  // devolve o que existe em vez de criar outro.
+  //
+  // Sem isto, em 13/09 o QA acumulou 32 SOS abertos, quatro deles criados no
+  // MESMO milissegundo: o antifurto acorda o app por deep link a cada
+  // disparo, a tela remonta, e a trava de "ja disparei" (um ref do
+  // componente) morre junto com a montagem anterior. O efeito para o
+  // fundador foi o botao "Cancelar SOS" parecer quebrado -- ele fechava um
+  // alerta e o banner mostrava o proximo da fila.
+  //
+  // A correcao mora no SERVIDOR de proposito. Uma trava no cliente protege
+  // apenas o caminho que alguem lembrou de blindar; aqui ela vale para
+  // qualquer chamador, presente ou futuro, e para qualquer bug de remontagem
+  // que venha a aparecer. Num alerta de emergencia, duplicar e caro nos dois
+  // sentidos: polui quem recebe e faz o cancelamento parecer nao funcionar.
+  //
+  // "Procura; se nao achar, cria" sem indice unico nao e atomico: as quatro
+  // chamadas no MESMO milissegundo passavam todas pelo findFirst antes de
+  // qualquer create. O lock por usuario serializa as chamadas deste processo
+  // (com mais de uma replica so um indice unico parcial no banco fecha a
+  // corrida de vez).
+  const criado = await withKeyedLock(`sos:${userId}`, async () => {
+  const jaAberto = await prisma.sos_events.findFirst({
+    where: {
+      TriggeredByUserId: userId,
+      Status: { in: [SOS_ACTIVE, SOS_ACKNOWLEDGED] },
+      TriggeredAt: { gt: new Date(now.getTime() - SOS_DEDUP_WINDOW_MS) },
+    },
+    orderBy: { TriggeredAt: "desc" },
+    include: { location_events: { select: { Latitude: true, Longitude: true } } },
+  });
+  if (jaAberto) {
     await writeAudit({
       actorUserId: userId,
       action: "SosTriggered",
       sourceType: "Sos",
-      familyId: familyId ?? null,
-      metadata: { ...sosAuditMetadata, recipientCount },
+      familyId: jaAberto.FamilyId,
+      metadata: { sosId: jaAberto.Id, deduplicado: true, ...auditExtra },
     });
+    const counts = await recipientCounts(userId, [jaAberto]);
+    return { duplicado: { ...mapSos(jaAberto), recipientCount: counts.get(jaAberto.Id) ?? 0 } };
+  }
 
-    return reply.code(201).send({
+  let locationEventId: string | null = null;
+  if (sendLocation && latitude !== undefined && longitude !== undefined) {
+    const loc = await prisma.location_events.create({
+      data: {
+        Id: randomUUID(),
+        UserId: userId,
+        Latitude: latitude,
+        Longitude: longitude,
+        AccuracyMeters: input.accuracyMeters ?? null,
+        BatteryLevel: informedBattery ?? null,
+        SourceType: LOCATION_SOURCE_SOS,
+        FamilyId: familyId ?? null,
+        CapturedAt: now,
+        ReceivedAt: now,
+      },
+    });
+    locationEventId = loc.Id;
+  }
+
+  const sos = await prisma.sos_events.create({
+    data: {
+      Id: randomUUID(),
+      TriggeredByUserId: userId,
+      FamilyId: familyId ?? null,
+      LocationEventId: locationEventId,
+      Status: SOS_ACTIVE,
+      TriggeredAt: now,
+    },
+  });
+  return { sos };
+  });
+  const dup = criado.duplicado;
+  if (dup) return { duplicated: true, sosId: dup.id, body: dup };
+  const sos = criado.sos;
+
+  let sosAuditMetadata: Record<string, unknown> = { sosId: sos.Id, ...auditExtra };
+  // Quantas pessoas foram avisadas (familia + companheiros de viagem) — "Enviado para N".
+  let recipientCount = 0;
+  // Quem acionou: nome e telefone (se o perfil tiver) + bateria, para o card de
+  // SOS recebido nao depender de uma segunda chamada.
+  const [quem, bateria] = await Promise.all([
+    prisma.users.findFirst({ where: { Id: userId }, select: { FullName: true, PhoneNumber: true } }),
+    resolveBattery(userId, informedBattery, now),
+  ]);
+  const received: SosReceivedInput = {
+    sosId: sos.Id,
+    familyId: familyId ?? null,
+    triggeredByUserId: userId,
+    triggeredByName: quem?.FullName ?? "Um familiar",
+    triggeredByPhone: quem?.PhoneNumber?.trim() || null,
+    latitude: sendLocation && latitude !== undefined ? latitude : null,
+    longitude: sendLocation && longitude !== undefined ? longitude : null,
+    triggeredAt: sos.TriggeredAt.toISOString(),
+    batteryLevel: bateria,
+  };
+  if (familyId) {
+    // High-priority OS push/realtime to family members — gated by their
+    // SosReceive preference, except for a non-silenceable floor: an
+    // admin/guardian always hears about an SOS triggered by a member in a
+    // managed dependent role (child/elder/dependent) in the same family,
+    // regardless of the admin/guardian's own toggle. Their own notification
+    // preference must not be able to blind them to a ward's emergency.
+    const [members] = await Promise.all([
+      prisma.family_members.findMany({
+        where: { FamilyId: familyId, Status: MEMBER_ACTIVE, UserId: { not: null } },
+        select: { UserId: true, Role: true },
+      }),
+    ]);
+    const candidateIds = members.map((m) => m.UserId!).filter((id) => id && id !== userId);
+    const optedIn = await whoReceivesFamilySos(candidateIds);
+    const { recipientIds, suppressedIds, flooredIds } = resolveFamilySosRecipients(
+      userId,
+      members.map((m) => ({ userId: m.UserId!, role: m.Role })),
+      optedIn,
+    );
+    sosAuditMetadata = { ...sosAuditMetadata, recipientIds, suppressedIds, flooredIds };
+    recipientCount += recipientIds.length;
+
+    // Realtime keeps including the triggerer (their other devices/sessions
+    // relied on the old family-room broadcast for this); push never did.
+    emitToUsers([userId, ...recipientIds], "SosTriggered", buildSosRealtimePayload(received));
+    pushToUsers(recipientIds, {
+      title: "🆘 SOS acionado",
+      body: `${received.triggeredByName} precisa de ajuda.`,
+      data: buildSosPushData(received),
+      highPriority: true,
+    });
+  }
+
+  // Travel companions: an SOS must also reach the active trips' members who
+  // opted into ReceiveSosAlerts — they may not share a family with the
+  // triggerer at all (traveler mode). Additive: family flow above unchanged.
+  try {
+    const memberships = await prisma.travel_group_members.findMany({
+      where: { UserId: userId, IsActive: true, LeftAt: null },
+      select: { TravelGroupId: true },
+    });
+    const tripIds = memberships.map((m) => m.TravelGroupId);
+    if (tripIds.length > 0) {
+      const activeTrips = await prisma.travel_groups.findMany({
+        where: { Id: { in: tripIds }, IsActive: true, EndsAt: { gt: now } },
+        select: { Id: true, Name: true },
+      });
+      if (activeTrips.length > 0) {
+        // UserId is non-nullable on travel_group_members (unlike family_members).
+        const companions = await prisma.travel_group_members.findMany({
+          where: {
+            TravelGroupId: { in: activeTrips.map((t) => t.Id) },
+            IsActive: true,
+            LeftAt: null,
+            ReceiveSosAlerts: true,
+          },
+          select: { UserId: true },
+        });
+        // Family recipients already got realtime+push above — don't double-alert.
+        const familyMemberIds = familyId
+          ? new Set(
+              (
+                await prisma.family_members.findMany({
+                  where: { FamilyId: familyId, Status: MEMBER_ACTIVE, UserId: { not: null } },
+                  select: { UserId: true },
+                })
+              ).map((m) => m.UserId!),
+            )
+          : new Set<string>();
+        const companionIds = [
+          ...new Set(
+            companions
+              .map((c) => c.UserId)
+              .filter((id) => id !== userId && !familyMemberIds.has(id)),
+          ),
+        ];
+        recipientCount += companionIds.length;
+        if (companionIds.length > 0) {
+          const tripName = activeTrips[0].Name;
+          emitToUsers(companionIds, "SosTriggered", buildSosRealtimePayload(received));
+          pushToUsers(companionIds, {
+            title: "🆘 SOS no trajeto",
+            body: `${received.triggeredByName} precisa de ajuda (${tripName}).`,
+            data: buildSosPushData({ ...received, familyId: null }),
+            highPriority: true,
+          });
+        }
+      }
+    }
+  } catch {
+    /* trip alerting is best-effort — the SOS itself is already persisted */
+  }
+
+  // Gravado depois da viagem para o total incluir os companheiros. O contador
+  // mora na auditoria porque sos_events nao tem coluna para isso (schema congelado).
+  await writeAudit({
+    actorUserId: userId,
+    action: "SosTriggered",
+    sourceType: "Sos",
+    familyId: familyId ?? null,
+    metadata: { ...sosAuditMetadata, recipientCount },
+  });
+
+  return {
+    duplicated: false,
+    sosId: sos.Id,
+    body: {
       recipientCount,
       id: sos.Id,
       status: "active",
       triggeredAt: sos.TriggeredAt.toISOString(),
       latitude: latitude ?? null,
       longitude: longitude ?? null,
+    },
+  };
+}
+
+// ---- Antifurto nativo (token escopado, sem o JS do app) ----
+
+const SOURCE_ANTIFURTO_NATIVE = "antifurto-native";
+
+/** Ate onde um `at` informado pelo aparelho vale como "quando o ponto foi capturado". */
+const NATIVE_AT_MAX_AGE_MS = 7 * 24 * 60 * 60_000;
+const NATIVE_AT_MAX_FUTURE_MS = 5 * 60_000;
+
+/**
+ * O aparelho informa `at` (epoch ms) e o relogio dele pode estar errado, ou o
+ * envio pode ter ficado numa fila. Valor absurdo nao pode corromper
+ * CapturedAt: cai para a hora do servidor.
+ */
+export function resolveNativeCapturedAt(at: number | undefined, now: Date): Date {
+  if (at === undefined || !Number.isFinite(at)) return now;
+  const delta = now.getTime() - at;
+  if (delta > NATIVE_AT_MAX_AGE_MS || delta < -NATIVE_AT_MAX_FUTURE_MS) return now;
+  return new Date(at);
+}
+
+const antifurtoTriggerSchema = z.object({
+  at: z.number().finite(),
+  // Sem .min/.max de proposito: coordenada ruim do GPS NAO pode derrubar um
+  // pedido de socorro com 400. Valor fora da faixa e descartado (SOS sai sem posicao).
+  latitude: z.number().finite().nullish(),
+  longitude: z.number().finite().nullish(),
+  accuracy: z.number().finite().nullish(),
+  batteryLevel: z.number().finite().nullish(),
+});
+
+const antifurtoLocationSchema = z.object({
+  sosId: z.string().uuid(),
+  latitude: z.number().finite().min(-90).max(90),
+  longitude: z.number().finite().min(-180).max(180),
+  accuracy: z.number().finite().nullish(),
+  at: z.number().finite(),
+});
+
+/**
+ * Familia do SOS disparado pelo nativo, que nao manda familyId. O app manda
+ * `families[0]` de GET /families, que e a lista ordenada por NOME; o servidor
+ * repete a regra, so que restrita a membership ATIVA (o app podia mandar uma
+ * familia pendente e o POST /sos a descartava, deixando o SOS sem familia).
+ */
+export async function resolveAntifurtoFamilyId(userId: string): Promise<string | undefined> {
+  const memberships = await prisma.family_members.findMany({
+    where: { UserId: userId, Status: MEMBER_ACTIVE },
+    select: { FamilyId: true, families: { select: { Name: true } } },
+  });
+  const sorted = memberships
+    .filter((m): m is typeof m & { FamilyId: string } => !!m.FamilyId)
+    .sort((a, b) => a.families.Name.localeCompare(b.families.Name));
+  return sorted[0]?.FamilyId;
+}
+
+/** Userid do token escopado ja verificado, por request (preHandler abaixo grava, a rota le). */
+const antifurtoUsers = new WeakMap<object, string>();
+
+export async function registerSosRoutes(app: FastifyInstance) {
+  // POST /api/v1/sos — trigger an SOS (optionally with location + family).
+  app.post("/", { preHandler: app.authenticate }, async (request, reply) => {
+    const parsed = triggerSchema.safeParse(request.body ?? {});
+    if (!parsed.success) return reply.code(400).send({ message: "Payload de SOS inválido." });
+    const out = await triggerSosForUser(request.user.sub, parsed.data);
+    return out.duplicated ? out.body : reply.code(201).send(out.body);
+  });
+
+  // Guard dos endpoints do antifurto nativo: so aceita o token ESCOPADO
+  // (aud WardYou.Antifurto + scope antifurto-trigger). O access token normal
+  // cai aqui com 401, do mesmo jeito que o escopado cai em app.authenticate.
+  async function antifurtoAuth(request: FastifyRequest, reply: FastifyReply) {
+    const m = /^Bearer\s+(.+)$/i.exec(request.headers.authorization ?? "");
+    const userId = m ? verifyAntifurtoToken(app, m[1].trim(), env.JWT_ISSUER) : null;
+    if (!userId || isRevokedUser(userId)) return reply.code(401).send({ message: "Unauthorized" });
+    // Token de 30 dias sobrevive a exclusao de conta (a lista de revogados vive
+    // so em memoria e some no restart): confere que a conta ainda existe e esta ativa.
+    const user = await prisma.users.findFirst({ where: { Id: userId, IsActive: true }, select: { Id: true } });
+    if (!user) return reply.code(401).send({ message: "Unauthorized" });
+    antifurtoUsers.set(request, userId);
+  }
+
+  // POST /api/v1/sos/antifurto/token — emite o token escopado que o servico
+  // nativo usa para disparar o SOS sem o JS. Exige o login normal.
+  app.post("/antifurto/token", { preHandler: app.authenticate }, async (request) => {
+    const userId = request.user.sub;
+    antifurtoTokenIssues.assertAllowed(userId);
+    antifurtoTokenIssues.hit(userId);
+    const issued = signAntifurtoToken(app, userId, env.JWT_ISSUER);
+    await writeAudit({
+      actorUserId: userId,
+      action: "AntifurtoTokenIssued",
+      sourceType: "Sos",
+      metadata: { expiresAt: issued.expiresAt },
     });
+    return issued;
+  });
+
+  // POST /api/v1/sos/antifurto/trigger — o servico nativo dispara o SOS sem o JS.
+  // Mesma logica do POST /sos (triggerSosForUser): dedupe, posicao, push/realtime, audit.
+  app.post("/antifurto/trigger", { preHandler: antifurtoAuth }, async (request, reply) => {
+    const parsed = antifurtoTriggerSchema.safeParse(request.body ?? {});
+    if (!parsed.success) return reply.code(400).send({ message: "Payload de SOS inválido." });
+    const userId = antifurtoUsers.get(request)!;
+    antifurtoTriggers.assertAllowed(userId);
+    antifurtoTriggers.hit(userId);
+
+    const { at, latitude, longitude, accuracy, batteryLevel } = parsed.data;
+    const temPosicao =
+      typeof latitude === "number" && typeof longitude === "number" &&
+      latitude >= -90 && latitude <= 90 && longitude >= -180 && longitude <= 180;
+    const bateria = typeof batteryLevel === "number" && batteryLevel >= 0 && batteryLevel <= 100 ? Math.round(batteryLevel) : undefined;
+
+    const out = await triggerSosForUser(
+      userId,
+      {
+        familyId: await resolveAntifurtoFamilyId(userId),
+        ...(temPosicao ? { latitude, longitude, accuracyMeters: typeof accuracy === "number" && accuracy >= 0 ? accuracy : undefined } : {}),
+        sendLocation: temPosicao,
+        batteryLevel: bateria,
+      },
+      { source: SOURCE_ANTIFURTO_NATIVE, at },
+    );
+    return out.duplicated
+      ? reply.code(200).send({ sosId: out.sosId, deduplicated: true })
+      : reply.code(201).send({ sosId: out.sosId });
+  });
+
+  // POST /api/v1/sos/antifurto/location — pontos de posicao seguintes, enquanto o SOS esta aberto.
+  app.post("/antifurto/location", { preHandler: antifurtoAuth }, async (request, reply) => {
+    const parsed = antifurtoLocationSchema.safeParse(request.body ?? {});
+    if (!parsed.success) return reply.code(400).send({ message: "Payload de posição inválido." });
+    const userId = antifurtoUsers.get(request)!;
+    const { sosId, latitude, longitude, accuracy, at } = parsed.data;
+
+    // 404 (e nao 403) para SOS alheio: nao confirma a existencia do id a quem nao tem nada com ele.
+    const sos = await prisma.sos_events.findFirst({
+      where: { Id: sosId, TriggeredByUserId: userId },
+      select: { Id: true, Status: true, FamilyId: true, LocationEventId: true },
+    });
+    if (!sos) throw new AppError("SosNotFound", "Evento de SOS não encontrado.", 404);
+    if (sos.Status !== SOS_ACTIVE && sos.Status !== SOS_ACKNOWLEDGED) {
+      throw new AppError("SosClosed", "Este SOS já foi encerrado.", 409);
+    }
+
+    // So cobra o limite DEPOIS de validar o sosId: um 404/409 nao pode gastar a
+    // vez de um ponto legitimo. Check e hit sao sincronos e adjacentes (sem race).
+    antifurtoLocations.assertAllowed(userId, "Posição enviada há pouco. Aguarde alguns segundos.");
+    antifurtoLocations.hit(userId);
+
+    const now = new Date();
+    // SourceType Sos, igual ao ponto gravado no disparo. Sem checagem de
+    // consentimento de localizacao: e a mesma regra do POST /sos, em que o
+    // pedido de socorro expoe a posicao a quem recebe o alerta.
+    const loc = await prisma.location_events.create({
+      data: {
+        Id: randomUUID(),
+        UserId: userId,
+        Latitude: latitude,
+        Longitude: longitude,
+        AccuracyMeters: typeof accuracy === "number" && accuracy >= 0 ? accuracy : null,
+        SourceType: LOCATION_SOURCE_SOS,
+        FamilyId: sos.FamilyId,
+        CapturedAt: resolveNativeCapturedAt(at, now),
+        ReceivedAt: now,
+      },
+      select: { Id: true },
+    });
+    // Preenche so se o SOS ainda nao tem posicao (disparou sem GPS): o ponto do
+    // disparo continua sendo "onde foi", e os seguintes ficam no historico/mapa.
+    const preencheuSos = !sos.LocationEventId;
+    if (preencheuSos) {
+      await prisma.sos_events.update({ where: { Id: sos.Id }, data: { LocationEventId: loc.Id } });
+    }
+
+    // Reaproveita os eventos que o app ja escuta (useRealtimeSync), sem inventar
+    // evento novo: LocationUpdated refaz o mapa; SosUpdated refaz as listas de SOS
+    // (so quando o SOS ganhou posicao e ainda esta ativo -- com status
+    // "acknowledged" o cliente trataria como reconhecimento novo, sem nome).
+    const alvo = { familyId: sos.FamilyId, userId };
+    if (sos.FamilyId) emitToFamily(sos.FamilyId, "LocationUpdated", alvo);
+    else emitToUser(userId, "LocationUpdated", alvo);
+    if (preencheuSos && sos.Status === SOS_ACTIVE) {
+      const upd = { id: sos.Id, status: "active", locationUpdated: true };
+      emitToUser(userId, "SosUpdated", upd);
+      if (sos.FamilyId) emitToFamily(sos.FamilyId, "SosUpdated", upd);
+    }
+    return reply.code(204).send();
   });
 
   // GET /api/v1/sos/active — the user's currently active SOS events.

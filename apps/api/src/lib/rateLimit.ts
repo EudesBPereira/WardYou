@@ -71,3 +71,11 @@ export const inviteCodeFailures = new AttemptLimiter(10, 15 * 60_000);
 /** Cadastros por e-mail-alvo de dominio nao se aplicam; teto global generoso por processo/hora
  *  protege o banco de um script de criacao em massa sem derrubar um pico legitimo. */
 export const registrations = new AttemptLimiter(600, 60 * 60_000);
+
+// Antifurto nativo (token escopado, sem o JS do app). Chave = userId.
+/** Disparos de SOS pelo servico nativo: 6/min. O dedupe do SOS ja segura a duplicata; isto segura um aparelho em loop. */
+export const antifurtoTriggers = new AttemptLimiter(6, 60_000);
+/** Pontos de posicao do SOS nativo: 1 a cada 10 s (so cobra apos validar o sosId). */
+export const antifurtoLocations = new AttemptLimiter(1, 10_000);
+/** Emissoes do token escopado: 10/min por usuario (o app emite 1 por login/renovacao; isto so segura abuso). */
+export const antifurtoTokenIssues = new AttemptLimiter(10, 60_000);
