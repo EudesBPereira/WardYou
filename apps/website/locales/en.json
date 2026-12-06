@@ -1,0 +1,567 @@
+{
+  "meta": {
+    "htmlLang": "en",
+    "ogLocale": "en_US",
+    "name": "English",
+    "short": "EN",
+    "siteName": "WardYou"
+  },
+  "slugs": {
+    "home": "",
+    "features": "features",
+    "whoFor": "who-its-for",
+    "plans": "pricing",
+    "security": "security-and-privacy",
+    "contact": "contact",
+    "privacy": "privacy-policy",
+    "terms": "terms-of-use",
+    "deleteAccount": "delete-account",
+    "children": "kids"
+  },
+  "common": {
+    "skip": "Skip to content",
+    "menu": "Menu",
+    "closeMenu": "Close menu",
+    "language": "Language",
+    "mainNav": "Main navigation",
+    "footerNav": "Footer",
+    "homeLink": "WardYou — home page",
+    "learnMore": "Learn more",
+    "seeAllFeatures": "See all features",
+    "storeSoonTop": "Coming soon to",
+    "storeLiveTop": "Get it on",
+    "storeName": "Google Play",
+    "storeSoonLabel": "Coming soon to Google Play — the app has not been published yet",
+    "storeLiveLabel": "Get WardYou on Google Play",
+    "platformNote": "For Android. There is no iPhone version yet.",
+    "freeNote": "Free at launch.",
+    "goodToKnow": "Good to know",
+    "onThisPage": "On this page",
+    "orWriteTo": "Prefer email? Write to {email}."
+  },
+  "nav": {
+    "features": "Features",
+    "whoFor": "Who it's for",
+    "plans": "Pricing",
+    "security": "Security & privacy",
+    "contact": "Contact",
+    "download": "Download"
+  },
+  "footer": {
+    "tagline": "Family safety out in the open: everyone in their own role, all in the same app.",
+    "product": "Product",
+    "help": "Help",
+    "legal": "Legal",
+    "privacy": "Privacy Policy",
+    "terms": "Terms of Use",
+    "deleteAccount": "Delete account",
+    "noCookies": "This site uses no cookies, no ads and no tracking tools.",
+    "rights": "All rights reserved.",
+    "children": "Notice for kids"
+  },
+  "pillars": [
+    {
+      "id": "mapa-da-familia",
+      "icon": "map",
+      "title": "Family map",
+      "short": "See in real time where everyone is — and how much battery their phone has left.",
+      "lead": "One map with everyone who chose to share. It updates by itself while you watch.",
+      "points": [
+        "Live location of each member who shares their location with you.",
+        "Device battery level, so you know whether the silence is just a dying battery.",
+        "Precise or approximate location, chosen on each device.",
+        "No automatic access: a location only shows up for people with active consent — and consent can be revoked at any time."
+      ],
+      "note": "For your family to keep seeing you with the app closed, Android has to allow location “all the time”. The app itself tells you when that is missing."
+    },
+    {
+      "id": "sos-silencioso",
+      "icon": "sos",
+      "title": "Silent SOS",
+      "short": "Ask for help without drawing attention: the alarm goes off on your caregivers' phones, along with your location.",
+      "lead": "In a real emergency, a beeping phone can make things worse. WardYou's SOS makes no sound and no vibration on the phone of the person asking for help.",
+      "points": [
+        "Hold the SOS button for a moment — this prevents accidental triggers in your pocket.",
+        "No sound, no vibration on the device that triggers it. Nothing gives the request away.",
+        "On your caregivers' phones, a top-priority alert with a long vibration and your location on the map.",
+        "Your location is always sent — and if GPS is slow, the alert goes out first and the location follows.",
+        "Whoever receives it confirms they saw it, and the person who asked for help knows someone is on the way.",
+        "Once you are safe, you end the alert yourself."
+      ],
+      "note": "SOS needs an internet connection to reach your family. It does not replace emergency services — in immediate danger, call your local emergency number (190 or 192 in Brazil)."
+    },
+    {
+      "id": "trajetos",
+      "icon": "route",
+      "title": "Safe trips",
+      "short": "Going out, travelling or coming home late? Let someone follow your route live, only during the trip.",
+      "lead": "Create a trip with a name and dates, invite who will follow along and share your location only for as long as you need.",
+      "points": [
+        "Invite by code or link — whoever follows along joins in seconds.",
+        "Live map with everyone sharing on that trip.",
+        "Quick sharing for a limited time, for a single stretch.",
+        "When it's over, the trip ends for everyone and sharing stops."
+      ],
+      "note": "If your location stops being sent (battery, permission, no signal), the app shows it on screen — you won't think you're being followed along when you're not."
+    },
+    {
+      "id": "zonas",
+      "icon": "zone",
+      "title": "Zones",
+      "short": "Home, school, grandma's: know when someone arrives at or leaves the places that matter.",
+      "lead": "Mark a place on the map, set the radius and choose whether to be notified on arrival, on departure or both.",
+      "points": [
+        "Create zones from your current location, with a name and radius.",
+        "Notification on entering and/or leaving, for each zone.",
+        "Choose which members each zone follows — or let it apply to everyone."
+      ],
+      "note": "Zone notifications depend on the location of the device being followed and on notifications being enabled for whoever receives them."
+    },
+    {
+      "id": "controle-parental",
+      "icon": "shield",
+      "title": "Parental controls",
+      "short": "Screen limits, blocked apps and sites, bedtime and chores that earn extra time. On Android.",
+      "lead": "You decide what works on your child's phone — and they see, on their own screen, what the rules are and how much time they have left.",
+      "points": [
+        "Apps: everything blocked by default, and you allow only what you want — with a daily time per app, if you prefer.",
+        "Daily screen-time limit.",
+        "Bedtime and scheduled blocks (for example, during school hours).",
+        "Remote pause: pause the phone for 30 minutes, 1 hour, 2 hours or until you resume.",
+        "Blocked sites in Chrome and other popular browsers.",
+        "Chores that earn extra time: your child completes them, you approve, they earn the minutes.",
+        "Requests for extra time and for unlocking an app come to you to approve or decline.",
+        "Usage report for the last 7 days, with the most-used apps.",
+        "Uninstall protection, so WardYou can't be removed from your child's device."
+      ],
+      "note": "Blocking uses Android features (accessibility and usage access) that must stay on on the child's device — the home screen shows whether they are. Site blocking does not cover incognito tabs or browsers inside other apps, and applies to the address shown in the bar: if a site redirects to another one, block the final address."
+    },
+    {
+      "id": "modo-idoso",
+      "icon": "heart",
+      "title": "Elder mode",
+      "short": "A simple screen, a big SOS, medication reminders and a daily check-in that reassures caregivers.",
+      "lead": "For anyone far from their parents or grandparents: a light way to know everything is fine, without calling all the time.",
+      "points": [
+        "Simplified home screen, with big buttons and the SOS front and centre.",
+        "Medication reminders at the times and days you set; when they tap “Taken”, the family knows.",
+        "Daily “I'm okay today” check-in, with a 7-day history.",
+        "Inactivity alert for caregivers if the day's check-in doesn't happen.",
+        "Device battery and “last seen”, so you know whether the phone is on."
+      ],
+      "note": "Elder mode is set up by the caregiver, within the family. The older person uses WardYou on their own Android phone."
+    },
+    {
+      "id": "modo-guarda",
+      "icon": "lock",
+      "title": "Guard Mode (anti-theft)",
+      "short": "Arm it when you go out. If the phone is snatched from your hand, the screen locks and a talking siren announces it is being tracked.",
+      "lead": "Designed for the moment of the theft: the phone feels the yank, locks and makes noise — with the app closed and the screen off.",
+      "points": [
+        "Detects the sudden movement of a snatch or a run.",
+        "You have 5 seconds to cancel, if it was just a drop.",
+        "After that, the screen locks and a siren with a voice says the device is being tracked.",
+        "It only turns off with your fingerprint or the device's screen lock."
+      ],
+      "note": "To lock the screen, Guard Mode needs WardYou's accessibility service and a screen lock set up on Android. Without accessibility, the siren sounds but the screen doesn't lock — and the app warns you about it on the home screen."
+    }
+  ],
+  "roles": [
+    {
+      "icon": "guardian",
+      "title": "Guardian",
+      "body": "Manages the family, sees the map, receives SOS and alerts, sets up zones, parental controls and elder care."
+    },
+    {
+      "icon": "child",
+      "title": "Child",
+      "body": "Protected mode: sees their own limits and the time left, does chores to earn extra time and always has SOS at hand."
+    },
+    {
+      "icon": "elder",
+      "title": "Elder",
+      "body": "Simplified mode: a big SOS, medication reminders and a daily check-in to say everything is fine."
+    },
+    {
+      "icon": "traveler",
+      "title": "Traveller",
+      "body": "Just want company on a trip? Share your route for a while and that's it — no need to join the rest."
+    }
+  ],
+  "mock": {
+    "familyMap": "Family map",
+    "allSafe": "Everyone safe",
+    "member1": "Mom",
+    "member2": "Leo",
+    "member3": "Grandma Lucy",
+    "school": "School",
+    "home": "Home",
+    "arrived": "Leo arrived at School",
+    "arrivedTime": "just now",
+    "battery": "battery",
+    "sosTitle": "SOS — Ana needs help",
+    "sosBody": "Tap to see the location",
+    "sosSeen": "Seen, on my way",
+    "screenTime": "Screen time today",
+    "screenTimeValue": "1h 20 of 2h",
+    "tasks": "Pack the school bag",
+    "taskReward": "+15 min",
+    "bedtime": "Bedtime",
+    "bedtimeValue": "9:30 pm – 7:00 am",
+    "elderSos": "I need help",
+    "elderCheckIn": "I'm OK today",
+    "elderMeds": "8 am medicine",
+    "elderMedsDone": "Taken",
+    "guardArmed": "Guard Mode armed",
+    "guardSiren": "This device is being tracked",
+    "illustration": "Illustration of the WardYou app screen"
+  },
+  "home": {
+    "title": "WardYou — safety for the whole family, in one app",
+    "description": "Real-time family map, silent SOS, followed trips, zones, parental controls for Android and elder mode. One app for everyone, each person in their own role.",
+    "hero": {
+      "eyebrow": "Family safety for Android",
+      "title": "One app. The whole family, safe.",
+      "lead": "See where everyone is on the map, get the silent SOS from whoever needs help, follow trips live and protect your kids' phones. Parents, kids, grandparents and travellers — each in their own role, in the same app.",
+      "secondary": "Explore the features"
+    },
+    "roles": {
+      "eyebrow": "What makes it different",
+      "title": "One app. The whole family. Everyone in their role.",
+      "lead": "Many parental-control apps need one app for the parents and a different one for the child. With WardYou it's the same app for everyone: the first time, each person says who they are — and the app adapts to their role."
+    },
+    "pillars": {
+      "eyebrow": "What WardYou does",
+      "title": "Everything your family needs to feel close",
+      "lead": "Seven features that work together — and that you turn on only if they make sense for your family."
+    },
+    "how": {
+      "eyebrow": "How it works",
+      "title": "Three steps and the family is connected",
+      "steps": [
+        {
+          "title": "Install it and create your family",
+          "body": "Download WardYou on your Android, create your account and generate an invitation for your family."
+        },
+        {
+          "title": "Each person joins with the invitation",
+          "body": "Install WardYou on each person's phone. The first time, they say who they are — child, elder or traveller — and join with the invitation code."
+        },
+        {
+          "title": "You approve, and you're done",
+          "body": "You approve the request and confirm the role. On the child's phone, protected mode is turned on; on the elder's, simplified mode."
+        }
+      ]
+    },
+    "privacy": {
+      "eyebrow": "Out in the open",
+      "title": "Kids know they are protected. Nothing hidden.",
+      "lead": "WardYou is not a spy app. Protection works best when it is agreed on, not when it is hidden.",
+      "points": [
+        {
+          "title": "Visible to the person being protected",
+          "body": "On the child's phone, WardYou has its own screen: they see the limits, the time already used, the chores and the SOS button."
+        },
+        {
+          "title": "Location only with consent",
+          "body": "Nobody sees anyone's location “by default”. Sharing depends on active consent, which can be revoked in the app."
+        },
+        {
+          "title": "Your data is not for sale",
+          "body": "We don't sell data. Children's data is never used for advertising."
+        },
+        {
+          "title": "You're in control",
+          "body": "Export your data, revoke consents and request account deletion right in Settings → Privacy & data."
+        }
+      ],
+      "cta": "How we take care of your privacy"
+    },
+    "faq": {
+      "title": "Frequently asked questions",
+      "items": [
+        {
+          "q": "What is WardYou?",
+          "a": "A single app to look after the family: family map, silent SOS, safe trips, zones, parental controls on Android, elder mode and Guard Mode anti-theft. Everyone uses the same app, each person in their own role: guardian, child, elder or traveller."
+        },
+        {
+          "q": "Do I need one app on my phone and another on my child's?",
+          "a": "No. It's the same WardYou on both devices. Each person installs it on their own Android phone, creates their account and joins the family with the invitation (code or link). The first time, they say who they are, and you confirm the role when you approve."
+        },
+        {
+          "q": "Does it work on iPhone?",
+          "a": "Not yet. Today WardYou is Android-only — including parental controls, which rely on Android-specific features."
+        },
+        {
+          "q": "How much does it cost?",
+          "a": "At launch, WardYou is free and there is no subscription. Plans are still being defined; see the [Pricing](page:plans) page."
+        },
+        {
+          "q": "Will my child know they are being looked after?",
+          "a": "Yes — on purpose. WardYou shows up on the child's phone with its own screen, showing the rules in place, screen time, chores and the SOS button. Agreed-on protection works better than hidden surveillance."
+        },
+        {
+          "q": "Does WardYou read my messages or see my photos?",
+          "a": "No. WardYou does not read messages, calls or your gallery. On the child's phone, it uses each app's usage time to apply limits and, to block sites, compares the address in the browser bar with the list of blocked sites, on the device itself, without recording the visited address."
+        },
+        {
+          "q": "How do you protect my family's data?",
+          "a": "We only process what the features you use need, a location only shows up for people with active consent, and we don't sell data. You can export your data, revoke consents and request account deletion in Settings → Privacy & data — or on the website, at [Delete account](page:deleteAccount). Read more in [Security & privacy](page:security)."
+        },
+        {
+          "q": "What is the silent SOS?",
+          "a": "A button that alerts your family and sends your location without making noise or vibrating on your phone — so you can ask for help without drawing attention. The alarm goes off on your caregivers' phones, and they confirm they saw it. If nobody confirms, the alert closes by itself after 6 hours."
+        },
+        {
+          "q": "How does the anti-theft work? Do I need to keep the app open?",
+          "a": "No. With Guard Mode armed, if the phone is snatched from your hand, you have 5 seconds to cancel; then the screen locks and a talking siren announces the device is being tracked. To lock the screen, Android requires WardYou's accessibility service to be on — without it, the siren sounds but the screen doesn't lock."
+        },
+        {
+          "q": "What if my child tries to turn off the protection or uninstall the app?",
+          "a": "The guardian can turn on uninstall protection on the child's phone, and the device's home screen shows the protection status — if something is off, it shows up there. No app can prevent everything on Android; that's why we rely on visible rules and family conversation."
+        },
+        {
+          "q": "Can I use it to look after my elderly parents?",
+          "a": "Yes. Elder mode has a simple screen with a big SOS, medication reminders, a daily “I'm okay today” check-in and an inactivity alert for caregivers."
+        },
+        {
+          "q": "Why does the app ask for so many permissions?",
+          "a": "Each feature depends on an Android permission: location for the map and SOS, notifications for alerts, accessibility and usage access to apply limits on the child's phone. The home screen shows what is on and what is missing, and only says “Full protection” when everything is in place."
+        }
+      ]
+    },
+    "cta": {
+      "title": "Start with your family",
+      "body": "Install it, create your family and invite the people you want close."
+    }
+  },
+  "features": {
+    "title": "Features — WardYou",
+    "description": "Family map, silent SOS, safe trips, zones, parental controls for Android, elder mode and Guard Mode anti-theft. See in detail what WardYou does — and what it doesn't.",
+    "eyebrow": "Features",
+    "heading": "What WardYou does, in detail",
+    "lead": "Everything here works today in the Android app. Where there are limits, we tell you — you deserve to know before you trust it."
+  },
+  "whoFor": {
+    "title": "Who WardYou is for — families, elders and travellers",
+    "description": "WardYou for families with children, for people looking after parents and grandparents, and for anyone who wants company on the way. One app, with the right mode for each person.",
+    "eyebrow": "Who it's for",
+    "heading": "Made for families as they really are",
+    "lead": "Everyone uses the same app, but each person sees what makes sense for them.",
+    "sections": [
+      {
+        "id": "familias",
+        "title": "Families with children",
+        "lead": "Knowing they got to school, agreeing on screen time and having an SOS that works.",
+        "points": [
+          "See on the map when your child arrives at school or leaves home, with zones.",
+          "Agree on screen rules they can see: daily limit, bedtime, allowed apps.",
+          "Turn chores into extra time — packing the school bag can be worth 15 minutes.",
+          "They always have SOS at hand, and the alarm goes off on your phone."
+        ],
+        "pillars": [
+          "mapa-da-familia",
+          "zonas",
+          "controle-parental",
+          "sos-silencioso"
+        ]
+      },
+      {
+        "id": "idosos",
+        "title": "Care for the people you love, without the hassle",
+        "lead": "Being there without calling all the time — and knowing quickly when something is wrong.",
+        "points": [
+          "A daily “I'm okay today” check-in that reassures the whole family.",
+          "Medication reminders, and a notification when they mark it as taken.",
+          "An alert for you if the day's check-in doesn't happen.",
+          "A simple screen, with big buttons and the SOS front and centre."
+        ],
+        "pillars": [
+          "modo-idoso",
+          "sos-silencioso",
+          "mapa-da-familia"
+        ]
+      },
+      {
+        "id": "viajantes",
+        "title": "For anyone going out, travelling or coming home late",
+        "lead": "Company on the way, only for as long as you want.",
+        "points": [
+          "Create a trip and invite who will follow along, by code or link.",
+          "Share your location only during the trip — then it stops.",
+          "Arm Guard Mode when you go out: if the phone is snatched, the screen locks and the siren announces it is being tracked."
+        ],
+        "pillars": [
+          "trajetos",
+          "modo-guarda",
+          "sos-silencioso"
+        ]
+      }
+    ]
+  },
+  "plans": {
+    "title": "Pricing — WardYou",
+    "description": "WardYou is free at launch. Plans are still being defined.",
+    "eyebrow": "Pricing",
+    "heading": "Free at launch",
+    "lead": "No charges at launch. Plans are still being defined — this page will show the options when they are ready.",
+    "freeName": "Launch",
+    "freePrice": "Free",
+    "freeIncludes": "Includes",
+    "freeItems": [
+      "Real-time family map",
+      "Silent SOS",
+      "Safe trips",
+      "Zones with arrival and departure notifications",
+      "Parental controls for Android",
+      "Elder mode",
+      "Guard Mode (anti-theft)"
+    ],
+    "soonName": "Plans",
+    "soonPrice": "Being defined",
+    "soonBody": "When there are plans, the details will be here."
+  },
+  "security": {
+    "title": "Security & privacy — WardYou",
+    "description": "How WardYou protects your family's data: consent for location, nothing hidden from the child, protected passwords, your rights under Brazil's LGPD and a tracking-free website.",
+    "eyebrow": "Security & privacy",
+    "heading": "Protecting a family starts with protecting its data",
+    "lead": "A family-safety app handles the most sensitive things there are: where people are and what children do. Here is how we treat that.",
+    "sections": [
+      {
+        "title": "Nothing hidden",
+        "body": "WardYou is not a spy app. On the child's phone, it shows up with its own screen and displays the rules in place. On the elder's phone, it shows who is looking after them."
+      },
+      {
+        "title": "Location only with consent",
+        "body": "A person's location only shows up for people with active consent — given by the person themselves or, for children, by the guardian within the family. Consent can be revoked at any time in the app."
+      },
+      {
+        "title": "How we protect your account",
+        "body": "All communication with our servers is encrypted (HTTPS). Passwords are never stored in plain text — we only keep a strong hash (PBKDF2-SHA512). Logs of sensitive actions mask coordinates and secrets."
+      },
+      {
+        "title": "Your rights under the LGPD",
+        "body": "In Settings → Privacy & data you can export a copy of your data, revoke consents, see your account's recent activity and request deletion. You can also file a complaint with Brazil's National Data Protection Authority (ANPD)."
+      },
+      {
+        "title": "Where the data lives",
+        "body": "The API and database run on Microsoft Azure, in the United States. Notifications are delivered by Google Firebase Cloud Messaging, which only receives the device identifier and the notification content."
+      },
+      {
+        "title": "No data sales",
+        "body": "We don't sell data. Children's data is never sold, rented or used for advertising."
+      }
+    ],
+    "siteTitle": "This website",
+    "siteBody": "The WardYou website uses no cookies, no ads and no analytics or tracking tools, so there is no cookie banner. Fonts are served by the site itself. The contact form only sends what you write, so we can reply to your message.",
+    "reportTitle": "Found a security issue?",
+    "reportBody": "Write to {email} with the subject “Security”. We thank everyone who reports responsibly, before disclosing.",
+    "linksTitle": "Documents"
+  },
+  "contact": {
+    "title": "Contact & support — WardYou",
+    "description": "Talk to WardYou: questions, support, privacy and LGPD, press and partnerships.",
+    "eyebrow": "Contact",
+    "heading": "Talk to us",
+    "lead": "A question, a problem with the app, a request about your data or a partnership proposal — write to us and we'll reply by email.",
+    "form": {
+      "name": "Name",
+      "email": "Email",
+      "topic": "Subject",
+      "topicPlaceholder": "Choose a subject",
+      "topics": {
+        "question": "Question",
+        "support": "Support",
+        "privacy": "Privacy and LGPD",
+        "press": "Press",
+        "partnership": "Partnerships"
+      },
+      "message": "Message",
+      "messageHint": "At least 10 characters. Never send passwords.",
+      "honeypot": "Leave this field empty",
+      "consent": "I agree that WardYou may use this data to reply to my message, as described in the [Privacy Policy](page:privacy).",
+      "submit": "Send message",
+      "sending": "Sending…",
+      "success": "Message received. We'll reply to the email address you provided.",
+      "error": "We couldn't send it right now. Try again in a moment or write to {email}.",
+      "rateLimited": "Too many messages in a short time. Wait a few minutes or write to {email}.",
+      "invalid": "Please check the highlighted fields.",
+      "required": "required"
+    },
+    "asideTitle": "Other ways",
+    "asideSupport": "Problem with the app? Tell us your phone model, Android version and what happened.",
+    "asidePrivacy": "Requests about your data (access, correction, deletion) — choose the subject “Privacy and LGPD”.",
+    "asideDelete": "Want to delete your account? Use the [Delete account](page:deleteAccount) page.",
+    "asideEmergency": "WardYou does not handle emergencies. In danger, call your local emergency number (190 police or 192 ambulance in Brazil)."
+  },
+  "deleteAccount": {
+    "title": "Delete account and data — WardYou",
+    "description": "How to delete your WardYou account in the app or on the website, which data is erased, what may be kept and how long it takes.",
+    "eyebrow": "Delete account",
+    "heading": "How to delete your WardYou account",
+    "lead": "You can request deletion of your account and your data at any time — in the app or on this page.",
+    "appTitle": "In the app",
+    "appSteps": [
+      "Open WardYou and sign in to your account.",
+      "Tap Settings → Privacy & data.",
+      "Tap “Request account deletion” and confirm."
+    ],
+    "appNote": "The request is recorded and processed by our team.",
+    "webTitle": "On the website",
+    "webLead": "No access to the app? Fill in the form with your account email. Before deleting, we confirm the request through that email — so nobody can delete your account on your behalf.",
+    "form": {
+      "name": "Name",
+      "email": "WardYou account email",
+      "details": "Anything we should know? (optional)",
+      "confirm": "I understand that deletion is permanent and that my data cannot be recovered.",
+      "submit": "Request account deletion",
+      "messagePrefix": "ACCOUNT DELETION request made on the website (wardyou.com/en/delete-account).",
+      "privacyNote": "We only use this data to confirm and process your request, as described in the [Privacy Policy](page:privacy)."
+    },
+    "deletedTitle": "What is erased",
+    "deleted": [
+      "Account data: name, email, phone, photo and password (the hash).",
+      "Registered devices and notification identifiers.",
+      "Location history and the positions sent during trips and SOS.",
+      "SOS events you triggered.",
+      "Family links and consents you granted.",
+      "Parental-control settings, device usage data and chores, if it is a child's account.",
+      "Medications, reminders and check-ins, if it is an elder's account."
+    ],
+    "keptTitle": "What may be kept",
+    "kept": [
+      "App access logs, for the 6 months required by Brazil's Marco Civil da Internet (Law 12,965/2014, art. 15).",
+      "Data we must keep to comply with a legal obligation or to defend ourselves in legal proceedings, only for as long as necessary."
+    ],
+    "deadlineTitle": "Timeframe",
+    "deadline": "After you confirm the request, deletion is completed within {days} days. We let you know by email when it's done.",
+    "familyTitle": "What about my family?",
+    "family": "Each person has their own account. Deleting yours doesn't delete the other members' accounts — but they will no longer see your location or receive your alerts. If you are a guardian of a child, agree beforehand on who will keep looking after their protection.",
+    "uninstallNote": "Uninstalling the app does not delete your account. To erase your data, submit a request."
+  },
+  "legal": {
+    "officialPt": "The official version of this document is in Portuguese and, for now, it is only available in that language.",
+    "draftWarning": "Draft under legal review — not published. This text will still change before launch.",
+    "privacyTitle": "Privacy Policy — WardYou",
+    "privacyDescription": "WardYou Privacy Policy (official version in Portuguese).",
+    "termsTitle": "Terms of Use — WardYou",
+    "termsDescription": "WardYou Terms of Use (official version in Portuguese).",
+    "childrenTitle": "Notice for children and teenagers — WardYou",
+    "childrenDescription": "In plain language: what WardYou does on a child's or teenager's phone, what the guardian sees and what they don't (in Portuguese)."
+  },
+  "notFound": {
+    "title": "Page not found — WardYou",
+    "heading": "We couldn't find this page",
+    "body": "The address may have changed or no longer exist.",
+    "home": "Go to the home page"
+  },
+  "join": {
+    "title": "WardYou invitation",
+    "heading": "You've been invited to WardYou",
+    "body": "Open the invitation in the app to join the family or the trip.",
+    "codeLabel": "Invitation code",
+    "open": "Open in the app",
+    "noApp": "Don't have the app yet? Install WardYou and, after creating your account, use the code above."
+  }
+}

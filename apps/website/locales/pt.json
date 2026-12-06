@@ -1,0 +1,567 @@
+{
+  "meta": {
+    "htmlLang": "pt-BR",
+    "ogLocale": "pt_BR",
+    "name": "Português",
+    "short": "PT",
+    "siteName": "WardYou"
+  },
+  "slugs": {
+    "home": "",
+    "features": "recursos",
+    "whoFor": "para-quem",
+    "plans": "planos",
+    "security": "seguranca-e-privacidade",
+    "contact": "contato",
+    "privacy": "politica-de-privacidade",
+    "terms": "termos-de-uso",
+    "deleteAccount": "excluir-conta",
+    "children": "criancas"
+  },
+  "common": {
+    "skip": "Pular para o conteúdo",
+    "menu": "Menu",
+    "closeMenu": "Fechar menu",
+    "language": "Idioma",
+    "mainNav": "Navegação principal",
+    "footerNav": "Rodapé",
+    "homeLink": "WardYou — página inicial",
+    "learnMore": "Saiba mais",
+    "seeAllFeatures": "Ver todos os recursos",
+    "storeSoonTop": "Em breve no",
+    "storeLiveTop": "Baixar no",
+    "storeName": "Google Play",
+    "storeSoonLabel": "Em breve no Google Play — o app ainda não foi publicado",
+    "storeLiveLabel": "Baixar o WardYou no Google Play",
+    "platformNote": "Para Android. Ainda não há versão para iPhone.",
+    "freeNote": "Gratuito no lançamento.",
+    "goodToKnow": "Bom saber",
+    "onThisPage": "Nesta página",
+    "orWriteTo": "Prefere e-mail? Escreva para {email}."
+  },
+  "nav": {
+    "features": "Recursos",
+    "whoFor": "Para quem é",
+    "plans": "Planos",
+    "security": "Segurança e privacidade",
+    "contact": "Contato",
+    "download": "Baixar"
+  },
+  "footer": {
+    "tagline": "Segurança familiar às claras: cada pessoa no seu papel, todos no mesmo app.",
+    "product": "Produto",
+    "help": "Ajuda",
+    "legal": "Legal",
+    "privacy": "Política de Privacidade",
+    "terms": "Termos de Uso",
+    "deleteAccount": "Excluir conta",
+    "noCookies": "Este site não usa cookies, anúncios nem ferramentas de rastreamento.",
+    "rights": "Todos os direitos reservados.",
+    "children": "Aviso para crianças"
+  },
+  "pillars": [
+    {
+      "id": "mapa-da-familia",
+      "icon": "map",
+      "title": "Mapa da família",
+      "short": "Veja em tempo real onde cada pessoa está — e quanto de bateria resta no celular dela.",
+      "lead": "Um mapa só, com todo mundo que escolheu compartilhar. Ele se atualiza sozinho enquanto você olha.",
+      "points": [
+        "Posição ao vivo de cada membro que compartilha a localização com você.",
+        "Nível de bateria do aparelho, para você saber se o silêncio é só bateria fraca.",
+        "Localização precisa ou aproximada, escolhida em cada aparelho.",
+        "Nada de acesso automático: a posição só aparece para quem tem consentimento ativo — e o consentimento pode ser revogado a qualquer momento."
+      ],
+      "note": "Para a família continuar vendo você com o app fechado, o Android precisa permitir a localização “o tempo todo”. O próprio app avisa quando isso falta."
+    },
+    {
+      "id": "sos-silencioso",
+      "icon": "sos",
+      "title": "SOS silencioso",
+      "short": "Pedir ajuda sem chamar atenção: o alarme toca no telefone de quem cuida, junto com a sua posição.",
+      "lead": "Numa emergência de verdade, um celular que apita pode piorar tudo. O SOS do WardYou não faz barulho nem vibra no telefone de quem pede ajuda.",
+      "points": [
+        "Segure o botão de SOS por alguns instantes — isso evita disparos acidentais no bolso.",
+        "Nenhum som, nenhuma vibração no aparelho de quem aciona. Nada que denuncie o pedido.",
+        "No telefone de quem cuida, um alerta de prioridade máxima, com vibração longa e a sua posição no mapa.",
+        "A localização vai junto sempre — e, se o GPS demorar, o alerta sai primeiro e a posição chega em seguida.",
+        "Quem recebe confirma que viu, e quem pediu ajuda fica sabendo que alguém está a caminho.",
+        "Quando estiver em segurança, você mesmo encerra o alerta."
+      ],
+      "note": "O SOS precisa de conexão com a internet para chegar à família. Ele não substitui os serviços de emergência — em perigo imediato, ligue 190 ou 192."
+    },
+    {
+      "id": "trajetos",
+      "icon": "route",
+      "title": "Trajetos seguros",
+      "short": "Vai sair, viajar ou voltar tarde? Deixe alguém acompanhar seu caminho ao vivo, só durante o trajeto.",
+      "lead": "Crie um trajeto com nome e datas, convide quem vai acompanhar e compartilhe sua posição só pelo tempo que precisar.",
+      "points": [
+        "Convite por código ou link — quem vai acompanhar entra em segundos.",
+        "Mapa ao vivo com todos que estão compartilhando naquele trajeto.",
+        "Compartilhamento rápido por tempo limitado, para um trecho só.",
+        "Ao terminar, o trajeto é encerrado para todos e o compartilhamento para."
+      ],
+      "note": "Se a sua posição parar de ser enviada (bateria, permissão, falta de sinal), o app mostra isso na tela — você não fica achando que está sendo acompanhado quando não está."
+    },
+    {
+      "id": "zonas",
+      "icon": "zone",
+      "title": "Zonas",
+      "short": "Casa, escola, casa da avó: saiba quando alguém chega ou sai dos lugares que importam.",
+      "lead": "Marque um lugar no mapa, defina o raio e escolha se quer ser avisado na chegada, na saída ou nas duas.",
+      "points": [
+        "Crie zonas a partir da sua localização atual, com nome e raio.",
+        "Aviso ao entrar e/ou ao sair, para cada zona.",
+        "Escolha quais membros cada zona acompanha — ou deixe valer para todos."
+      ],
+      "note": "Os avisos de zona dependem da localização do aparelho de quem está sendo acompanhado e das notificações ativadas em quem recebe."
+    },
+    {
+      "id": "controle-parental",
+      "icon": "shield",
+      "title": "Controle parental",
+      "short": "Limites de tela, apps e sites bloqueados, hora de dormir e tarefas que valem tempo extra. No Android.",
+      "lead": "Você decide o que funciona no celular da criança — e ela vê, na própria tela, quais são as regras e quanto tempo ainda tem.",
+      "points": [
+        "Apps: tudo bloqueado por padrão, e você libera só o que quiser — com tempo diário por app, se preferir.",
+        "Limite diário de tempo de tela.",
+        "Hora de dormir e bloqueios por horário (por exemplo, no horário da escola).",
+        "Pausa remota: pause o celular por 30 minutos, 1 hora, 2 horas ou até você retomar.",
+        "Sites bloqueados no Chrome e em outros navegadores populares.",
+        "Tarefas que valem tempo extra: a criança conclui, você aprova, ela ganha os minutos.",
+        "Pedidos de tempo extra e de liberação de app chegam para você aprovar ou recusar.",
+        "Relatório de uso dos últimos 7 dias, com os apps mais usados.",
+        "Proteção contra desinstalação, para o WardYou não ser removido do aparelho da criança."
+      ],
+      "note": "O bloqueio usa recursos do Android (acessibilidade e acesso de uso) que precisam ficar ligados no aparelho da criança — a tela inicial mostra se estão. O bloqueio de sites não cobre abas anônimas nem navegadores dentro de outros apps, e vale para o endereço que aparece na barra: se um site redireciona para outro, bloqueie o endereço final."
+    },
+    {
+      "id": "modo-idoso",
+      "icon": "heart",
+      "title": "Modo idoso",
+      "short": "Tela simples, SOS grande, lembrete de remédio e um check-in diário que tranquiliza quem cuida.",
+      "lead": "Para quem está longe dos pais ou avós: um jeito leve de saber que está tudo bem, sem ligar toda hora.",
+      "points": [
+        "Tela inicial simplificada, com botões grandes e o SOS em destaque.",
+        "Lembretes de medicação nos horários e dias que você configurar; quando a pessoa marca “Tomei”, a família fica sabendo.",
+        "Check-in diário “Estou bem”, com histórico dos últimos 7 dias.",
+        "Alerta de inatividade para quem cuida, se o check-in do dia não acontecer.",
+        "Bateria e “visto por último” do aparelho, para saber se o celular está ligado."
+      ],
+      "note": "O modo idoso é configurado por quem cuida, dentro da família. A pessoa idosa usa o WardYou no próprio celular Android."
+    },
+    {
+      "id": "modo-guarda",
+      "icon": "lock",
+      "title": "Modo Guarda (antifurto)",
+      "short": "Arme ao sair. Se o celular for arrancado da sua mão, a tela trava e uma sirene com voz avisa que ele está sendo rastreado.",
+      "lead": "Pensado para o momento do roubo: o telefone percebe o puxão, trava e faz barulho — com o app fechado e a tela apagada.",
+      "points": [
+        "Detecta o movimento brusco de uma arrancada ou corrida.",
+        "Você tem 5 segundos para cancelar, se foi só uma queda.",
+        "Depois disso, a tela trava e toca uma sirene com voz dizendo que o aparelho está sendo rastreado.",
+        "Só desliga com a sua digital ou com o bloqueio de tela do aparelho."
+      ],
+      "note": "Para travar a tela, o Modo Guarda precisa do serviço de acessibilidade do WardYou e de um bloqueio de tela cadastrado no Android. Sem a acessibilidade, a sirene toca mas a tela não trava — e o app avisa isso na tela inicial."
+    }
+  ],
+  "roles": [
+    {
+      "icon": "guardian",
+      "title": "Responsável",
+      "body": "Gerencia a família, vê o mapa, recebe SOS e alertas, configura zonas, controle parental e o cuidado com idosos."
+    },
+    {
+      "icon": "child",
+      "title": "Criança",
+      "body": "Modo protegido: vê os próprios limites e o tempo que resta, faz tarefas para ganhar tempo extra e tem o SOS sempre à mão."
+    },
+    {
+      "icon": "elder",
+      "title": "Idoso",
+      "body": "Modo simplificado: SOS grande, lembretes de remédio e um check-in diário para avisar que está tudo bem."
+    },
+    {
+      "icon": "traveler",
+      "title": "Viajante",
+      "body": "Só quer ser acompanhado num trajeto? Compartilhe o caminho por um tempo e pronto — sem entrar no resto."
+    }
+  ],
+  "mock": {
+    "familyMap": "Mapa da família",
+    "allSafe": "Todos seguros",
+    "member1": "Mãe",
+    "member2": "Léo",
+    "member3": "Vó Lúcia",
+    "school": "Escola",
+    "home": "Casa",
+    "arrived": "Léo chegou à Escola",
+    "arrivedTime": "agora",
+    "battery": "bateria",
+    "sosTitle": "SOS — Ana pediu ajuda",
+    "sosBody": "Toque para ver a posição",
+    "sosSeen": "Vi, estou indo",
+    "screenTime": "Tempo de tela hoje",
+    "screenTimeValue": "1h 20 de 2h",
+    "tasks": "Arrumar a mochila",
+    "taskReward": "+15 min",
+    "bedtime": "Hora de dormir",
+    "bedtimeValue": "21:30 – 07:00",
+    "elderSos": "Preciso de ajuda",
+    "elderCheckIn": "Estou bem hoje",
+    "elderMeds": "Remédio das 8h",
+    "elderMedsDone": "Tomei",
+    "guardArmed": "Modo Guarda armado",
+    "guardSiren": "Este aparelho está sendo rastreado",
+    "illustration": "Ilustração da tela do app WardYou"
+  },
+  "home": {
+    "title": "WardYou — segurança para a família inteira, em um só app",
+    "description": "Mapa da família em tempo real, SOS silencioso, trajetos acompanhados, zonas, controle parental para Android e modo idoso. Um só app para todos, cada um no seu papel.",
+    "hero": {
+      "eyebrow": "Segurança familiar para Android",
+      "title": "Um app. A família inteira em segurança.",
+      "lead": "Veja no mapa onde cada um está, receba o SOS silencioso de quem precisa de ajuda, acompanhe trajetos ao vivo e proteja o celular das crianças. Pais, filhos, avós e quem viaja — cada um no seu papel, no mesmo aplicativo.",
+      "secondary": "Conheça os recursos"
+    },
+    "roles": {
+      "eyebrow": "O diferencial",
+      "title": "Um app. A família inteira. Cada um no seu papel.",
+      "lead": "Muitos apps de controle parental pedem um aplicativo para os pais e outro, diferente, para a criança. No WardYou é o mesmo app para todo mundo: na primeira vez, cada pessoa diz quem é — e o app se ajusta ao papel dela."
+    },
+    "pillars": {
+      "eyebrow": "O que o WardYou faz",
+      "title": "Tudo o que a sua família precisa para se sentir perto",
+      "lead": "Sete recursos que trabalham juntos — e que você liga só se fizer sentido para a sua família."
+    },
+    "how": {
+      "eyebrow": "Como funciona",
+      "title": "Em três passos, a família está conectada",
+      "steps": [
+        {
+          "title": "Instale e crie a sua família",
+          "body": "Baixe o WardYou no seu Android, crie a conta e gere um convite para a família."
+        },
+        {
+          "title": "Cada pessoa entra com o convite",
+          "body": "Instale o WardYou no celular de cada um. Na primeira vez, a pessoa diz quem é — criança, idoso ou viajante — e entra com o código do convite."
+        },
+        {
+          "title": "Você aprova, e pronto",
+          "body": "Você aprova o pedido e confirma o papel. No celular da criança, o modo protegido é ativado; no do idoso, o modo simplificado."
+        }
+      ]
+    },
+    "privacy": {
+      "eyebrow": "Às claras",
+      "title": "A criança sabe que está protegida. Nada escondido.",
+      "lead": "O WardYou não é um app espião. Proteção funciona melhor quando é combinada, não quando é escondida.",
+      "points": [
+        {
+          "title": "Visível para quem é protegido",
+          "body": "No celular da criança, o WardYou tem tela própria: ela vê os limites, o tempo que já usou, as tarefas e o botão de SOS."
+        },
+        {
+          "title": "Localização só com consentimento",
+          "body": "Ninguém vê a posição de ninguém “por padrão”. O compartilhamento depende de consentimento ativo, que pode ser revogado no app."
+        },
+        {
+          "title": "Seus dados não estão à venda",
+          "body": "Não vendemos dados. Dados de crianças nunca são usados para publicidade."
+        },
+        {
+          "title": "Você no controle",
+          "body": "Exporte seus dados, revogue consentimentos e peça a exclusão da conta direto em Ajustes → Privacidade e dados."
+        }
+      ],
+      "cta": "Como cuidamos da sua privacidade"
+    },
+    "faq": {
+      "title": "Perguntas frequentes",
+      "items": [
+        {
+          "q": "O que é o WardYou?",
+          "a": "Um aplicativo único para cuidar da família: mapa da família, SOS silencioso, trajetos seguros, zonas, controle parental no Android, modo idoso e Modo Guarda antifurto. Todo mundo usa o mesmo app, cada pessoa com o seu papel: responsável, criança, idoso ou viajante."
+        },
+        {
+          "q": "Preciso instalar um app no meu celular e outro no do meu filho?",
+          "a": "Não. É o mesmo WardYou nos dois aparelhos. Cada pessoa instala no próprio celular Android, cria a sua conta e entra na família com o convite (código ou link). Na primeira vez, ela diz quem é, e você confirma o papel ao aprovar."
+        },
+        {
+          "q": "Funciona no iPhone?",
+          "a": "Ainda não. Hoje o WardYou é só para Android — inclusive o controle parental, que usa recursos próprios do Android."
+        },
+        {
+          "q": "Quanto custa?",
+          "a": "No lançamento, o WardYou é gratuito e não há assinatura. Os planos ainda estão sendo definidos; veja a página de [Planos](page:plans)."
+        },
+        {
+          "q": "Meu filho vai saber que está sendo acompanhado?",
+          "a": "Vai — e isso é de propósito. O WardYou aparece no celular da criança com tela própria, que mostra as regras em vigor, o tempo de tela, as tarefas e o botão de SOS. Proteção combinada funciona melhor que vigilância escondida."
+        },
+        {
+          "q": "O WardYou lê minhas mensagens ou vê minhas fotos?",
+          "a": "Não. O WardYou não lê mensagens, ligações nem a galeria. No celular da criança, ele usa o tempo de uso de cada app para aplicar os limites e, para bloquear sites, compara o endereço da barra do navegador com a lista de sites bloqueados, no próprio aparelho, sem registrar o endereço visitado."
+        },
+        {
+          "q": "Como vocês protegem os dados da minha família?",
+          "a": "Tratamos só o necessário para os recursos que você usa, a localização só aparece para quem tem consentimento ativo e não vendemos dados. Você exporta seus dados, revoga consentimentos e pede a exclusão da conta em Ajustes → Privacidade e dados — ou pelo site, em [Excluir conta](page:deleteAccount). Veja mais em [Segurança e privacidade](page:security)."
+        },
+        {
+          "q": "O que é o SOS silencioso?",
+          "a": "Um botão que avisa a sua família e envia a sua posição sem fazer barulho nem vibrar no seu celular — para pedir ajuda sem chamar atenção. O alarme toca no telefone de quem cuida, que confirma que viu. Se ninguém confirmar, o alerta se encerra sozinho depois de 6 horas."
+        },
+        {
+          "q": "Como funciona o antifurto? Preciso deixar o app aberto?",
+          "a": "Não precisa. Com o Modo Guarda armado, se o celular for arrancado da sua mão, você tem 5 segundos para cancelar; depois, a tela trava e uma sirene com voz avisa que o aparelho está sendo rastreado. Para travar a tela, o Android exige que a acessibilidade do WardYou esteja ligada — sem ela, a sirene toca, mas a tela não trava."
+        },
+        {
+          "q": "E se meu filho tentar desligar a proteção ou desinstalar o app?",
+          "a": "O responsável pode ativar a proteção contra desinstalação no celular da criança, e a tela inicial do aparelho mostra o estado da proteção — se algo estiver desligado, aparece ali. Nenhum app consegue impedir tudo no Android; por isso apostamos em regras visíveis e conversa em família."
+        },
+        {
+          "q": "Serve para cuidar dos meus pais idosos?",
+          "a": "Serve. O modo idoso tem tela simples com SOS grande, lembretes de medicação, check-in diário “Estou bem” e alerta de inatividade para quem cuida."
+        },
+        {
+          "q": "Por que o app pede tantas permissões?",
+          "a": "Cada recurso depende de uma permissão do Android: localização para o mapa e o SOS, notificações para os alertas, acessibilidade e acesso de uso para aplicar os limites no celular da criança. A tela inicial mostra o que está ativo e o que falta, e só diz “Proteção completa” quando está tudo certo."
+        }
+      ]
+    },
+    "cta": {
+      "title": "Comece pela sua família",
+      "body": "Instale, crie a sua família e convide quem você quer perto."
+    }
+  },
+  "features": {
+    "title": "Recursos — WardYou",
+    "description": "Mapa da família, SOS silencioso, trajetos seguros, zonas, controle parental para Android, modo idoso e Modo Guarda antifurto. Veja em detalhe o que o WardYou faz — e o que ele não faz.",
+    "eyebrow": "Recursos",
+    "heading": "O que o WardYou faz, em detalhe",
+    "lead": "Tudo o que está aqui funciona hoje no app para Android. Onde há limites, a gente conta — você merece saber antes de confiar."
+  },
+  "whoFor": {
+    "title": "Para quem é o WardYou — famílias, idosos e viajantes",
+    "description": "WardYou para famílias com crianças, para quem cuida de pais e avós e para quem quer companhia no caminho. Um só app, com o modo certo para cada pessoa.",
+    "eyebrow": "Para quem é",
+    "heading": "Feito para a família como ela é",
+    "lead": "Cada pessoa usa o mesmo app, mas cada uma vê o que faz sentido para ela.",
+    "sections": [
+      {
+        "id": "familias",
+        "title": "Famílias com crianças",
+        "lead": "Saber que chegou à escola, combinar o tempo de tela e ter um SOS que funciona.",
+        "points": [
+          "Veja no mapa quando a criança chega à escola ou sai de casa, com as zonas.",
+          "Combine regras de tela que ela consegue ver: limite diário, hora de dormir, apps liberados.",
+          "Transforme tarefas em tempo extra — arrumar a mochila pode valer 15 minutos.",
+          "Ela tem o SOS sempre à mão, e o alarme toca em você."
+        ],
+        "pillars": [
+          "mapa-da-familia",
+          "zonas",
+          "controle-parental",
+          "sos-silencioso"
+        ]
+      },
+      {
+        "id": "idosos",
+        "title": "Cuide de quem você ama, sem complicar",
+        "lead": "Estar presente sem ligar toda hora — e saber rápido quando algo não vai bem.",
+        "points": [
+          "Um check-in diário “Estou bem” que tranquiliza toda a família.",
+          "Lembretes de remédio, e aviso quando a pessoa marca que tomou.",
+          "Alerta para você se o check-in do dia não acontecer.",
+          "Uma tela simples, com botões grandes e o SOS em destaque."
+        ],
+        "pillars": [
+          "modo-idoso",
+          "sos-silencioso",
+          "mapa-da-familia"
+        ]
+      },
+      {
+        "id": "viajantes",
+        "title": "Para quem sai, viaja ou volta tarde",
+        "lead": "Companhia no caminho, só pelo tempo que você quiser.",
+        "points": [
+          "Crie um trajeto e convide quem vai acompanhar, por código ou link.",
+          "Compartilhe a posição só durante o trajeto — depois, para.",
+          "Arme o Modo Guarda ao sair: se o celular for arrancado, a tela trava e a sirene avisa que ele está sendo rastreado."
+        ],
+        "pillars": [
+          "trajetos",
+          "modo-guarda",
+          "sos-silencioso"
+        ]
+      }
+    ]
+  },
+  "plans": {
+    "title": "Planos — WardYou",
+    "description": "O WardYou é gratuito no lançamento. Os planos ainda estão sendo definidos.",
+    "eyebrow": "Planos",
+    "heading": "Gratuito no lançamento",
+    "lead": "Nenhuma cobrança no lançamento. Os planos ainda estão sendo definidos — esta página vai mostrar as opções quando estiverem prontas.",
+    "freeName": "Lançamento",
+    "freePrice": "Gratuito",
+    "freeIncludes": "Inclui",
+    "freeItems": [
+      "Mapa da família em tempo real",
+      "SOS silencioso",
+      "Trajetos seguros",
+      "Zonas com aviso de chegada e saída",
+      "Controle parental para Android",
+      "Modo idoso",
+      "Modo Guarda (antifurto)"
+    ],
+    "soonName": "Planos",
+    "soonPrice": "Em definição",
+    "soonBody": "Quando houver planos, os detalhes vão estar aqui."
+  },
+  "security": {
+    "title": "Segurança e privacidade — WardYou",
+    "description": "Como o WardYou protege os dados da sua família: consentimento para localização, nada escondido da criança, senhas protegidas, seus direitos pela LGPD e um site sem rastreamento.",
+    "eyebrow": "Segurança e privacidade",
+    "heading": "Proteger a família começa por proteger os dados dela",
+    "lead": "Um app de segurança familiar lida com o que há de mais sensível: onde as pessoas estão e o que as crianças fazem. Aqui está como tratamos isso.",
+    "sections": [
+      {
+        "title": "Nada escondido",
+        "body": "O WardYou não é um app espião. No celular da criança, ele aparece com tela própria e mostra as regras em vigor. No celular do idoso, mostra quem está cuidando dele."
+      },
+      {
+        "title": "Localização só com consentimento",
+        "body": "A posição de uma pessoa só aparece para quem tem consentimento ativo — dado pela própria pessoa ou, no caso de crianças, pelo responsável dentro da família. O consentimento pode ser revogado a qualquer momento no app."
+      },
+      {
+        "title": "Como protegemos sua conta",
+        "body": "Toda comunicação com os nossos servidores é criptografada (HTTPS). Senhas nunca são guardadas em texto puro — guardamos apenas um hash forte (PBKDF2-SHA512). Os registros de ações sensíveis mascaram coordenadas e segredos."
+      },
+      {
+        "title": "Seus direitos pela LGPD",
+        "body": "Em Ajustes → Privacidade e dados você exporta uma cópia dos seus dados, revoga consentimentos, vê a atividade recente da sua conta e pede a exclusão. Você também pode reclamar à Autoridade Nacional de Proteção de Dados (ANPD)."
+      },
+      {
+        "title": "Onde os dados ficam",
+        "body": "A API e o banco de dados ficam na Microsoft Azure, nos Estados Unidos. As notificações são entregues pelo Google Firebase Cloud Messaging, que recebe apenas o identificador do aparelho e o conteúdo da notificação."
+      },
+      {
+        "title": "Sem venda de dados",
+        "body": "Não vendemos dados. Dados de crianças nunca são vendidos, alugados ou usados para publicidade."
+      }
+    ],
+    "siteTitle": "Este site",
+    "siteBody": "O site do WardYou não usa cookies, anúncios nem ferramentas de análise ou rastreamento, por isso não há aviso de cookies. As fontes são servidas pelo próprio site. O formulário de contato envia apenas o que você escreve, para responder à sua mensagem.",
+    "reportTitle": "Encontrou uma falha de segurança?",
+    "reportBody": "Escreva para {email} com o assunto “Segurança”. Agradecemos quem nos avisa com responsabilidade, antes de divulgar.",
+    "linksTitle": "Documentos"
+  },
+  "contact": {
+    "title": "Contato e suporte — WardYou",
+    "description": "Fale com o WardYou: dúvidas, suporte, privacidade e LGPD, imprensa e parcerias.",
+    "eyebrow": "Contato",
+    "heading": "Fale com a gente",
+    "lead": "Dúvida, problema no app, pedido sobre seus dados ou proposta de parceria — escreva e respondemos por e-mail.",
+    "form": {
+      "name": "Nome",
+      "email": "E-mail",
+      "topic": "Assunto",
+      "topicPlaceholder": "Escolha um assunto",
+      "topics": {
+        "question": "Dúvida",
+        "support": "Suporte",
+        "privacy": "Privacidade e LGPD",
+        "press": "Imprensa",
+        "partnership": "Parcerias"
+      },
+      "message": "Mensagem",
+      "messageHint": "Mínimo de 10 caracteres. Não envie senhas.",
+      "honeypot": "Deixe este campo em branco",
+      "consent": "Concordo que o WardYou use estes dados para responder à minha mensagem, conforme a [Política de Privacidade](page:privacy).",
+      "submit": "Enviar mensagem",
+      "sending": "Enviando…",
+      "success": "Mensagem recebida. Vamos responder no e-mail que você informou.",
+      "error": "Não foi possível enviar agora. Tente de novo em instantes ou escreva para {email}.",
+      "rateLimited": "Muitas mensagens em pouco tempo. Aguarde alguns minutos ou escreva para {email}.",
+      "invalid": "Confira os campos destacados.",
+      "required": "obrigatório"
+    },
+    "asideTitle": "Outros caminhos",
+    "asideSupport": "Problema com o app? Diga qual é o seu celular, a versão do Android e o que aconteceu.",
+    "asidePrivacy": "Pedidos sobre seus dados (acesso, correção, exclusão) — escolha o assunto “Privacidade e LGPD”.",
+    "asideDelete": "Quer excluir a sua conta? Use a página [Excluir conta](page:deleteAccount).",
+    "asideEmergency": "O WardYou não atende emergências. Em perigo, ligue 190 (Polícia) ou 192 (SAMU)."
+  },
+  "deleteAccount": {
+    "title": "Excluir conta e dados — WardYou",
+    "description": "Como excluir a sua conta do WardYou pelo app ou pelo site, quais dados são apagados, o que pode ser mantido e em quanto tempo.",
+    "eyebrow": "Excluir conta",
+    "heading": "Como excluir a sua conta do WardYou",
+    "lead": "Você pode pedir a exclusão da sua conta e dos seus dados a qualquer momento — pelo app ou por esta página.",
+    "appTitle": "Pelo app",
+    "appSteps": [
+      "Abra o WardYou e entre na sua conta.",
+      "Toque em Ajustes → Privacidade e dados.",
+      "Toque em “Solicitar exclusão da conta” e confirme."
+    ],
+    "appNote": "O pedido fica registrado e é processado pela nossa equipe.",
+    "webTitle": "Pelo site",
+    "webLead": "Sem acesso ao app? Preencha o formulário com o e-mail da conta. Antes de excluir, confirmamos o pedido por esse e-mail — assim ninguém apaga a sua conta no seu lugar.",
+    "form": {
+      "name": "Nome",
+      "email": "E-mail da conta WardYou",
+      "details": "Algo que devemos saber? (opcional)",
+      "confirm": "Entendo que a exclusão é definitiva e que meus dados não poderão ser recuperados.",
+      "submit": "Pedir a exclusão da conta",
+      "messagePrefix": "Pedido de EXCLUSÃO DE CONTA feito pelo site (wardyou.com/excluir-conta).",
+      "privacyNote": "Usamos estes dados só para confirmar e processar o seu pedido, conforme a [Política de Privacidade](page:privacy)."
+    },
+    "deletedTitle": "O que é apagado",
+    "deleted": [
+      "Dados da conta: nome, e-mail, telefone, foto e senha (o hash).",
+      "Aparelhos cadastrados e os identificadores de notificação.",
+      "Histórico de localização e as posições enviadas em trajetos e no SOS.",
+      "Eventos de SOS que você acionou.",
+      "Vínculos com famílias e consentimentos concedidos.",
+      "Configurações de controle parental, dados de uso do aparelho e tarefas, se a conta for de uma criança.",
+      "Medicamentos, lembretes e check-ins, se a conta for de um idoso."
+    ],
+    "keptTitle": "O que pode ser mantido",
+    "kept": [
+      "Registros de acesso ao aplicativo, pelo prazo de 6 meses exigido pelo Marco Civil da Internet (Lei 12.965/2014, art. 15).",
+      "Dados que precisamos guardar para cumprir obrigação legal ou para nos defender em processo, apenas pelo tempo necessário."
+    ],
+    "deadlineTitle": "Prazo",
+    "deadline": "Depois que você confirma o pedido, a exclusão é concluída em até {days} dias. Avisamos por e-mail quando terminar.",
+    "familyTitle": "E a minha família?",
+    "family": "Cada pessoa tem a própria conta. Excluir a sua não apaga as contas dos outros membros — mas eles deixam de ver a sua posição e de receber os seus alertas. Se você é responsável por uma criança, combine antes quem vai continuar cuidando da proteção dela.",
+    "uninstallNote": "Desinstalar o app não exclui a conta. Para apagar os dados, faça o pedido."
+  },
+  "legal": {
+    "officialPt": "A versão oficial deste documento está em português e, por enquanto, só existe nesse idioma.",
+    "draftWarning": "Rascunho em revisão jurídica — não publicado. Este texto ainda vai mudar antes do lançamento.",
+    "privacyTitle": "Política de Privacidade — WardYou",
+    "privacyDescription": "Política de Privacidade do WardYou: quais dados tratamos, por quê, com quem compartilhamos e como exercer seus direitos pela LGPD.",
+    "termsTitle": "Termos de Uso — WardYou",
+    "termsDescription": "Termos de Uso do WardYou.",
+    "childrenTitle": "Aviso para crianças e adolescentes — WardYou",
+    "childrenDescription": "Em linguagem simples: o que o WardYou faz no celular de uma criança ou adolescente, o que o responsável vê e o que não vê."
+  },
+  "notFound": {
+    "title": "Página não encontrada — WardYou",
+    "heading": "Não encontramos esta página",
+    "body": "O endereço pode ter mudado ou não existir mais.",
+    "home": "Ir para a página inicial"
+  },
+  "join": {
+    "title": "Convite para o WardYou",
+    "heading": "Você recebeu um convite para o WardYou",
+    "body": "Abra o convite no app para entrar na família ou no trajeto.",
+    "codeLabel": "Código do convite",
+    "open": "Abrir no app",
+    "noApp": "Ainda não tem o app? Instale o WardYou e, depois de criar a conta, use o código acima."
+  }
+}

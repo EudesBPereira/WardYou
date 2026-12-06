@@ -1,0 +1,39 @@
+{
+  "_comment": "Configuracao UNICA do site. Variaveis de ambiente no build sobrescrevem: SITE_URL, API_BASE, PLAY_STORE_URL, PLAY_STORE_STATUS, CONTACT_EMAIL. Ver README.md.",
+  "siteUrl": "https://wardyou.com",
+  "apiBase": "https://wardyou-qa-api.orangesand-7bad7871.westus3.azurecontainerapps.io",
+  "playStore": {
+    "_comment": "status: 'soon' (app ainda nao publicado: o botao mostra 'Em breve no Google Play' e nao e clicavel) ou 'live' (vira link 'Baixar no Google Play').",
+    "status": "soon",
+    "url": "https://play.google.com/store/apps/details?id=com.wardyou.app"
+  },
+  "contactEmail": "contato@wardyou.com",
+  "accountDeletionDays": 30,
+  "company": {
+    "_comment": "Preencher antes de publicar (aparece no rodape quando preenchido). Nada e inventado aqui.",
+    "legalName": "",
+    "cnpj": "",
+    "address": ""
+  },
+  "legalSources": {
+    "privacy": [
+      "docs/legal/politica-de-privacidade.md",
+      "docs/PRIVACY.md"
+    ],
+    "terms": [
+      "docs/legal/termos-de-uso.md",
+      "docs/TERMS.md"
+    ],
+    "children": [
+      "docs/legal/aviso-crianca.md"
+    ]
+  },
+  "deepLinksDir": "docs/deeplinks/.well-known",
+  "languages": [
+    "pt",
+    "en",
+    "es",
+    "fr"
+  ],
+  "defaultLanguage": "pt"
+}
