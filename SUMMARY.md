@@ -47,6 +47,21 @@ Android, site). **Plano consolidado e ordem de ataque: [docs/launch/00-PLANO-DE-
     eb2b48c0` (cleartext **só** para localhost + `adb reverse tcp:3000 tcp:3000`). `ship.ps1` e
     `build-aab.ps1` **recusam** rodar com o `android/` nesse estado — rodar prebuild sem
     `WARDYOU_LOCAL_API` antes.
+- **Rodada "estado da arte" (mesmo dia, `2c0c27f`..`82f325a`)**, cada item com e2e/teste:
+  - JWT: `fast-jwt` **pulava** `allowedIss`/`allowedAud` com o claim ausente → `requiredClaims`
+    (sub/iss/aud/exp). `/ready` (SELECT 1) virou a sonda Readiness do bicep de produção.
+  - Socket.IO cai no `exp` do token; o app reconecta com token novo (antes a reconexão reenviava o
+    token vencido).
+  - Aceite da divulgação em destaque registrado no servidor (`user_consents` tipo 13,
+    `PermissionDisclosure`) — prova do consentimento que sobrevive à desinstalação.
+  - **Privacidade:** o toggle "Nível de bateria" não controlava nada (bateria ia para a família com ele
+    desligado). Bateria agora segue o portão da localização; toggle removido.
+  - Permissões: o app não confia mais no `canAskAgain` do Expo (mentia após diálogo fechado/reinstalação
+    → "negada" sem nunca ter perguntado). Ver `lib/permissionAsk.ts`.
+  - Home declara a **hibernação** do Android ("pausar se não for usado"): app parado não recebe FCM.
+  - **Novos:** aviso ao responsável quando a criança instala app novo (não no 1º relatório);
+    **push** de chegada/saída de zona (antes só realtime = só com app aberto), com histerese na borda.
+  - Plurais reais nos 4 idiomas ("item(s)" etc.); campo de senha com rótulo para leitor de tela.
 - **Correções ao que este arquivo dizia:** o CVE do `fast-jwt` **não** está corrigido (6.2.4 instalado,
   ver 05 B-4); o rastreamento fora de viagem **já existe** (`presenceLocationTracking`, `c31bde5`).
 - **Site** em `apps/website` (`npm run dev` → :8080). Não publicado; legais com faixa de rascunho.
