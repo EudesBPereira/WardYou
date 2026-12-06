@@ -6,6 +6,8 @@
 //   E2E_BASE=http://127.0.0.1:3000 node scripts/e2e-launch.mjs
 //
 // Usuarios com e-mail wardyou-e2e-launch-*@test.local (cleanup-e2e-users.mjs).
+import { io } from "socket.io-client";
+
 const BASE = process.env.E2E_BASE ?? "http://127.0.0.1:3000";
 const STAMP = Date.now();
 const PASSWORD = "E2e!Launch12345";
@@ -166,6 +168,27 @@ check("accept generico NAO grava divulgacao (revogaria os outros kinds)", dGener
 // --- 7. hasPassword em /profile/me
 const me = await api("/api/v1/profile/me", { token: solo.token });
 check("/profile/me traz hasPassword=true para conta com senha", me.json?.hasPassword === true);
+
+// --- 7b. App novo no aparelho da crianca avisa o responsavel (mas nao no 1o relatorio)
+const adminSock = io(BASE, { path: "/realtime", auth: { token: admin.token }, transports: ["websocket"], reconnection: false });
+await new Promise((res) => { adminSock.on("connect", res); setTimeout(res, 10000); });
+const discovered = [];
+adminSock.on("ChildAppsDiscovered", (p) => discovered.push(p));
+const myApps = (apps) => api("/api/v1/parental/my-apps", { method: "POST", token: child.token, body: { apps } });
+const first = await myApps([{ packageName: "com.e2e.alpha", label: "Alpha" }, { packageName: "com.e2e.beta", label: "Beta" }]);
+await new Promise((r) => setTimeout(r, 1200));
+check("1o relatorio de apps (o celular inteiro) NAO avisa", first.json?.added === 2 && discovered.length === 0, `added=${first.json?.added} eventos=${discovered.length}`);
+const again = await myApps([{ packageName: "com.e2e.alpha", label: "Alpha" }, { packageName: "com.e2e.beta", label: "Beta" }]);
+await new Promise((r) => setTimeout(r, 800));
+check("relatorio repetido (nada novo) NAO avisa", again.json?.added === 0 && discovered.length === 0);
+await myApps([{ packageName: "com.e2e.alpha", label: "Alpha" }, { packageName: "com.e2e.beta", label: "Beta" }, { packageName: "com.e2e.gamma", label: "Gamma" }]);
+await new Promise((r) => setTimeout(r, 1200));
+check(
+  "app novo depois do 1o relatorio avisa o responsavel",
+  discovered.length === 1 && discovered[0].childUserId === child.userId && discovered[0].count === 1,
+  JSON.stringify(discovered),
+);
+adminSock.close();
 
 // --- 8. Exclusao da conta da CRIANCA pelo responsavel (K4)
 const byAdult = await api(`/api/v1/privacy/account/${child.userId}`, { method: "DELETE", token: adult.token });

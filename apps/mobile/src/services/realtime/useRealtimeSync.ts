@@ -40,6 +40,9 @@ export function useRealtimeSync() {
       // The child device's AccessibilityService flipped off (tamper/OEM kill) —
       // guardian's child detail shows the protection state from these queries.
       ChildProtectionChanged: () => invalidate([["parental", "children"]]),
+      // A crianca instalou app(s) novo(s): a lista de apps do responsavel ja
+      // mostra a regra nova (o push e o alerta).
+      ChildAppsDiscovered: () => invalidate([["parental", "children"], ["parental", "apps"]]),
       // Children get their day budget refreshed the moment a guardian decides.
       ExtraTimeDecided: () => invalidate([["parental", "extra-time", "pending"], ["parental", "my-status"]]),
       // A guardian just created a task — the child's task list refreshes live.

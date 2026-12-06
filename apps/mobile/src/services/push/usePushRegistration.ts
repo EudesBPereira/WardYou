@@ -40,6 +40,10 @@ function handleNotificationData(data: Record<string, unknown> | undefined) {
     )
       router.navigate("/(tabs)" as never);
     else if (type === "task-created") router.navigate("/tasks" as never);
+    // App novo no aparelho da crianca: direto para a lista de apps dela, onde
+    // o responsavel libera ou mantem bloqueado.
+    else if (type === "new-app" && typeof data?.childUserId === "string")
+      router.navigate(`/parental/${data.childUserId}/apps` as never);
     else if (type === "extra-time-decided" || type === "task-reviewed") router.navigate("/(tabs)" as never);
   } catch {
     /* navigation best-effort */

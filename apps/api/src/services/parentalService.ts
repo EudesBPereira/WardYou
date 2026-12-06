@@ -6,6 +6,7 @@ import { emitToUser, emitToUsers } from "../realtime.js";
 import { pushToUser, pushToUsers } from "./pushService.js";
 import { writeAudit, AUDIT_ACTION } from "./auditService.js";
 import { localParts } from "../lib/localTime.js";
+import { buildNewAppAlert } from "../lib/newAppAlert.js";
 import {
   detectProtectionDrops,
   isQuietHour,
@@ -1058,8 +1059,13 @@ export async function reportInstalledApps(userId: string, apps: { packageName: s
   }
   const existing = await prisma.app_rules.findMany({
     where: { ChildDevicePolicyId: policy.Id },
-    select: { AppPackageName: true },
+    select: { AppPackageName: true, UpdatedByUserId: true },
   });
+  // Ja houve relatorio deste aparelho? As regras que ELE cria levam o id da
+  // crianca em UpdatedByUserId; as do responsavel, o do responsavel. Sem
+  // nenhuma da crianca, este e o primeiro relatorio: traz o celular inteiro e
+  // nao e "instalou agora".
+  const reportedBefore = existing.some((e) => e.UpdatedByUserId === userId);
   const known = new Set(existing.map((e) => e.AppPackageName.toLowerCase()));
   const now = new Date();
   const toCreate: {
@@ -1095,7 +1101,24 @@ export async function reportInstalledApps(userId: string, apps: { packageName: s
     });
   }
   if (toCreate.length > 0) await prisma.app_rules.createMany({ data: toCreate });
+  if (toCreate.length > 0 && reportedBefore) {
+    void notifyNewApps(userId, toCreate.map((r) => r.AppDisplayName));
+  }
   return { added: toCreate.length };
+}
+
+/** Avisa os responsaveis de app novo no aparelho da crianca. Best-effort. */
+async function notifyNewApps(childUserId: string, labels: string[]): Promise<void> {
+  try {
+    const tutors = await activeChildTutors(childUserId);
+    if (tutors.length === 0) return;
+    const alert = buildNewAppAlert(await displayName(childUserId), labels);
+    if (!alert) return;
+    emitToUsers(tutors, "ChildAppsDiscovered", { childUserId, count: labels.length });
+    pushToUsers(tutors, { ...alert, data: { type: "new-app", childUserId } });
+  } catch (err) {
+    console.error("[parental] falha ao avisar app novo", err instanceof Error ? err.message : err);
+  }
 }
 
 // ── Extra time ──────────────────────────────────────────────────────────
