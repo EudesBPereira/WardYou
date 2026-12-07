@@ -11,7 +11,7 @@
   <string name="app_block_overlay_sent">¡Solicitud enviada! ✓</string>
   <string name="app_block_overlay_close">Cerrar</string>
   <string name="app_block_overlay_min">min</string>
-  <string name="app_block_admin_label">Protección contra desinstalación</string>
+  <string name="app_block_admin_label">Protección de WardYou</string>
   <string name="app_block_admin_description">Impide que WardYou sea desinstalado o desactivado sin que los responsables lo sepan. No borra datos ni controla contraseñas.</string>
   <string name="app_block_admin_disable_warning">Si lo desactivas, la protección de WardYou podrá eliminarse de este dispositivo y tus responsables serán avisados.</string>
   <string name="app_block_siren_channel">Alarma antirrobo</string>

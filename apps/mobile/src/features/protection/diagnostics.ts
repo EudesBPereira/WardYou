@@ -59,6 +59,7 @@ export type IdProblema =
    *  nao acorda (AppBlockAntifurtoService.wakeAppForSos) e o SOS automatico
    *  NAO sai. */
   | "antifurtoSos"
+  | "antifurtoScreen"
   /** Modo Guarda armado num aparelho sem PIN/senha/padrao: lockNow() "trava"
    *  uma tela que destrava com um deslize -- a promessa do aparelho travado
    *  nao existe. */
@@ -290,11 +291,18 @@ export async function diagnosticar({
         problemas.push({ id: "antifurtoInsecure", severidade: "critica", resolver: abrirAjustesSeguranca });
       }
       // `degrada`: trava e sirene seguem funcionando (nada antes de
-      // wakeAppForSos depende disso); o que se perde e o alerta a familia
-      // quando o app esta fechado.
+      // wakeAppForSos depende disso).
+      //
+      // Desde 2026-12-06 o proprio servico nativo manda o SOS (token restrito,
+      // ver features/sos/antifurtoRemote.ts). Entao medir o RESULTADO: com o
+      // token valido no nativo, o alerta a familia sai mesmo sem tela cheia --
+      // o que se perde e so a tela do alarme por cima do bloqueio (para
+      // cancelar um alarme falso e preciso abrir o app). O aviso antigo
+      // ("sua familia NAO recebe") passou a mentir nesse caso, visto no
+      // aparelho. Sem token E sem tela cheia, ele continua verdadeiro.
       if (!AppBlock.canUseFullScreenIntent()) {
         problemas.push({
-          id: "antifurtoSos",
+          id: AppBlock.hasAntifurtoRemote() ? "antifurtoScreen" : "antifurtoSos",
           severidade: "degrada",
           resolver: AppBlock.requestFullScreenIntentPermission,
         });

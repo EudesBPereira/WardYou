@@ -1490,6 +1490,11 @@
         "body": "Sans « Alarmes et rappels », si le système arrête le Mode Garde il ne revient pas tout seul — le téléphone reste sans protection jusqu’à ce que vous rouvriez l’app.",
         "oemHint": ""
       },
+      "antifurtoScreen": {
+        "title": "L’écran de l’alarme ne s’affiche pas sur le verrouillage",
+        "body": "Si le Mode Garde se déclenche, la sirène retentit, l’écran se verrouille et votre famille reçoit l’alerte, mais l’écran pour annuler une fausse alarme ne s’affiche pas : ouvrez l’app pour annuler. Autorisez les notifications plein écran pour WardYou.",
+        "oemHint": ""
+      },
       "antifurtoSos": {
         "title": "L’alerte automatique antivol ne partira pas",
         "body": "Si le Mode Garde se déclenche app fermée, l’écran se verrouille et la sirène retentit, mais votre famille ne reçoit PAS l’alerte. Autorisez les notifications plein écran pour WardYou.",
