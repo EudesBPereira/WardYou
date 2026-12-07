@@ -78,6 +78,11 @@ Android, site). **Plano consolidado e ordem de ataque: [docs/launch/00-PLANO-DE-
     máximo para sempre), 30 s sem re-disparo, heartbeat do sensor.
   - **Termos §10 reescrita** conforme o comportamento real (dizia que a trava dependia da
     acessibilidade); nota de limites na tela de SOS (CDC art. 6, III/31), 4 idiomas.
+  - **Autostart da Xiaomi desligado = Modo Guarda MORTO após atualizar/reiniciar** (medido:
+    `process is not permitted to auto start` para `MY_PACKAGE_REPLACED`). App lê a AppOp 10008
+    (`autostartState`) e a home declara (`autostart`, crítica com Modo Guarda/criança). Validado:
+    com o autostart ligado, após reinstalar o detector voltou sozinho em 0,5 s, sem abrir o app.
+  - Atualizar o app **resetou a permissão de tela cheia** (Android 14/HyperOS): o item da home volta.
   - O `eb2b48c0` **não tem acelerômetro wake-up** → caminho com wakelock parcial (bateria alta).
   - **ABERTO:** calibrar o modelo de detecção com corrida/mesa/controles (só 1 arranque medido:
     picos 2.90/3.07/3.79G disparou; antes um pico isolado de 3.98G foi descartado pela confirmação
