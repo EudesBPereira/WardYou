@@ -94,6 +94,9 @@ export type IdProblema =
    *  perfil -- o responsavel que so abre o app quando algo acontece e o caso
    *  tipico. `degrada`: hoje funciona; o risco e o futuro silencioso. */
   | "hibernation"
+  /** Autostart da Xiaomi desligado (lido da AppOp 10008): apos atualizar ou
+   *  reiniciar, o sistema nao deixa o app voltar sozinho. */
+  | "autostart"
   | "overlay"
   | "exactAlarm"
   | "deviceAdmin"
@@ -341,6 +344,21 @@ export async function diagnosticar({
         // matador de tarefas da OEM derruba justamente quem deveria vigiar.
         severidade: emViagem || antifurtoArmado ? "critica" : "degrada",
         resolver: AppBlock.requestIgnoreBatteryOptimizations,
+      });
+    }
+    // Autostart da MIUI/HyperOS desligado: o sistema RECUSA relancar o app
+    // depois de uma atualizacao (MY_PACKAGE_REPLACED), de um reboot
+    // (BOOT_COMPLETED) e no alarme do watchdog. Medido em 2026-12-06: apos
+    // atualizar o app, o detector do Modo Guarda nao voltou -- "process is not
+    // permitted to auto start". So entra quando a leitura e CERTA ("denied");
+    // "unknown" (outra marca, leitura barrada) nao vira aviso.
+    // `critica` onde algo precisa rodar sozinho (Modo Guarda, crianca): a
+    // protecao morre na proxima atualizacao automatica, sem ninguem saber.
+    if (AppBlock.autostartState() === "denied") {
+      problemas.push({
+        id: "autostart",
+        severidade: antifurtoArmado || modoCrianca ? "critica" : "degrada",
+        resolver: AppBlock.openAutostartSettings,
       });
     }
     if (!AppBlock.isExemptFromHibernation()) {

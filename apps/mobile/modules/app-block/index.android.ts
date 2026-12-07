@@ -101,6 +101,7 @@ interface AppBlockNativeModule {
   requestIgnoreBatteryOptimizations(): void;
   isAggressiveOem(): boolean;
   openAutostartSettings(): void;
+  autostartState?(): string;
   openAppSettings(): void;
   openLocationSettings(): void;
   drainPendingRequestsJson(): string;
@@ -535,6 +536,18 @@ export function isAggressiveOem(): boolean {
 }
 
 /** Jumps to the OEM autostart manager (MIUI Security app etc.) when present. */
+/** Autostart da MIUI/HyperOS. "unknown" fora da Xiaomi, em APK antigo ou se
+ *  o sistema barrar a leitura -- quem chama NAO deve tratar "unknown" como
+ *  problema. */
+export function autostartState(): "allowed" | "denied" | "unknown" {
+  try {
+    const v = nativeModule?.autostartState?.();
+    return v === "allowed" || v === "denied" ? v : "unknown";
+  } catch {
+    return "unknown";
+  }
+}
+
 export function openAutostartSettings(): void {
   try {
     nativeModule?.openAutostartSettings();

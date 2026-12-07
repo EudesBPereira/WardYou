@@ -1445,6 +1445,11 @@
         "body": "Le système peut arrêter la protection en arrière-plan pour économiser la batterie.",
         "oemHint": "Choisissez « Sans restriction » sur l'écran qui s'ouvre"
       },
+      "autostart": {
+        "title": "Xiaomi n’autorise pas WardYou à redémarrer seul",
+        "body": "Après une mise à jour de l’app ou un redémarrage du téléphone, la protection (y compris le Mode Garde) reste coupée jusqu’à ce que vous ouvriez WardYou.",
+        "oemHint": "Activez « Démarrage automatique » pour WardYou"
+      },
       "hibernation": {
         "title": "Android peut mettre WardYou en pause",
         "body": "Si l'app n'est pas ouverte pendant quelques mois, Android lui retire ses autorisations et les alertes SOS n'arrivent plus.",

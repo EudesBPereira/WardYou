@@ -1445,6 +1445,11 @@
         "body": "The system may kill background protection to save battery.",
         "oemHint": "Choose “Unrestricted” (or “No restrictions”) on the screen that opens"
       },
+      "autostart": {
+        "title": "Xiaomi won't let WardYou restart on its own",
+        "body": "After an app update or a phone restart, protection (including Guard Mode) stays off until you open WardYou.",
+        "oemHint": "Turn on “Autostart” for WardYou"
+      },
       "hibernation": {
         "title": "Android may pause WardYou",
         "body": "If the app goes a few months without being opened, Android removes its permissions and SOS alerts stop arriving.",

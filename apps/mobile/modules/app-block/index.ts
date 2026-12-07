@@ -199,6 +199,10 @@ export function subscribeAppBlockPoke(_listener: () => void): () => void {
   return () => {};
 }
 
+export function autostartState(): "allowed" | "denied" | "unknown" {
+  return "unknown";
+}
+
 export function openAutostartSettings(): void {
   // no-op
 }

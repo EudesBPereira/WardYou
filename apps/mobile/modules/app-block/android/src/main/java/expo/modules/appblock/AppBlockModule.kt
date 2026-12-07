@@ -427,6 +427,41 @@ class AppBlockModule : Module() {
         .any { brand.contains(it) || manufacturer.contains(it) }
     }
 
+    // Autostart da MIUI/HyperOS: "allowed" | "denied" | "unknown".
+    //
+    // Medido em 2026-12-06 (Android 14, HyperOS 2.0): com o autostart
+    // desligado o sistema RECUSA relancar o app para MY_PACKAGE_REPLACED
+    // ("process is not permitted to auto start") -- e o mesmo vale para
+    // BOOT_COMPLETED e para o alarme do watchdog. Depois de uma atualizacao
+    // automatica da Play ou de um reboot, o Modo Guarda e o enforcement da
+    // crianca ficavam MORTOS, com o toggle dizendo "armado".
+    //
+    // Nao ha API publica, mas a MIUI guarda isso como a AppOp 10008
+    // (`appops get <pkg>` mostra "MIUIOP(10008): ignore"). Leitura por
+    // reflexao de AppOpsManager.checkOpNoThrow(int, int, String); se o sistema
+    // barrar a reflexao, "unknown" -- nunca chutar "allowed".
+    Function("autostartState") {
+      val context = appContext.reactContext ?: return@Function "unknown"
+      val brand = ((Build.BRAND ?: "") + " " + (Build.MANUFACTURER ?: "")).lowercase()
+      if (listOf("xiaomi", "redmi", "poco").none { brand.contains(it) }) return@Function "unknown"
+      try {
+        val ops = context.getSystemService(Context.APP_OPS_SERVICE) as android.app.AppOpsManager
+        val m = android.app.AppOpsManager::class.java.getMethod(
+          "checkOpNoThrow",
+          Int::class.javaPrimitiveType,
+          Int::class.javaPrimitiveType,
+          String::class.java,
+        )
+        val mode = m.invoke(ops, 10008, android.os.Process.myUid(), context.packageName) as Int
+        val estado = if (mode == android.app.AppOpsManager.MODE_ALLOWED) "allowed" else "denied"
+        android.util.Log.i("wardyou-oem", "autostart MIUI op10008 mode=$mode -> $estado")
+        estado
+      } catch (e: Exception) {
+        android.util.Log.w("wardyou-oem", "autostart MIUI ilegivel: " + e.javaClass.simpleName)
+        "unknown"
+      }
+    }
+
     // Best-effort jump straight to the OEM's autostart manager (MIUI Security
     // Center etc.); falls back to the app's own settings page.
     Function("openAutostartSettings") {
