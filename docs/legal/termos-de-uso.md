@@ -157,8 +157,11 @@ colaborar com as autoridades nos termos da lei.
      de um bloqueio de tela (PIN, padrão ou biometria) configurado no Android;
    - o **aviso à família** depende de conexão com a internet, de você estar numa família no
      WardYou e das permissões do app;
+   - a **posição do aparelho depois do disparo**, com a tela travada, só é enviada se a localização
+     estiver permitida **o tempo todo**;
    - a **detecção com o app fechado** depende de o Android não restringir o app (economia de
-     bateria e personalizações de alguns fabricantes podem encerrá-lo).
+     bateria e personalizações de alguns fabricantes podem encerrá-lo; em alguns aparelhos, depois de uma
+     atualização do app ou de reiniciar o celular, ele só volta sozinho com o "início automático" ligado).
 4. **Limites do próprio Android.** O alarme toca em **volume alto**, no canal de alarme do
    aparelho, e reproduz uma mensagem de voz; ao parar, o volume de alarme volta ao que estava. O
    Android **não permite** impedir que o aparelho seja **desligado**, e alguns modos de silêncio
