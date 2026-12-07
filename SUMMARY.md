@@ -62,6 +62,31 @@ Android, site). **Plano consolidado e ordem de ataque: [docs/launch/00-PLANO-DE-
   - **Novos:** aviso ao responsável quando a criança instala app novo (não no 1º relatório);
     **push** de chegada/saída de zona (antes só realtime = só com app aberto), com histerese na borda.
   - Plurais reais nos 4 idiomas ("item(s)" etc.); campo de senha com rótulo para leitor de tela.
+- **ANTIFURTO — rodada de 2026-12-06 noite (`2ebdf2a`..`18ea3f5`), MEDIDO no `eb2b48c0`:**
+  - **Device Admin nunca ativava**: a tela do sistema fechava sozinha (`DeviceAdminAdd: Cannot start
+    ADD_DEVICE_ADMIN as a new task`) → o Modo Guarda NUNCA travava a tela num furto. Corrigido
+    (abre pela Activity, sem NEW_TASK); ativação validada no aparelho.
+  - **SOS nativo**: o próprio serviço chama `POST /sos/antifurto/trigger` com token restrito
+    (aud `WardYou.Antifurto`, 30 dias, entregue pelo JS em `features/sos/antifurtoRemote.ts`; o guard
+    normal o recusa). Antes o alerta só saía se o app acordasse. Medido: arranque real → TRIGGER →
+    **SOS 201 em 66 ms** → **tela TRAVADA via device-admin** (keyguard conferido) → posição a cada 20 s.
+    e2e `e2e-antifurto-native.mjs` 37/37.
+  - **Com a tela apagada a posição PARA** sem "localização o tempo todo" (medido: 0 em 67 s) → item
+    novo na home `antifurtoLocation`. O aviso "família NÃO recebe" deixou de ser verdade com o SOS
+    nativo → vira `antifurtoScreen` quando há token.
+  - Sirene: reinicia se o player cair, volume de alarme do dono restaurado ao parar (antes ficava no
+    máximo para sempre), 30 s sem re-disparo, heartbeat do sensor.
+  - **Termos §10 reescrita** conforme o comportamento real (dizia que a trava dependia da
+    acessibilidade); nota de limites na tela de SOS (CDC art. 6, III/31), 4 idiomas.
+  - O `eb2b48c0` **não tem acelerômetro wake-up** → caminho com wakelock parcial (bateria alta).
+  - **ABERTO:** calibrar o modelo de detecção com corrida/mesa/controles (só 1 arranque medido:
+    picos 2.90/3.07/3.79G disparou; antes um pico isolado de 3.98G foi descartado pela confirmação
+    3-em-500ms, que pode perder a corrida); modo "mesa/carregando"; cancelar na janela de 5 s sem
+    autenticação; `LOCKED_BOOT_COMPLETED`. A sirene força volume máximo: não testar com som perto do
+    fundador.
+  - Também nesta rodada: conta criada pelo **Google** agora aceita Termos+idade antes de entrar
+    (`/accept-terms`, `POST /consents/registration`); itens da home não cobram biometria na volta
+    dos Ajustes; a limpeza de e2e apagou a conta do aparelho (agora preserva `QA_*_EMAIL`).
 - **Correções ao que este arquivo dizia:** o CVE do `fast-jwt` **não** está corrigido (6.2.4 instalado,
   ver 05 B-4); o rastreamento fora de viagem **já existe** (`presenceLocationTracking`, `c31bde5`).
 - **Site** em `apps/website` (`npm run dev` → :8080). Não publicado; legais com faixa de rascunho.
