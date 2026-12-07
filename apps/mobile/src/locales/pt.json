@@ -1490,6 +1490,11 @@
         "body": "Sem \"Alarmes e lembretes\", se o sistema encerrar o Modo Guarda ele não volta sozinho — o telefone fica desprotegido até você reabrir o app.",
         "oemHint": ""
       },
+      "antifurtoLocation": {
+        "title": "Posição do aparelho levado não vai atualizar",
+        "body": "Se o Modo Guarda disparar, sua família recebe o alerta, mas com a tela travada a posição do aparelho só sai se a localização estiver permitida o tempo todo.",
+        "oemHint": "Escolha “Permitir o tempo todo”"
+      },
       "antifurtoScreen": {
         "title": "Tela do alarme não aparece sobre o bloqueio",
         "body": "Se o Modo Guarda disparar, a sirene toca, a tela trava e sua família recebe o alerta, mas a tela para cancelar um alarme falso não aparece: abra o app para cancelar. Permita as notificações em tela cheia para o WardYou.",

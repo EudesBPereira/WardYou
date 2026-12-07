@@ -1490,6 +1490,11 @@
         "body": "Sans « Alarmes et rappels », si le système arrête le Mode Garde il ne revient pas tout seul — le téléphone reste sans protection jusqu’à ce que vous rouvriez l’app.",
         "oemHint": ""
       },
+      "antifurtoLocation": {
+        "title": "La position du téléphone volé ne sera pas mise à jour",
+        "body": "Si le Mode Garde se déclenche, votre famille reçoit l’alerte, mais écran verrouillé la position du téléphone n’est envoyée que si la localisation est autorisée en permanence.",
+        "oemHint": "Choisissez « Toujours autoriser »"
+      },
       "antifurtoScreen": {
         "title": "L’écran de l’alarme ne s’affiche pas sur le verrouillage",
         "body": "Si le Mode Garde se déclenche, la sirène retentit, l’écran se verrouille et votre famille reçoit l’alerte, mais l’écran pour annuler une fausse alarme ne s’affiche pas : ouvrez l’app pour annuler. Autorisez les notifications plein écran pour WardYou.",

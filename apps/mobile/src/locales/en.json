@@ -1490,6 +1490,11 @@
         "body": "Without \"Alarms & reminders\", if the system stops Guard Mode it won't come back by itself — the phone stays unprotected until you reopen the app.",
         "oemHint": ""
       },
+      "antifurtoLocation": {
+        "title": "Stolen phone's location won't update",
+        "body": "If Guard Mode fires, your family gets the alert, but with the screen locked the phone's location is only sent if location is allowed all the time.",
+        "oemHint": "Choose “Allow all the time”"
+      },
       "antifurtoScreen": {
         "title": "Alarm screen won't show over the lock screen",
         "body": "If Guard Mode fires, the siren sounds, the screen locks and your family gets the alert, but the screen to cancel a false alarm won't appear: open the app to cancel. Allow full-screen notifications for WardYou.",

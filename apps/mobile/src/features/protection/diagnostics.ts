@@ -60,6 +60,7 @@ export type IdProblema =
    *  NAO sai. */
   | "antifurtoSos"
   | "antifurtoScreen"
+  | "antifurtoLocation"
   /** Modo Guarda armado num aparelho sem PIN/senha/padrao: lockNow() "trava"
    *  uma tela que destrava com um deslize -- a promessa do aparelho travado
    *  nao existe. */
@@ -184,6 +185,16 @@ export async function diagnosticar({
   // app aberto funciona; e o resto do dia que fica cego.
   if (!emViagem && modoCrianca && permissao === "whenInUse") {
     problemas.push({ id: "locationBackground", severidade: "degrada", resolver: pedirLocalizacaoSempre });
+  }
+  // MODO GUARDA no aparelho do adulto: depois do disparo o servico nativo
+  // manda a posicao do aparelho levado a cada 20s -- mas com a tela travada no
+  // bolso do ladrao o app esta em segundo plano, e o servico (specialUse) so
+  // recebe posicao com "o tempo todo". Visto no aparelho em 2026-12-06: as 3
+  // primeiras posicoes sairam porque o app estava aberto; o log nativo ja
+  // dizia "ACCESS_BACKGROUND_LOCATION nao concedida". Texto proprio: quem arma
+  // o Modo Guarda pode nem estar em viagem nem ter criancas.
+  if (!emViagem && !modoCrianca && antifurtoArmado && permissao === "whenInUse") {
+    problemas.push({ id: "antifurtoLocation", severidade: "degrada", resolver: pedirLocalizacaoSempre });
   }
   // A tarefa esta rodando MESMO? So faz sentido perguntar quando ha viagem
   // ativa e quando ha permissao para ela rodar -- sem permissao/GPS o aviso

@@ -1490,6 +1490,11 @@
         "body": "Sin \"Alarmas y recordatorios\", si el sistema detiene el Modo Guardia no vuelve por sí solo — el teléfono queda desprotegido hasta que vuelvas a abrir la app.",
         "oemHint": ""
       },
+      "antifurtoLocation": {
+        "title": "La ubicación del teléfono robado no se actualizará",
+        "body": "Si el Modo Guardia se activa, tu familia recibe la alerta, pero con la pantalla bloqueada la ubicación del teléfono solo se envía si la ubicación está permitida todo el tiempo.",
+        "oemHint": "Elige “Permitir todo el tiempo”"
+      },
       "antifurtoScreen": {
         "title": "La pantalla de la alarma no aparece sobre el bloqueo",
         "body": "Si el Modo Guardia se activa, la sirena suena, la pantalla se bloquea y tu familia recibe la alerta, pero la pantalla para cancelar una falsa alarma no aparece: abre la app para cancelar. Permite las notificaciones a pantalla completa para WardYou.",
