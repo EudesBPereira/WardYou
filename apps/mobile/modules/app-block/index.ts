@@ -88,6 +88,11 @@ export function startSirenDelayed(_delayMs: number): boolean {
   return false;
 }
 
+export type SirenTestResult = "playing" | "silenced" | "busy" | "failed" | "unsupported";
+export function testSiren(_durationMs: number, _volumeFraction: number): SirenTestResult {
+  return "unsupported";
+}
+
 export function stopSiren(): void {
   // no-op
 }

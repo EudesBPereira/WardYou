@@ -563,7 +563,15 @@
     "confirmDisarm": "Autentícate para desarmar el Modo Guardia",
     "graceTitle": "Movimiento brusco detectado",
     "graceBody": "Si se te cayó o fue un error, desbloquea ahora para cancelar. Después de eso la alarma suena y la pantalla se bloquea.",
-    "graceCancel": "Falsa alarma — cancelar"
+    "graceCancel": "Falsa alarma — cancelar",
+    "testTitle": "Probar la sirena",
+    "testSubtitle": "Suena 3 segundos a volumen bajo. En un disparo real suena al volumen máximo.",
+    "testPlaying": "Sonando… (volumen bajo)",
+    "testSilencedTitle": "El teléfono está en silencio total",
+    "testSilencedBody": "En No molestar con silencio total, Android silencia incluso las alarmas: la sirena no se oiría durante un robo. Usa un modo No molestar que permita alarmas.",
+    "testFailedTitle": "La sirena no sonó",
+    "testFailedBody": "No se pudo reproducir el sonido en este teléfono. Cierra y vuelve a abrir la app e inténtalo de nuevo; si sigue fallando, contacta con soporte.",
+    "testBusy": "La sirena del Modo Guardia está activa ahora."
   },
   "settings": {
     "elderCare": "Cuidado de mayores",

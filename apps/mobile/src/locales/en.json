@@ -563,7 +563,15 @@
     "confirmDisarm": "Authenticate to disarm Guard Mode",
     "graceTitle": "Sudden movement detected",
     "graceBody": "If you just dropped it or it was a mistake, unlock now to cancel. After that the alarm fires and the screen locks.",
-    "graceCancel": "False alarm — cancel"
+    "graceCancel": "False alarm — cancel",
+    "testTitle": "Test the siren",
+    "testSubtitle": "Plays for 3 seconds at low volume. A real trigger plays at full volume.",
+    "testPlaying": "Playing… (low volume)",
+    "testSilencedTitle": "Your phone is in total silence",
+    "testSilencedBody": "In Do Not Disturb with total silence, Android mutes even alarms, so the siren would not be heard during a theft. Use a Do Not Disturb mode that allows alarms.",
+    "testFailedTitle": "The siren did not play",
+    "testFailedBody": "The sound could not be played on this phone. Close and reopen the app and try again; if it keeps failing, contact support.",
+    "testBusy": "The Guard Mode siren is active right now."
   },
   "settings": {
     "elderCare": "Elder care",

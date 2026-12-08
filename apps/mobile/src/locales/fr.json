@@ -563,7 +563,15 @@
     "confirmDisarm": "Authentifiez-vous pour désarmer le Mode Garde",
     "graceTitle": "Mouvement brusque détecté",
     "graceBody": "En cas de chute ou d’erreur, déverrouillez maintenant pour annuler. Ensuite l’alarme se déclenche et l’écran se verrouille.",
-    "graceCancel": "Fausse alerte — annuler"
+    "graceCancel": "Fausse alerte — annuler",
+    "testTitle": "Tester la sirène",
+    "testSubtitle": "Sonne 3 secondes à volume bas. Lors d’un vrai déclenchement, elle sonne au volume maximal.",
+    "testPlaying": "Lecture… (volume bas)",
+    "testSilencedTitle": "Le téléphone est en silence total",
+    "testSilencedBody": "En mode Ne pas déranger avec silence total, Android coupe même les alarmes : la sirène ne serait pas entendue lors d’un vol. Utilisez un mode Ne pas déranger qui autorise les alarmes.",
+    "testFailedTitle": "La sirène n’a pas sonné",
+    "testFailedBody": "Le son n’a pas pu être lu sur ce téléphone. Fermez puis rouvrez l’application et réessayez ; si le problème persiste, contactez l’assistance.",
+    "testBusy": "La sirène du Mode Garde est active en ce moment."
   },
   "settings": {
     "elderCare": "Aide aux aînés",

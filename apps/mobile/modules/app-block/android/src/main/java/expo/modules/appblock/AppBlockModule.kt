@@ -643,6 +643,13 @@ class AppBlockModule : Module() {
       if (context != null) AppBlockSirenService.stop(context)
     }
 
+    // Botao "Testar sirene": mesmo audio e mesmo STREAM_ALARM do disparo real,
+    // em volume reduzido e com fim automatico. Ver AppBlockSirenPlayer.startTest.
+    Function("testSiren") { durationMs: Int, volumeFraction: Double ->
+      val context = context() ?: return@Function "failed"
+      AppBlockSirenPlayer.startTest(context, durationMs.toLong(), volumeFraction.toFloat())
+    }
+
     Function("isSirenPlaying") {
       AppBlockSirenPlayer.isPlaying()
     }

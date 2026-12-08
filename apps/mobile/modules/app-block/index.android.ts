@@ -82,6 +82,7 @@ interface AppBlockNativeModule {
   startSirenDelayed?(delayMs: number): boolean;
   stopSiren?(): void;
   isSirenPlaying?(): boolean;
+  testSiren?(durationMs: number, volumeFraction: number): SirenTestResult;
   /** Added 2026-09-13 (Fase 2 nativa do antifurto — ver
    *  AppBlockAntifurtoService.kt). Ausente num APK anterior a essa data. */
   setAntifurtoArmed?(armed: boolean): void;
@@ -344,6 +345,23 @@ export function startSirenDelayed(delayMs: number): boolean {
   }
 }
 
+
+export type SirenTestResult = "playing" | "silenced" | "busy" | "failed" | "unsupported";
+
+/**
+ * Botao "Testar sirene": toca o MESMO audio no MESMO STREAM_ALARM do disparo
+ * real, mas em `volumeFraction` do maximo e por `durationMs` (fim automatico,
+ * volume do dono devolvido). "silenced" = tocou, mas o aparelho esta em
+ * silencio total (nem alarme se ouve). "busy" = a sirene real esta ativa.
+ * "unsupported" = APK anterior a esta funcao.
+ */
+export function testSiren(durationMs: number, volumeFraction: number): SirenTestResult {
+  try {
+    return nativeModule?.testSiren?.(durationMs, volumeFraction) ?? "unsupported";
+  } catch {
+    return "failed";
+  }
+}
 
 /** Stops the native siren and abandons its audio focus/foreground service.
  *  Safe to call even if the siren was never started. */

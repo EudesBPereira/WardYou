@@ -36,6 +36,10 @@ import { AntifurtoAlarmOverlay } from "@/features/sos/AntifurtoAlarmOverlay";
 // a posicao e um enriquecimento, o alerta e que e a obrigacao. Se o fix chegar
 // depois, fireSos o envia em seguida.
 const LOCATION_HEADSTART_MS = 2500;
+// Teste da sirene: 3s a 30% do volume de alarme. Baixo de proposito -- o
+// objetivo e provar que o som sai, nao assustar ninguem em casa.
+const SIREN_TEST_MS = 3000;
+const SIREN_TEST_VOLUME = 0.3;
 
 export default function SosScreen() {
   const { t } = useTranslation();
@@ -51,6 +55,21 @@ export default function SosScreen() {
 
   const { armed, soundEnabled, hydrated, setArmed, setSoundEnabled } = useAntifurtoStore();
   const [alarmActive, setAlarmActive] = useState(false);
+  // "Testar sirene": o dono precisa poder ouvir que o alarme funciona sem ter
+  // que simular um furto. Volume baixo e 3s; o caminho de audio e o real.
+  const [sirenTesting, setSirenTesting] = useState(false);
+  const handleSirenTest = () => {
+    if (sirenTesting) return;
+    const r = AppBlock.testSiren(SIREN_TEST_MS, SIREN_TEST_VOLUME);
+    if (r === "playing" || r === "silenced") {
+      setSirenTesting(true);
+      setTimeout(() => setSirenTesting(false), SIREN_TEST_MS);
+    }
+    if (r === "silenced") Alert.alert(t("antifurto.testSilencedTitle"), t("antifurto.testSilencedBody"));
+    else if (r === "busy") Alert.alert(t("antifurto.testBusy"));
+    else if (r === "failed" || r === "unsupported")
+      Alert.alert(t("antifurto.testFailedTitle"), t("antifurto.testFailedBody"));
+  };
   // Whether the alarm overlay still needs to fire the SOS itself: true when
   // rush-detection opened it (nothing has posted yet), false when the manual
   // hold button opened it (already posted — avoids a duplicate SOS event).
@@ -418,6 +437,18 @@ export default function SosScreen() {
                 />
               }
             />
+            {Platform.OS === "android" ? (
+              <>
+                <View className="h-px bg-border" />
+                <ListItem
+                  title={t("antifurto.testTitle")}
+                  subtitle={sirenTesting ? t("antifurto.testPlaying") : t("antifurto.testSubtitle")}
+                  icon="musical-notes"
+                  iconTone="warning"
+                  onPress={handleSirenTest}
+                />
+              </>
+            ) : null}
           </Card>
 
           {/* Armed but the screen lock can't fire: without the accessibility

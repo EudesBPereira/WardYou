@@ -168,7 +168,8 @@ colaborar com as autoridades nos termos da lei.
    total do sistema podem calar o alarme. Use com bom senso, respeite o sossego alheio e não o use
    para constranger terceiros.
 5. **O antifurto reduz o risco, mas não impede o furto** e não garante a recuperação do aparelho.
-   Confira de tempos em tempos, na tela inicial, se a proteção está completa.
+   Confira de tempos em tempos, na tela inicial, se a proteção está completa, e use o botão
+   **Testar sirene** (na tela do antifurto) para ouvir o alarme do seu aparelho, em volume baixo.
 6. **Em caso de furto ou roubo, procure a polícia.** Não tente recuperar o aparelho por conta
    própria.
 

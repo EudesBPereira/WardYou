@@ -563,7 +563,15 @@
     "confirmDisarm": "Autentique para desarmar o Modo Guarda",
     "graceTitle": "Movimento brusco detectado",
     "graceBody": "Se foi queda ou engano, desbloqueie agora para cancelar. Depois disso o alarme dispara e a tela trava.",
-    "graceCancel": "Alarme falso — cancelar"
+    "graceCancel": "Alarme falso — cancelar",
+    "testTitle": "Testar sirene",
+    "testSubtitle": "Toca 3 segundos em volume baixo. No disparo real ela toca no volume máximo.",
+    "testPlaying": "Tocando… (volume baixo)",
+    "testSilencedTitle": "O aparelho está em silêncio total",
+    "testSilencedBody": "No modo Não perturbe com silêncio total, o Android cala até os alarmes — a sirene não seria ouvida num furto. Use o Não perturbe que permite alarmes.",
+    "testFailedTitle": "A sirene não tocou",
+    "testFailedBody": "Não foi possível tocar o som neste aparelho. Feche e abra o app e tente de novo; se continuar, fale com o suporte.",
+    "testBusy": "A sirene do Modo Guarda está ativa agora."
   },
   "settings": {
     "elderCare": "Cuidado com idosos",

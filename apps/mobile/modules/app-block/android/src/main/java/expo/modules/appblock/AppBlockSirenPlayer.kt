@@ -142,6 +142,102 @@ object AppBlockSirenPlayer {
   /** Pending delayed start (see startDelayed), so stop() can cancel it. */
   private var pendingStart: Runnable? = null
 
+  // --- Teste da sirene (botao "Testar sirene", volume reduzido) ---
+  // Mesmo asset, mesmo STREAM_ALARM, mesmos atributos de audio do disparo real
+  // -- o que se testa e o caminho de verdade --, mas SEM o laco que forca o
+  // volume ao maximo e com fim automatico. O volume do dono e salvo e
+  // devolvido pelo mesmo mecanismo da sirene real (A5).
+  @Volatile
+  private var testMode = false
+  private val endTestRunnable = Runnable { endTest("tempo esgotado") }
+
+  /**
+   * Toca a sirene por `durationMs` em `volumeFraction` do maximo do
+   * STREAM_ALARM. Resultado (string, para o JS decidir o que dizer):
+   *  - "playing": tocando, volume aplicado.
+   *  - "silenced": tocando, mas o aparelho esta em silencio TOTAL
+   *    (interruption filter NONE) -- nesse modo nem alarme se ouve.
+   *  - "busy": sirene real tocando ou armada; o teste nao interfere.
+   *  - "failed": nao conseguiu tocar (log diz por que).
+   */
+  @Synchronized
+  fun startTest(context: Context, durationMs: Long, volumeFraction: Float): String {
+    val appContext = context.applicationContext
+    if (wanted || pendingStart != null) return "busy"
+    if (testMode) endTestLocked(restoreVolume = false)
+    lastContext = appContext
+    return try {
+      val am = appContext.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+        ?: return "failed"
+      val max = am.getStreamMaxVolume(AudioManager.STREAM_ALARM)
+      val atual = am.getStreamVolume(AudioManager.STREAM_ALARM)
+      AppBlockPrefs.saveSirenPrevVolumeIfAbsent(appContext, atual)
+      val alvo = Math.round(max * volumeFraction.coerceIn(0.05f, 1f)).coerceIn(1, max)
+      try {
+        am.setStreamVolume(AudioManager.STREAM_ALARM, alvo, 0)
+      } catch (e: Exception) {
+        Log.w(LOG_TAG, "teste: setStreamVolume recusado: " + e.javaClass.simpleName)
+      }
+      val attrs = AudioAttributes.Builder()
+        .setUsage(AudioAttributes.USAGE_ALARM)
+        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+        .build()
+      val resId = appContext.resources.getIdentifier("siren", "raw", appContext.packageName)
+      if (resId == 0) {
+        Log.e(LOG_TAG, "teste: recurso raw/siren AUSENTE deste APK")
+        restoreAlarmVolume()
+        return "failed"
+      }
+      val afd = appContext.resources.openRawResourceFd(resId) ?: run {
+        restoreAlarmVolume()
+        return "failed"
+      }
+      val player = MediaPlayer()
+      mediaPlayer = player
+      try {
+        player.setAudioAttributes(attrs)
+        player.setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
+      } finally {
+        afd.close()
+      }
+      player.isLooping = true
+      player.prepare()
+      player.start()
+      testMode = true
+      handler.postDelayed(endTestRunnable, durationMs.coerceIn(500L, 10_000L))
+      val lido = am.getStreamVolume(AudioManager.STREAM_ALARM)
+      val nm = appContext.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+      val mudo = nm?.currentInterruptionFilter == NotificationManager.INTERRUPTION_FILTER_NONE
+      Log.i(LOG_TAG, "teste da sirene TOCANDO volumeAlarme=$lido/$max (pedido $alvo) silencioTotal=$mudo duracaoMs=$durationMs")
+      if (mudo) "silenced" else "playing"
+    } catch (e: Exception) {
+      Log.e(LOG_TAG, "teste da sirene FALHOU: " + e.javaClass.simpleName)
+      endTestLocked(restoreVolume = true)
+      "failed"
+    }
+  }
+
+  @Synchronized
+  private fun endTest(motivo: String) {
+    if (!testMode) return
+    endTestLocked(restoreVolume = true)
+    Log.i(LOG_TAG, "teste da sirene encerrado ($motivo)")
+  }
+
+  /** Encerra o teste. `restoreVolume=false` quando a sirene REAL esta
+   *  assumindo: o volume original continua salvo em disco e sera devolvido
+   *  quando ela parar. */
+  private fun endTestLocked(restoreVolume: Boolean) {
+    handler.removeCallbacks(endTestRunnable)
+    testMode = false
+    mediaPlayer?.let {
+      try { it.stop() } catch (e: Exception) { /* ignore */ }
+      try { it.release() } catch (e: Exception) { /* ignore */ }
+    }
+    mediaPlayer = null
+    if (restoreVolume) restoreAlarmVolume()
+  }
+
   /**
    * Arms the siren to start after `delayMs` — the anti-theft grace window
    * ("false alarm? cancel") without which a dropped phone screams.
@@ -162,6 +258,9 @@ object AppBlockSirenPlayer {
   fun startDelayed(context: Context, delayMs: Long): Boolean {
     val appContext = context.applicationContext
     lastContext = appContext
+    // Um teste em andamento NAO pode fazer a sirene real achar que ja toca
+    // (playerIsPlaying) e ficar no volume reduzido: o disparo real assume.
+    if (testMode) endTestLocked(restoreVolume = false)
     if (playerIsPlaying()) return true
     cancelPendingStart()
     if (delayMs <= 0L) return start(appContext)
@@ -204,6 +303,7 @@ object AppBlockSirenPlayer {
   private fun startLocked(context: Context, restart: Boolean): Boolean {
     val appContext = context.applicationContext
     lastContext = appContext
+    if (testMode) endTestLocked(restoreVolume = false)
     if (playerIsPlaying()) return true
     stopInternal(restoreVolume = false)
     return try {
@@ -414,6 +514,8 @@ object AppBlockSirenPlayer {
     // sirene tocaria assim mesmo quando o prazo vencesse.
     cancelPendingStart()
     wanted = false
+    testMode = false
+    handler.removeCallbacks(endTestRunnable)
     handler.removeCallbacks(reassertVolume)
     mediaPlayer?.let {
       try {

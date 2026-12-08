@@ -23,6 +23,11 @@
 >    a tela do sistema fechava sozinha: `Cannot start ADD_DEVICE_ADMIN as a new task`).
 > 6. 30s sem re-disparo apos um disparo confirmado.
 >
+> **Testar sirene** (tela de SOS, 2026-12-07): `AppBlockSirenPlayer.startTest` toca o MESMO
+> asset no MESMO STREAM_ALARM, a 30% do maximo, por 3s, sem o laco de reassercao, e devolve o
+> volume do dono. Avisa se o aparelho esta em silencio total (filtro NONE cala ate alarme). Um
+> disparo real durante o teste assume (o teste nao pode deixar a sirene real no volume baixo).
+>
 > Limites comunicados ao usuario: Termos secao 10 e nota na tela de SOS (furto sem movimento
 > brusco pode nao disparar; o Android nao deixa impedir o desligamento; silencio total pode
 > calar o alarme). Logs: `adb logcat -s wardyou-antifurto`.
