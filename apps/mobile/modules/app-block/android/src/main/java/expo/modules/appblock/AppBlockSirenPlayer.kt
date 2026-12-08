@@ -93,6 +93,8 @@ object AppBlockSirenPlayer {
   /** Evita 3 logs/s se setStreamVolume ficar recusado no laco: uma linha por
    *  sequencia de falhas, e outra quando voltar a funcionar. */
   private var volumeFailLogged = false
+  private var reassertLogged = 0
+  private const val MAX_REASSERT_LOGS = 20
 
   private val reassertVolume = object : Runnable {
     override fun run() {
@@ -100,9 +102,17 @@ object AppBlockSirenPlayer {
       if (!wanted || context == null) return
       try {
         val am = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
-        if (am != null && am.getStreamVolume(AudioManager.STREAM_ALARM) < maxAlarmVolume) {
+        val atual = am?.getStreamVolume(AudioManager.STREAM_ALARM) ?: maxAlarmVolume
+        if (am != null && atual < maxAlarmVolume) {
           try {
             am.setStreamVolume(AudioManager.STREAM_ALARM, maxAlarmVolume, 0)
+            // Prova de que a defesa contra o volume-down funciona: sem esta
+            // linha o laco so aparecia no log quando FALHAVA. Teto por sirene
+            // para um ladrao martelando o botao nao inundar o log.
+            if (reassertLogged < MAX_REASSERT_LOGS) {
+              reassertLogged++
+              Log.i(LOG_TAG, "volume baixado para $atual/$maxAlarmVolume com a sirene tocando -- devolvido ao maximo")
+            }
             if (volumeFailLogged) {
               Log.i(LOG_TAG, "setStreamVolume voltou a funcionar no laco de reassercao")
               volumeFailLogged = false
@@ -290,6 +300,7 @@ object AppBlockSirenPlayer {
   @Synchronized
   fun start(context: Context): Boolean {
     // Um disparo novo comeca com o orcamento de reinicios zerado.
+    reassertLogged = 0
     restartTimes.clear()
     restartLimitLogged = false
     return startLocked(context, restart = false)

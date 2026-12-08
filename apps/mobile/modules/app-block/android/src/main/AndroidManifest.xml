@@ -82,6 +82,9 @@
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
   <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+  <!-- SOS nativo do antifurto: tenta de novo assim que a rede volta
+       (AppBlockAntifurtoRemote.registerNetworkCallback). Normal, sem prompt. -->
+  <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
   <!-- Modo Guarda fallback ONLY on devices without a wake-up accelerometer: a
        partial wakelock held while the detector is armed and released on disarm
        (AppBlockAntifurtoService). Normal permission, no prompt. -->

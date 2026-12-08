@@ -4,6 +4,8 @@ import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
 import android.location.Location
+import android.net.ConnectivityManager
+import android.net.Network
 import android.location.LocationListener
 import android.location.LocationManager
 import android.os.BatteryManager
@@ -50,14 +52,23 @@ class AppBlockAntifurtoRemote(private val context: Context) {
   companion object {
     private const val TAG = AppBlockAntifurtoService.LOG_TAG
     private const val HTTP_TIMEOUT_MS = 8_000
-    /** Instantes (desde o disparo) das tentativas do POST /trigger. */
+    /** Instantes (desde o disparo) das tentativas RAPIDAS do POST /trigger. */
     private val ATTEMPT_AT_MS = longArrayOf(0L, 3_000L, 10_000L, 30_000L)
+    /** Depois das rapidas, uma tentativa por minuto ate o fim da sessao (30 min).
+     *  Ate 2026-12-07 o SOS DESISTIA apos 40s: medido no aparelho, um disparo
+     *  sem rede (metro, garagem, ladrao que corta o dados) deixou a familia sem
+     *  aviso -- e o caminho JS tambem nao sai sem rede. */
+    private const val LATE_RETRY_MS = 60_000L
+    /** Rede voltou: espera um pouco (DNS/rota) e tenta ja, sem esperar o minuto. */
+    private const val NETWORK_BACK_DELAY_MS = 1_500L
     private const val MAX_FIX_AGE_MS = 5 * 60_000L
     private const val LOCATION_INTERVAL_MS = 20_000L
     private const val SESSION_MS = 30 * 60_000L
-    /** Wakelock so durante o POST /trigger (a CPU pode estar suspensa no caminho
-     *  wake-up do detector); expira sozinho, nunca fica preso. */
-    private const val TRIGGER_WAKELOCK_MS = 90_000L
+    /** Wakelock enquanto o SOS AINDA NAO SAIU (a CPU pode estar suspensa no
+     *  caminho wake-up do detector, e o Handler nao anda com a CPU dormindo).
+     *  Solto assim que o servidor confirma; o teto e a propria sessao. So existe
+     *  depois de um disparo, entao o custo de bateria e de um evento raro. */
+    private const val TRIGGER_WAKELOCK_MS = SESSION_MS
     private const val NO_FIX_WARN_MS = 90_000L
   }
 
@@ -77,6 +88,10 @@ class AppBlockAntifurtoRemote(private val context: Context) {
   private var pending: Location? = null
   private var sentCount = 0
   private var warnedNoPosition = false
+  private var attemptCount = 0
+  private var triggerAtMs = 0L
+  private var retryRunnable: Runnable? = null
+  private var netCallback: ConnectivityManager.NetworkCallback? = null
 
   @Synchronized
   fun start(atMs: Long) {
@@ -110,6 +125,9 @@ class AppBlockAntifurtoRemote(private val context: Context) {
     handler = Handler(t.looper)
     stopped = false
     acquireWakeLock()
+    attemptCount = 0
+    triggerAtMs = atMs
+    registerNetworkCallback()
     attemptTrigger(atMs, 0)
     // Teto da sessao inteira (posicao continua), contado do disparo.
     handler?.postDelayed({ endSession("janela de ${SESSION_MS / 60_000} min esgotada") }, SESSION_MS)
@@ -136,6 +154,8 @@ class AppBlockAntifurtoRemote(private val context: Context) {
   }
 
   private fun shutdown() {
+    unregisterNetworkCallback()
+    retryRunnable = null
     handler?.removeCallbacksAndMessages(null)
     removeListeners()
     releaseWakeLock()
@@ -150,7 +170,12 @@ class AppBlockAntifurtoRemote(private val context: Context) {
     val h = handler ?: return
     h.post {
       if (stopped) return@post
+      // Ja enviado (um retry agendado e a volta da rede podem chegar juntos).
+      if (sosId != null) return@post
       val c = cfg ?: return@post
+      retryRunnable?.let { h.removeCallbacks(it) }
+      retryRunnable = null
+      attemptCount++
       val loc = bestLastKnown()
       val body = JSONObject().put("at", atMs)
       if (loc != null) {
@@ -174,7 +199,9 @@ class AppBlockAntifurtoRemote(private val context: Context) {
             return@post
           }
           sosId = id
-          Log.i(TAG, "SOS nativo ENVIADO ($code${if (dedup) " deduplicado" else ""}) tentativa=${attempt + 1} $posDesc")
+          val atrasoS = (SystemClock.elapsedRealtime() - sessionStartAt) / 1000
+          Log.i(TAG, "SOS nativo ENVIADO ($code${if (dedup) " deduplicado" else ""}) tentativa=$attemptCount apos ${atrasoS}s $posDesc")
+          unregisterNetworkCallback()
           releaseWakeLock()
           startLocationUpdates(loc != null)
         }
@@ -187,15 +214,19 @@ class AppBlockAntifurtoRemote(private val context: Context) {
           endSession("recusado $code")
         }
         else -> {
-          // Erro de rede (code -1), 5xx ou 429: tenta de novo na proxima janela.
+          // Erro de rede (code -1), 5xx ou 429: tenta de novo. Nunca desiste
+          // antes do fim da sessao (o teto de SESSION_MS encerra tudo).
           val next = attempt + 1
-          if (next < ATTEMPT_AT_MS.size) {
-            val wait = ATTEMPT_AT_MS[next] - ATTEMPT_AT_MS[attempt]
-            Log.w(TAG, "SOS nativo: falha ${if (code < 0) "de rede" else code} tentativa=${attempt + 1}/${ATTEMPT_AT_MS.size} -- nova em ${wait / 1000}s")
-            h.postDelayed({ attemptTrigger(atMs, next) }, wait)
-          } else {
-            Log.e(TAG, "SOS nativo FALHOU apos ${ATTEMPT_AT_MS.size} tentativas (ultimo=${if (code < 0) "rede" else code}) -- fica o caminho JS")
+          val wait = if (next < ATTEMPT_AT_MS.size) ATTEMPT_AT_MS[next] - ATTEMPT_AT_MS[attempt] else LATE_RETRY_MS
+          val restanteMs = SESSION_MS - (SystemClock.elapsedRealtime() - sessionStartAt)
+          if (wait >= restanteMs) {
+            Log.e(TAG, "SOS nativo FALHOU: $attemptCount tentativas em ${SESSION_MS / 60_000} min (ultimo=${if (code < 0) "rede" else code}) -- fica o caminho JS")
             endSession("tentativas esgotadas")
+          } else {
+            Log.w(TAG, "SOS nativo: falha ${if (code < 0) "de rede" else code} tentativa=$attemptCount -- nova em ${wait / 1000}s (ou assim que a rede voltar)")
+            val r2 = Runnable { attemptTrigger(atMs, next) }
+            retryRunnable = r2
+            h.postDelayed(r2, wait)
           }
         }
       }
@@ -339,6 +370,45 @@ class AppBlockAntifurtoRemote(private val context: Context) {
       }
       code == 429 -> Log.w(TAG, "posicao: 429 (limite do servidor) -- tenta no proximo ciclo")
       else -> Log.w(TAG, "posicao: falha ${if (code < 0) "de rede" else code} -- tenta no proximo ciclo")
+    }
+  }
+
+  // ---------------------------------------------------------------- network
+
+  /** Enquanto o SOS nao saiu, a volta da rede dispara uma tentativa imediata --
+   *  sem isto, no pior caso, o aviso a familia esperaria ate 1 min a mais. */
+  private fun registerNetworkCallback() {
+    val h = handler ?: return
+    val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return
+    val cb = object : ConnectivityManager.NetworkCallback() {
+      override fun onAvailable(network: Network) {
+        h.post {
+          if (stopped || sosId != null) return@post
+          Log.i(TAG, "SOS nativo: rede disponivel -- tentando agora")
+          retryRunnable?.let { h.removeCallbacks(it) }
+          val r = Runnable { attemptTrigger(triggerAtMs, ATTEMPT_AT_MS.size) }
+          retryRunnable = r
+          h.postDelayed(r, NETWORK_BACK_DELAY_MS)
+        }
+      }
+    }
+    try {
+      if (Build.VERSION.SDK_INT >= 26) cm.registerDefaultNetworkCallback(cb, h)
+      else cm.registerDefaultNetworkCallback(cb)
+      netCallback = cb
+    } catch (e: Exception) {
+      Log.w(TAG, "SOS nativo: callback de rede indisponivel ${e.javaClass.simpleName} -- fica so o retry por tempo")
+    }
+  }
+
+  private fun unregisterNetworkCallback() {
+    val cb = netCallback ?: return
+    netCallback = null
+    try {
+      val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+      cm?.unregisterNetworkCallback(cb)
+    } catch (e: Exception) {
+      // ignore
     }
   }
 

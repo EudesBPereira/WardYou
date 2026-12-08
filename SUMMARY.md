@@ -87,8 +87,18 @@ Android, site). **Plano consolidado e ordem de ataque: [docs/launch/00-PLANO-DE-
   - **ABERTO:** calibrar o modelo de detecção com corrida/mesa/controles (só 1 arranque medido:
     picos 2.90/3.07/3.79G disparou; antes um pico isolado de 3.98G foi descartado pela confirmação
     3-em-500ms, que pode perder a corrida); modo "mesa/carregando"; cancelar na janela de 5 s sem
-    autenticação; `LOCKED_BOOT_COMPLETED`. A sirene força volume máximo: não testar com som perto do
-    fundador.
+    autenticação; `LOCKED_BOOT_COMPLETED`.
+  - **2026-12-07 — cadeia COMPLETA com som, aprovada pelo fundador** ("funcionou perfeitamente"):
+    arranque 3.2/3.8G → TRIGGER → tela TRAVADA em 1,9 s → sirene **15/15** após a janela de 5 s,
+    filtro de interrupção ALL → parada pelo dono com o volume restaurado. Volume-down durante a
+    sirene não abaixa (laço de 300 ms; agora também loga cada reasserção). Segundo arranque real
+    (21:09, desplugado) deu 3.10/3.40/6.98G e travou.
+  - **SOS nativo DESISTIA após 40 s sem rede** (medido no disparo das 21:09, sem rede) e o caminho
+    JS também não sai sem rede (e sem tela cheia nem acorda) → família sem aviso num metrô/garagem.
+    Agora tenta por **30 min** (rápidas 0/3/10/30 s, depois 1/min) e **na hora em que a rede
+    volta** (`NetworkCallback`), com wakelock até o servidor confirmar.
+  - Botão **"Testar sirene"** (30 % do volume, 3 s, mesmo canal/asset da real; avisa silêncio
+    total). Termos §10.5 recomendam usá-lo.
   - Também nesta rodada: conta criada pelo **Google** agora aceita Termos+idade antes de entrar
     (`/accept-terms`, `POST /consents/registration`); itens da home não cobram biometria na volta
     dos Ajustes; a limpeza de e2e apagou a conta do aparelho (agora preserva `QA_*_EMAIL`).
