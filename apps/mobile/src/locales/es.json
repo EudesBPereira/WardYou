@@ -1401,12 +1401,12 @@
       "accessibility": {
         "title": "Accesibilidad desactivada",
         "body": "Sin esto, los límites y bloqueos de apps no se aplican — solo se ven en pantalla.",
-        "oemHint": "Toca y ve a: Downloaded apps → Protección WardYou"
+        "oemHint": "Toca y ve a: Aplicaciones descargadas → Protección WardYou"
       },
       "accessibilityDead": {
         "title": "La protección se detuvo en este dispositivo",
         "body": "La accesibilidad está activada en Ajustes, pero el servicio no se está ejecutando — no se bloquea nada. Desactívala y actívala de nuevo para reiniciarla.",
-        "oemHint": "Toca y ve a: Downloaded apps → Protección WardYou"
+        "oemHint": "Toca y ve a: Aplicaciones descargadas → Protección WardYou"
       },
       "accessibilityUnknown": {
         "title": "No se pudo verificar la protección",
@@ -1496,7 +1496,7 @@
       "antifurtoLock": {
         "title": "Bloqueo antirrobo desactivado",
         "body": "El Modo Guardia está activado, pero sin la protección de administrador del dispositivo la pantalla no se bloquea. La alarma suena, pero el ladrón se queda con el teléfono desbloqueado.",
-        "oemHint": "Toca y ve a: Downloaded apps → Protección WardYou"
+        "oemHint": "Toca y ve a: Aplicaciones descargadas → Protección WardYou"
       },
       "antifurtoRestart": {
         "title": "El Modo Guardia no se recupera solo",

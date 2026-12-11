@@ -1401,12 +1401,12 @@
       "accessibility": {
         "title": "Acessibilidade desligada",
         "body": "Sem isso os limites e bloqueios de app não são aplicados — só aparecem na tela.",
-        "oemHint": "Toque e vá em: Downloaded apps → Proteção WardYou"
+        "oemHint": "Toque e vá em: Apps transferidos por download → Proteção WardYou"
       },
       "accessibilityDead": {
         "title": "Proteção parada neste aparelho",
         "body": "A acessibilidade está ligada nos Ajustes, mas o serviço não está rodando — nada está sendo bloqueado. Desligue e ligue de novo para reativar.",
-        "oemHint": "Toque e vá em: Downloaded apps → Proteção WardYou"
+        "oemHint": "Toque e vá em: Apps transferidos por download → Proteção WardYou"
       },
       "accessibilityUnknown": {
         "title": "Não foi possível verificar a proteção",
@@ -1496,7 +1496,7 @@
       "antifurtoLock": {
         "title": "Trava do antifurto desligada",
         "body": "O Modo Guarda está armado, mas sem a proteção de administrador do aparelho a tela não é bloqueada. O alarme toca, mas o ladrão fica com o aparelho destravado.",
-        "oemHint": "Toque e vá em: Downloaded apps → Proteção WardYou"
+        "oemHint": "Toque e vá em: Apps transferidos por download → Proteção WardYou"
       },
       "antifurtoRestart": {
         "title": "Modo Guarda não se recupera sozinho",
