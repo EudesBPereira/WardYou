@@ -4,6 +4,7 @@ import * as Linking from "expo-linking";
 import { apiClient, ApiError } from "./client";
 import { env, useMocks } from "@/lib/env";
 import { useSession } from "@/stores/session";
+import { useAppLock } from "@/stores/appLock";
 import { storage } from "@/lib/storage";
 import { useConsentGates } from "@/stores/consentGates";
 import type {
@@ -29,6 +30,19 @@ function mockAuth(email: string, fullName?: string): AuthResponse {
   };
 }
 
+/**
+ * Sessao nova a partir de uma autenticacao REAL (senha, cadastro, Google).
+ * A pessoa acabou de provar quem e: o bloqueio do app (que nasce trancado para
+ * o arranque a frio) e destrancado aqui. Antes, logo depois de digitar a senha
+ * -- ou de criar a conta --, o app pedia a digital (visto no Redmi, 2026-12-11).
+ * A renovacao de token NAO passa por aqui (usa updateTokens), entao isto nao
+ * destranca nada sozinho.
+ */
+async function openSession(auth: AuthResponse): Promise<void> {
+  useAppLock.getState().unlock();
+  await useSession.getState().setSession(auth);
+}
+
 function clearAntifurtoRemoteSafe() {
   try {
     AppBlock.clearAntifurtoRemote();
@@ -42,7 +56,7 @@ export const authApi = {
     const auth = useMocks
       ? mockAuth(req.email)
       : await apiClient.post<AuthResponse>("/api/v1/auth/login", req, false);
-    await useSession.getState().setSession(auth);
+    await openSession(auth);
     return auth;
   },
 
@@ -54,7 +68,7 @@ export const authApi = {
     if (auth.isMinor !== undefined) {
       await useConsentGates.getState().patch(auth.userId, { minor: auth.isMinor });
     }
-    await useSession.getState().setSession(auth);
+    await openSession(auth);
     return auth;
   },
 
@@ -67,7 +81,7 @@ export const authApi = {
   async googleSignIn(): Promise<AuthResponse> {
     if (useMocks) {
       const auth = mockAuth("usuario.google@wardyou.com", "Usuário Google");
-      await useSession.getState().setSession(auth);
+      await openSession(auth);
       return auth;
     }
 
@@ -90,7 +104,7 @@ export const authApi = {
     }
 
     const auth = await apiClient.post<AuthResponse>("/api/v1/auth/external/exchange", { code }, false);
-    await useSession.getState().setSession(auth);
+    await openSession(auth);
     return auth;
   },
 
