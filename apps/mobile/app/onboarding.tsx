@@ -10,6 +10,7 @@ import { useJoinFamily } from "@/features/family/queries";
 import { useOnboardingStore } from "@/stores/onboarding";
 import { authApi } from "@/services/api/auth";
 import { useConsentGates } from "@/stores/consentGates";
+import { capabilities } from "@/lib/platformCapabilities";
 
 type DependentChoice = "child" | "elder";
 
@@ -100,7 +101,9 @@ export default function OnboardingScreen() {
           <View className="flex-1">
             <Text variant="title">{t("onboarding.roleChild")}</Text>
             <Text variant="caption" color="muted">
-              {t("onboarding.roleChildBody")}
+              {/* iPhone: a opcao continua (a crianca aparece no mapa e tem SOS), mas o
+                  texto nao promete limites de tela nem bloqueio -- so Android. */}
+              {capabilities.childDeviceEnforcement ? t("onboarding.roleChildBody") : t("iosLimits.onboardingChildBody")}
             </Text>
           </View>
           <Ionicons name="chevron-forward" size={20} color={colors["ink-subtle"]} />
@@ -144,7 +147,13 @@ export default function OnboardingScreen() {
       <InputModal
         visible={dependentChoice !== null}
         title={t("onboarding.codeTitle")}
-        subtitle={dependentChoice === "elder" ? t("onboarding.codeSubtitleElder") : t("onboarding.codeSubtitleChild")}
+        subtitle={
+          dependentChoice === "elder"
+            ? t("onboarding.codeSubtitleElder")
+            : capabilities.childDeviceEnforcement
+              ? t("onboarding.codeSubtitleChild")
+              : t("iosLimits.onboardingCodeSubtitle")
+        }
         placeholder={t("onboarding.codePlaceholder")}
         confirmLabel={t("onboarding.codeAction")}
         autoCapitalize="characters"

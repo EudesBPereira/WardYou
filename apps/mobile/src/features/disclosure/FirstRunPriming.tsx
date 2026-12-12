@@ -5,6 +5,7 @@ import { useMocks } from "@/lib/env";
 import { useMyProfile } from "@/features/profile/queries";
 import { getPushPermissionStatus } from "@/services/push/pushService";
 import { requestLocationWithPriming, requestPushWithPriming, wasPrimingDismissed } from "./flows";
+import { capabilities } from "@/lib/platformCapabilities";
 
 /** Respiro para a home pintar antes da primeira tela cheia. */
 const DELAY_MS = 900;
@@ -16,9 +17,11 @@ const DELAY_MS = 900;
  *
  *  - Montado uma vez no layout das abas: so existe com a pessoa logada, com
  *    perfil conhecido e fora do onboarding/aprovacao pendente.
- *  - Nao roda no celular da CRIANCA: o assistente de configuracao
- *    (`/child-setup`) e dono desses dois pedidos la, com explicacao para o
- *    adulto que esta configurando.
+ *  - Nao roda no celular da CRIANCA onde ha assistente de configuracao
+ *    (`/child-setup`, so Android): ele e dono desses dois pedidos la, com
+ *    explicacao para o adulto que esta configurando. No iPhone nao ha
+ *    assistente (lib/platformCapabilities), entao ninguem mais pediria
+ *    notificacao/localizacao: aqui o priming roda tambem para a crianca.
  *  - "Agora não" e lembrado: o pedido automatico nao volta a cada abertura. O
  *    cartao de protecao continua listando o item (`pushUndetermined` /
  *    `locationPermission`) com o botao que reabre o priming.
@@ -31,7 +34,7 @@ export function FirstRunPriming() {
 
   useEffect(() => {
     if (ranRef.current || useMocks || Platform.OS === "web" || !appProfile) return;
-    if (appProfile === "child") return;
+    if (appProfile === "child" && capabilities.childDeviceEnforcement) return;
     let cancelled = false;
     const timer = setTimeout(() => {
       ranRef.current = true;

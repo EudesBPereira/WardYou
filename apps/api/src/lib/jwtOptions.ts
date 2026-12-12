@@ -39,3 +39,24 @@ export function antifurtoVerifyOptions(issuer: string) {
     requiredClaims: [...REQUIRED_JWT_CLAIMS, "scope"],
   };
 }
+
+// --- Token escopado do geofence nativo ---------------------------------------
+//
+// Mesmo desenho do antifurto (acima): o receptor de transicao de geofence do
+// Android acorda com o app FECHADO, sem JS e sem o access token de 15 min, e
+// precisa reportar UMA posicao. Em vez de entregar o refresh token ao nativo
+// (a rotacao dele colidiria com a copia do JS), ele recebe um JWT de poder
+// minimo: audience propria + scope, valido so para POST /locations/geofence-report
+// (grava a posicao DA PROPRIA conta, pelo mesmo recordLocation do POST /locations).
+export const GEOFENCE_AUDIENCE = "WardYou.Geofence";
+export const GEOFENCE_SCOPE = "geofence-report";
+export const GEOFENCE_TOKEN_DAYS = 30;
+
+/** Opcoes de verify do token escopado do geofence. `scope` e conferido a mao (lib/geofenceToken.ts). */
+export function geofenceVerifyOptions(issuer: string) {
+  return {
+    allowedIss: issuer,
+    allowedAud: GEOFENCE_AUDIENCE,
+    requiredClaims: [...REQUIRED_JWT_CLAIMS, "scope"],
+  };
+}

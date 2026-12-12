@@ -6,8 +6,10 @@ import { Ionicons } from "@expo/vector-icons";
 import { ScreenContainer, ScreenHeader, Card, Text, ListItem, InputModal } from "@/components/ui";
 import { colors } from "@/theme";
 import { usePolicy, useSaveBlockedWebsites } from "@/features/parental/queries";
+import { RequireCapability } from "@/components/RequireCapability";
+import { capabilities } from "@/lib/platformCapabilities";
 
-export default function WebsitesScreen() {
+function WebsitesScreenImpl() {
   const { t } = useTranslation();
   const { childUserId } = useLocalSearchParams<{ childUserId: string }>();
   const { data: policy, isLoading } = usePolicy(childUserId);
@@ -114,5 +116,14 @@ export default function WebsitesScreen() {
         onClose={() => setAddOpen(false)}
       />
     </ScreenContainer>
+  );
+}
+
+/** Rota so existe onde ha enforcement (nao no iPhone) -- ver lib/platformCapabilities.ts. */
+export default function WebsitesScreen() {
+  return (
+    <RequireCapability enabled={capabilities.guardianEnforcementControls} redirectTo="/parental">
+      <WebsitesScreenImpl />
+    </RequireCapability>
   );
 }

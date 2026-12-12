@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Resource shrinker (shrinkResources, ligado para a Play -- R4): o modulo
+     resolve estes recursos POR NOME em tempo de execucao
+     (Resources.getIdentifier), o que o shrinker nao consegue provar que e uso:
+       - raw/siren          : AppBlockSirenPlayer (sirene do antifurto). Sem ele
+                              a sirene fica muda -- "recurso raw/siren AUSENTE".
+       - drawable/notification_icon (+ mipmap/ic_launcher*): icone pequeno das
+                              notificacoes do antifurto/overlay (fallback = launcher).
+     Este arquivo some do APK; so orienta o shrinker. -->
+<resources xmlns:tools="http://schemas.android.com/tools"
+  tools:keep="@raw/siren,@drawable/notification_icon*,@mipmap/ic_launcher*,@drawable/ic_launcher*"
+  tools:shrinkMode="safe" />

@@ -67,6 +67,12 @@ class AppBlockBootReceiver : BroadcastReceiver() {
       action == AppBlockWatchdog.ACTION_TICK
     if (!known) return
 
+    // Zone alerts (Geofencing API): Play Services drops every geofence on reboot,
+    // so re-register the plan JS last synced. Independent of the shield/antifurto
+    // flags below (an adult sharing location has neither), hence BEFORE their
+    // early return. Not on the watchdog tick: that only matters for the shield.
+    if (action != AppBlockWatchdog.ACTION_TICK) restoreGeofences(context)
+
     val enforcementOn = AppBlockPrefs.isEnabled(context)
     val antifurtoOn = AppBlockPrefs.isAntifurtoArmed(context)
 
@@ -79,5 +85,22 @@ class AppBlockBootReceiver : BroadcastReceiver() {
     if (antifurtoOn) AppBlockAntifurtoService.start(context)
     // Always re-arm: the alarm is a repeating one-shot (see AppBlockWatchdog).
     AppBlockWatchdog.schedule(context)
+  }
+
+  /** goAsync keeps the process alive until Play Services answers (or 8 s, whichever first). */
+  private fun restoreGeofences(context: Context) {
+    try {
+      val pending = goAsync()
+      val finished = java.util.concurrent.atomic.AtomicBoolean(false)
+      val finish = {
+        if (finished.compareAndSet(false, true)) {
+          try { pending.finish() } catch (e: Exception) { /* already finished */ }
+        }
+      }
+      android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ finish() }, 8_000L)
+      AppBlockGeofence.restore(context.applicationContext) { finish() }
+    } catch (e: Exception) {
+      android.util.Log.w(AppBlockGeofence.LOG_TAG, "restauracao das cercas falhou: " + e.javaClass.simpleName)
+    }
   }
 }

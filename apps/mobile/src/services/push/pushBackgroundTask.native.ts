@@ -2,6 +2,7 @@ import * as Notifications from "expo-notifications";
 import * as TaskManager from "expo-task-manager";
 import { resumeTripTrackingFromPush } from "@/services/location/tripLocationTracking";
 import { fullParentalSync } from "@/features/parental/enforcement";
+import { refreshGeofencesFromServer } from "@/services/location/geofenceSync";
 import { useSession } from "@/stores/session";
 
 // Headless handler for silent FCM data messages (no notification block). The
@@ -57,6 +58,17 @@ TaskManager.defineTask(TASK_NAME, async ({ data, error }) => {
       if (userId) await fullParentalSync(userId);
     } catch {
       /* best-effort — the 60s loop catches up next app open */
+    }
+  } else if (type === "zones-sync") {
+    // A guardian changed the family's zones: re-register this device's
+    // geofences (Geofencing API) even with the app killed, so a new zone
+    // alerts without anyone opening the app on this phone.
+    try {
+      await useSession.getState().hydrate();
+      const userId = useSession.getState().session?.userId;
+      if (userId) await refreshGeofencesFromServer(userId);
+    } catch {
+      /* best-effort — useGeofenceSync catches up next app open */
     }
   }
 });

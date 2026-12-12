@@ -15,4 +15,9 @@ android {
 }
 
 dependencies {
+  // Geofencing API + FusedLocationProviderClient (alertas de zona sem o FGS 24 h;
+  // ver AppBlockGeofence.kt). Mesma versao do expo-location (api no build dele),
+  // para o Gradle nao resolver duas. Sem Play Services o app segue so com o FGS
+  // de presenca (o registro loga "indisponivel").
+  implementation 'com.google.android.gms:play-services-location:21.0.1'
 }

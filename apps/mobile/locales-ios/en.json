@@ -1,0 +1,9 @@
+{
+  "ios": {
+    "NSLocationWhenInUseUsageDescription": "WardYou uses your location to show it on your family's map, record your trips and send it with an SOS alert while you are using the app.",
+    "NSLocationAlwaysAndWhenInUseUsageDescription": "To share your location with your family even when the app is in the background (map presence, trips and SOS), while sharing is turned on. You can turn it off at any time in the app or in iPhone Settings.",
+    "NSLocationAlwaysUsageDescription": "To share your location with your family even when the app is in the background (map presence, trips and SOS), while sharing is turned on. You can turn it off at any time in the app or in iPhone Settings.",
+    "NSFaceIDUsageDescription": "WardYou uses Face ID to unlock the app, if you turn on app lock, and to confirm sensitive actions such as signing out or turning off a protection.",
+    "NSPhotoLibraryUsageDescription": "WardYou accesses your photos only so you can choose a profile picture, which your family sees on the map and in the member list."
+  }
+}

@@ -46,11 +46,22 @@
     "showPassword": "Show password",
     "hidePassword": "Hide password"
   },
+  "iosLimits": {
+    "childNoticeTitle": "{{name}} uses an iPhone",
+    "childNoticeBody": "On iPhone, WardYou shows location and SOS, but it does not yet block apps or limit screen time. App controls only work on Android phones.",
+    "childRowSubtitle": "iPhone: location and SOS only",
+    "guardianTitle": "Usage controls are Android-only",
+    "guardianBody": "Time limits and app or website blocking only work on Android phones and are not shown on this iPhone. Here you can follow location, SOS and tasks.",
+    "childHomeTitle": "On this iPhone",
+    "childHomeBody": "WardYou shares your location and SOS with your family. Time limits and app blocking do not exist on iPhone yet.",
+    "onboardingChildBody": "On iPhone: location and SOS. No app blocking or screen-time limits for now.",
+    "onboardingCodeSubtitle": "Ask the guardian for the invite code and paste it below. Note: on iPhone there is no app blocking or screen-time limit yet."
+  },
   "onboarding": {
     "title": "Let's set up the app",
     "subtitle": "This decides how WardYou behaves on this device — just a one-time thing.",
     "roleTutor": "I'm a guardian / tutor",
-    "roleTutorBody": "I'll manage my family, see locations and set up protection.",
+    "roleTutorBody": "I'll manage my family, see the location of people who share it with me and set up protection for children.",
     "roleChild": "This device belongs to a child",
     "roleChildBody": "Protected mode: screen limits, tasks and SOS.",
     "roleElder": "This device belongs to an elder",
@@ -159,6 +170,7 @@
     "elderNote": "{{name}} will need to agree, on their own device, to share their location and medications. Until then you will not see either.",
     "adultNote": "{{name}} is an adult and decides alone whether to share their own location. You do not consent on their behalf.",
     "minorDeclared": "This person said they are under 18 when signing up. A guardian's consent is required.",
+    "childNeedsMinor": "Only children (under 18, with a guardian's consent) can have this role. An adult shares their own location, by their own choice.",
     "confirmPrompt": "Authenticate to consent and approve",
     "consentAndApprove": "Consent and approve",
     "pickRoleHint": "Choose a role to approve.",
@@ -271,13 +283,13 @@
         "action": "Create family"
       },
       "addMember": {
-        "title": "Add the people you want to protect",
-        "body": "Invite a child, an older adult or another adult with a code.",
+        "title": "Add your family",
+        "body": "Invite a child, an older adult or another adult with a code. Each adult decides whether to share their own location.",
         "action": "Invite someone"
       },
       "setupPhone": {
-        "title": "Set up their phone",
-        "body": "Install WardYou on their phone, sign in with the code and follow the protection steps.",
+        "title": "Help set up the phone",
+        "body": "Each person installs WardYou on their own phone and signs in with the code. For children, follow the protection steps.",
         "action": "See how to set up"
       }
     },
@@ -366,7 +378,7 @@
       "locationStale": "May not be {{name}}'s current position — the latest update may be delayed.",
       "locationTitle": "Last location",
       "noLocation": "No location shared yet.",
-      "locationHidden": "This member's location is hidden — no active consent.",
+      "locationHidden": "{{name}} is not sharing their location with you.",
       "battery": "Battery",
       "lastPlace": "Last place",
       "presence": "Last seen",
@@ -673,8 +685,8 @@
       "radius": "Radius",
       "notifyEntry": "Notify on entry",
       "notifyExit": "Notify on exit",
-      "members": "Monitored members",
-      "membersBody": "With none selected, the zone applies to everyone.",
+      "members": "Members in this zone",
+      "membersBody": "With none selected, the zone applies to everyone. Alerts only reach you for people who share their location.",
       "noMembers": "No family members."
     },
     "title": "Safety zones",
@@ -1253,7 +1265,8 @@
       "does4": "send your location along with an SOS.",
       "notTitle": "Who sees it and how it is used",
       "not": "Only members of your WardYou family can see your location. It is never used for ads or sold.",
-      "note": "While sharing is on, a notification stays visible. You can turn it off anytime in Settings → Consents. On the next screen, choose \"Allow all the time\"."
+      "note": "While sharing is on, a notification stays visible. You can turn it off anytime in Settings → Consents. On the next screen, choose \"Allow all the time\".",
+      "noteIos": "While sharing is on, the iPhone shows the blue location indicator. You can turn it off anytime in Settings → Consents. On the next screen, choose to allow “Always”."
     },
     "deviceAdmin": {
       "title": "Prevent WardYou from being removed",
@@ -1416,7 +1429,7 @@
       "usageAccess": {
         "title": "Usage access is off",
         "body": "Without it, screen time isn't counted and the daily limit is never reached.",
-        "oemHint": "Tap, then find WardYou in the app list"
+        "oemHint": "Tap, then find WardYou in the app list. On Xiaomi a “Danger” screen appears: it is the system's standard warning — tick “I'm aware” and tap OK when the countdown ends"
       },
       "locationPermission": {
         "title": "Location isn't allowed",
@@ -1506,6 +1519,11 @@
       "antifurtoLocation": {
         "title": "Stolen phone's location won't update",
         "body": "If Guard Mode fires, your family gets the alert, but with the screen locked the phone's location is only sent if location is allowed all the time.",
+        "oemHint": "Choose “Allow all the time”"
+      },
+      "zonesBackground": {
+        "title": "Place alerts only work with the app open",
+        "body": "To tell your family when you arrive at or leave a place while the app is closed, location must be allowed all the time.",
         "oemHint": "Choose “Allow all the time”"
       },
       "antifurtoScreen": {

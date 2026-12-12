@@ -26,7 +26,7 @@ export interface CreateZoneInput {
   notifyOnExit?: boolean;
 }
 
-async function fetchZones(familyId?: string): Promise<ZoneDto[]> {
+export async function fetchZones(familyId?: string): Promise<ZoneDto[]> {
   if (useMocks || !familyId) return [];
   return apiClient.get<ZoneDto[]>(`/api/v1/zones?familyId=${familyId}`);
 }

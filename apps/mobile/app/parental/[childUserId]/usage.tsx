@@ -5,6 +5,8 @@ import { Ionicons } from "@expo/vector-icons";
 import { ScreenContainer, ScreenHeader, Card, Text } from "@/components/ui";
 import { colors } from "@/theme";
 import { useUsageOverview } from "@/features/parental/queries";
+import { RequireCapability } from "@/components/RequireCapability";
+import { capabilities } from "@/lib/platformCapabilities";
 
 function fmt(min: number) {
   const h = Math.floor(min / 60);
@@ -12,7 +14,7 @@ function fmt(min: number) {
   return h > 0 ? `${h}h ${m}m` : `${m}m`;
 }
 
-export default function UsageScreen() {
+function UsageScreenImpl() {
   const { t } = useTranslation();
   const { childUserId } = useLocalSearchParams<{ childUserId: string }>();
   const { data, isLoading } = useUsageOverview(childUserId, 7);
@@ -94,5 +96,14 @@ export default function UsageScreen() {
         </>
       )}
     </ScreenContainer>
+  );
+}
+
+/** Rota so existe onde ha enforcement (nao no iPhone) -- ver lib/platformCapabilities.ts. */
+export default function UsageScreen() {
+  return (
+    <RequireCapability enabled={capabilities.guardianEnforcementControls} redirectTo="/parental">
+      <UsageScreenImpl />
+    </RequireCapability>
   );
 }

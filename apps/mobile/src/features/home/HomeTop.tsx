@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { useSession } from "@/stores/session";
 import { useChildren } from "@/features/parental/queries";
 import { useIncomingSos } from "@/features/sos/queries";
+import { useMemberPlatforms } from "@/features/devices/queries";
 import type { FamilyMapMemberVM } from "@/features/family/queries";
 import { FamilyStatusHero } from "./FamilyStatusHero";
 import { FirstStepsCard } from "./FirstStepsCard";
@@ -19,7 +20,14 @@ interface Props {
 /** Responsavel: dados de criancas e pedidos pendentes vem da API parental. */
 function GuardianTop(props: Omit<Props, "canApprove">) {
   const { data: children = [] } = useChildren();
-  return <TopView {...props} kids={children} showAwaiting />;
+  const platforms = useMemberPlatforms();
+  // Crianca so com iPhone: o hero e o "primeiros passos" avaliam acessibilidade/
+  // acesso de uso (heartbeat do Android), que NAO existem no iPhone -- ficariam
+  // eternamente em "protecao desligada", um alarme que ninguem consegue
+  // resolver. O aviso proprio do iPhone mora na lista/detalhe do filho. Ela
+  // continua contando como membro (sinal, SOS, mapa) via `allMembers`.
+  const kids = useMemo(() => children.filter((c) => !platforms.get(c.userId)?.iosOnly), [children, platforms]);
+  return <TopView {...props} kids={kids} showAwaiting />;
 }
 
 /** Quem nao e responsavel (ou ainda sem familia) nao tem rotas parentais. */

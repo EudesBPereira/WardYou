@@ -27,6 +27,8 @@ import {
   type StepId,
 } from "@/features/childSetup/setupRules";
 import { SHIELD_SETUP_DONE_KEY } from "./protection-setup";
+import { RequireCapability } from "@/components/RequireCapability";
+import { capabilities } from "@/lib/platformCapabilities";
 
 const STEP_ICON: Record<StepId, keyof typeof Ionicons.glyphMap> = {
   accessibility: "accessibility",
@@ -61,7 +63,7 @@ type Phase = "intro" | "run";
  * nada (a revisao lista o que ficou) e o cartao de protecao da home continua
  * existindo depois, com o botao de reabrir este assistente.
  */
-export default function ChildSetupScreen() {
+function ChildSetupScreenImpl() {
   const { t } = useTranslation();
   const userId = useSession((s) => s.session?.userId);
   const { data: profile } = useMyProfile();
@@ -372,5 +374,14 @@ export default function ChildSetupScreen() {
       ) : null}
       <Button label={t("childSetup.later")} variant="ghost" onPress={leave} />
     </ScreenContainer>
+  );
+}
+
+/** Rota so existe onde ha enforcement (nao no iPhone) -- ver lib/platformCapabilities.ts. */
+export default function ChildSetupScreen() {
+  return (
+    <RequireCapability enabled={capabilities.childDeviceEnforcement} redirectTo="/">
+      <ChildSetupScreenImpl />
+    </RequireCapability>
   );
 }

@@ -58,6 +58,9 @@ export function useRealtimeSync() {
         if (userId) void fullParentalSync(userId);
       },
       ZoneTransition: () => invalidate([["zones"], ["family", "map"]]),
+      // A guardian created/edited/deleted a zone: refetching ["zones"] also
+      // re-runs useGeofenceSync, which re-registers this device's geofences.
+      ZonesChanged: () => invalidate([["zones"]]),
       // Posicao nova de um membro. O servidor ja aplica throttle (15s) e o gate
       // de consentimento, entao aqui basta refazer o mapa. Sem este evento o
       // mapa exibia "Ao vivo" e so atualizava na montagem da tela.

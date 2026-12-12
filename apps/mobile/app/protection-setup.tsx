@@ -8,6 +8,8 @@ import { colors } from "@/theme";
 import { storage } from "@/lib/storage";
 import * as AppBlock from "@modules/app-block";
 import { requestParentalDeviceAdmin } from "@/features/disclosure/flows";
+import { RequireCapability } from "@/components/RequireCapability";
+import { capabilities } from "@/lib/platformCapabilities";
 
 export const SHIELD_SETUP_DONE_KEY = "wardyou_shield_setup_done";
 
@@ -18,7 +20,7 @@ export const SHIELD_SETUP_DONE_KEY = "wardyou_shield_setup_done";
  * only way to keep the protection alive 24/7. Linked from the ChildHome care
  * card whenever any step looks missing.
  */
-export default function ProtectionSetupScreen() {
+function ProtectionSetupScreenImpl() {
   const { t } = useTranslation();
   const [batteryExempt, setBatteryExempt] = useState(() => AppBlock.isIgnoringBatteryOptimizations());
   const [overlayOn, setOverlayOn] = useState(() => AppBlock.canDrawOverlays());
@@ -227,5 +229,14 @@ export default function ProtectionSetupScreen() {
         onPress={finish}
       />
     </ScreenContainer>
+  );
+}
+
+/** Rota so existe onde ha enforcement (nao no iPhone) -- ver lib/platformCapabilities.ts. */
+export default function ProtectionSetupScreen() {
+  return (
+    <RequireCapability enabled={capabilities.childDeviceEnforcement} redirectTo="/">
+      <ProtectionSetupScreenImpl />
+    </RequireCapability>
   );
 }

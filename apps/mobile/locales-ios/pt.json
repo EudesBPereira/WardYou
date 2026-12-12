@@ -1,0 +1,9 @@
+{
+  "ios": {
+    "NSLocationWhenInUseUsageDescription": "O WardYou usa a sua localização para mostrá-la no mapa da sua família, registrar seus trajetos e enviá-la junto com o SOS, enquanto você usa o app.",
+    "NSLocationAlwaysAndWhenInUseUsageDescription": "Para compartilhar sua localização com a sua família mesmo com o app em segundo plano (presença no mapa, trajetos e SOS), enquanto o compartilhamento estiver ligado. Você pode desligá-lo a qualquer momento no app ou nos Ajustes do iPhone.",
+    "NSLocationAlwaysUsageDescription": "Para compartilhar sua localização com a sua família mesmo com o app em segundo plano (presença no mapa, trajetos e SOS), enquanto o compartilhamento estiver ligado. Você pode desligá-lo a qualquer momento no app ou nos Ajustes do iPhone.",
+    "NSFaceIDUsageDescription": "O WardYou usa o Face ID para desbloquear o app, se você ativar o bloqueio, e para confirmar ações sensíveis, como sair da conta ou desligar uma proteção.",
+    "NSPhotoLibraryUsageDescription": "O WardYou acessa suas fotos só para você escolher uma foto de perfil, que sua família vê no mapa e na lista de membros."
+  }
+}

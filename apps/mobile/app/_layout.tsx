@@ -41,6 +41,7 @@ import { useConsumePendingTripInvite } from "@/features/trips/useConsumePendingT
 import { useConsentGateTarget } from "@/features/consent/useConsentGate";
 import { useTripLocationBroadcast } from "@/features/trips/useTripLocationBroadcast";
 import { usePresenceLocationBroadcast } from "@/features/family/usePresenceLocationBroadcast";
+import { useGeofenceSync } from "@/features/zones/useGeofenceSync";
 import { usePushRegistration } from "@/services/push/usePushRegistration";
 import { DisclosureHost } from "@/features/disclosure/DisclosureHost";
 import { useAppBlockRequests } from "@/features/parental/useAppBlockRequests";
@@ -112,6 +113,8 @@ function AuthGate() {
   useConsumePendingTripInvite();
   useTripLocationBroadcast();
   usePresenceLocationBroadcast();
+  // Alertas de zona pela Geofencing API (independente do FGS de presenca).
+  useGeofenceSync();
   usePushRegistration();
   useAppBlockRequests();
   useAntifurtoRemoteSync();

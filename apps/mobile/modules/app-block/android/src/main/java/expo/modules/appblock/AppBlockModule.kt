@@ -8,6 +8,7 @@ import android.os.Build
 import android.os.Process
 import android.provider.Settings
 import android.text.TextUtils
+import expo.modules.kotlin.Promise
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import expo.modules.kotlin.records.Field
@@ -255,6 +256,43 @@ class AppBlockModule : Module() {
       val context = context() ?: return@Function false
       val r = AppBlockPrefs.antifurtoRemote(context)
       r != null && r.expiresAtMs > System.currentTimeMillis()
+    }
+
+    // --- Zone alerts via the Geofencing API (see AppBlockGeofence.kt) ---
+    // `planJson` = [{"id","lat","lng","radius","transition":"enter"|"exit"}], built
+    // by geofencePlan.ts (two fences per zone). Empty array = remove everything.
+    // Resolves with "registered:N" | "cleared" | "no-permission" | "unavailable:<code>".
+    AsyncFunction("syncGeofences") { planJson: String, promise: Promise ->
+      val context = context()
+      if (context == null) {
+        promise.resolve("unavailable:no-context")
+      } else {
+        AppBlockGeofence.sync(context, planJson, persist = true) { result -> promise.resolve(result) }
+      }
+    }
+
+    // Scoped token the receiver reports with while the app is closed (see
+    // AppBlockGeofence header + POST /api/v1/locations/geofence-token).
+    Function("setGeofenceRemote") { baseUrl: String, token: String, expiresAtMs: Double ->
+      val context = appContext.reactContext ?: return@Function Unit
+      AppBlockGeofence.setRemote(context, baseUrl, token, expiresAtMs.toLong())
+    }
+
+    Function("clearGeofenceRemote") {
+      val context = appContext.reactContext ?: return@Function Unit
+      AppBlockGeofence.clearRemote(context)
+    }
+
+    // Epoch ms the stored token expires at (0 = none). JS renews it before it lapses.
+    Function("geofenceRemoteExpiresAt") {
+      val context = context() ?: return@Function 0.0
+      AppBlockGeofence.remoteExpiresAt(context).toDouble()
+    }
+
+    // {"fences":N,"tokenExpiresAt":ms,"lastAt":ms,"lastResult":"..."} for QA/diagnostics.
+    Function("geofenceStatus") {
+      val context = context() ?: return@Function "{}"
+      AppBlockGeofence.statusJson(context)
     }
 
     // --- Keep-alive / exact-alarm permission (watchdog resurrection) ---

@@ -31,6 +31,7 @@ import { hasNativeTriggerGrant } from "@/features/sos/nativeTriggerGrant";
 import { useRushDetection } from "@/features/sos/useRushDetection";
 import { LegalLinkedText } from "@/features/legal/LinkedText";
 import { AntifurtoAlarmOverlay } from "@/features/sos/AntifurtoAlarmOverlay";
+import { capabilities } from "@/lib/platformCapabilities";
 
 // Quanto o alerta espera pelo GPS antes de sair sem ele. Curto de proposito:
 // a posicao e um enriquecimento, o alerta e que e a obrigacao. Se o fix chegar
@@ -242,7 +243,9 @@ export default function SosScreen() {
   // `armed && !!pin` aqui que deixava o toggle ligado na tela com a deteccao
   // DESLIGADA para quem armava so com digital — protecao que se anuncia e nao
   // existe. Armar sem autenticacao do aparelho ja e bloqueado em handleArmToggle.
-  useRushDetection(armed, () => {
+  // `capabilities.antifurto`: no iPhone o Modo Guarda nao e oferecido (sem servico
+  // nativo, so primeiro plano), entao o fallback JS de iOS nunca deve ligar.
+  useRushDetection(capabilities.antifurto && armed, () => {
     setAlarmShouldFireSos(true);
     setAlarmActive(true);
   });
@@ -398,11 +401,11 @@ export default function SosScreen() {
       {/* Aviso permanente: o WardYou avisa a familia, nao a policia. */}
       <EmergencyNotice className="mb-2" />
 
-      {/* Antifurto — see docs/antifurto.md. Android now runs Fase 2 detection
-          natively (AppBlockAntifurtoService); the Platform.OS check just
-          skips the toggle on web, where there's no sensor/native path at
-          all. */}
-      {Platform.OS !== "web" ? (
+      {/* Antifurto — see docs/antifurto.md. Android runs the detection natively
+          (AppBlockAntifurtoService). Hidden on web (no sensor) and on iOS: no
+          foreground service, no screen-lock API, no loud siren -- offering it
+          there would be a promise the device cannot keep (lib/platformCapabilities). */}
+      {capabilities.antifurto ? (
         <>
           <Text variant="label" color="inverse" className="mb-2 mt-6 opacity-70">
             {t("antifurto.title")}

@@ -1,4 +1,4 @@
-import { Modal, ScrollView, View } from "react-native";
+import { Modal, Platform, ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 import { Ionicons } from "@expo/vector-icons";
@@ -126,7 +126,9 @@ function ScreenBody({
 
         {shape.hasNote ? (
           <Text variant="caption" color="muted">
-            {t(`${k}.note`)}
+            {/* O texto de segundo plano diz "Permitir o tempo todo" e "notificacao visivel":
+                coisas do Android. No iPhone e "Sempre" e o indicador azul. */}
+            {t(kind === "backgroundLocation" && Platform.OS === "ios" ? `${k}.noteIos` : `${k}.note`)}
           </Text>
         ) : null}
       </ScrollView>

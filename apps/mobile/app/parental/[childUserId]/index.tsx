@@ -24,6 +24,9 @@ import { PendingRequestsCard } from "@/features/parental/PendingRequestsCard";
 import { protectionKey, PROTECTION_TONE, type ProtectionTone } from "@/features/parental/protectionState";
 import { confirmDelete } from "@/lib/confirmDelete";
 import { confirmSensitive } from "@/services/auth/confirmSensitive";
+import { capabilities } from "@/lib/platformCapabilities";
+import { useMemberPlatforms } from "@/features/devices/queries";
+import { IosChildNotice, IosGuardianNotice } from "@/features/devices/IosNotices";
 
 const STEP = 15;
 
@@ -47,6 +50,8 @@ export default function ChildDetailScreen() {
   const { data: children = [] } = useChildren();
   const { data: appRules = [] } = useAppRules(childUserId);
   const child = children.find((c) => c.userId === childUserId);
+  // O celular desta crianca e um iPhone? Sem bloqueio nem limite la -- ver IosChildNotice.
+  const childPlatform = useMemberPlatforms().get(childUserId);
   const remote = useRemoteAction(childUserId);
   const deleteChild = useDeleteChildAccount();
   const queryClient = useQueryClient();
@@ -153,10 +158,14 @@ export default function ChildDetailScreen() {
       ],
     );
   }
-  const pKey = child ? protectionKey(child) : null;
+  // So iPhone: a faixa "Protecao ativa / SEM protecao" vem do heartbeat do
+  // Android e mentiria aqui -- o aviso do iPhone a substitui.
+  const iosOnlyChild = !!childPlatform?.iosOnly;
+  const pKey = child && !iosOnlyChild ? protectionKey(child) : null;
   const band = pKey ? BAND[PROTECTION_TONE[pKey]] : null;
   // Firewall: ate o responsavel liberar algo, o celular dela nao abre nada.
-  const needsEssentials = appRules.length > 0 && !appRules.some((r) => r.isWhitelisted);
+  const needsEssentials =
+    capabilities.guardianEnforcementControls && appRules.length > 0 && !appRules.some((r) => r.isWhitelisted);
   // One pending completion per task, keyed by the task it's for — lets the
   // list below flag a task that's waiting on approval instead of looking
   // exactly like one nobody has touched yet.
@@ -195,6 +204,9 @@ export default function ChildDetailScreen() {
         </View>
       ) : null}
 
+      {childPlatform?.ios ? <IosChildNotice name={childName} className="mt-2" /> : null}
+      {!capabilities.guardianEnforcementControls ? <IosGuardianNotice className="mt-2" /> : null}
+
       {needsEssentials ? (
         <Card className="mt-3 gap-3 border border-brand-500/30">
           <Text variant="title">{t("parental.essentials.cardTitle")}</Text>
@@ -218,6 +230,7 @@ export default function ChildDetailScreen() {
         <ActivityIndicator className="mt-10" color={colors.brand[500]} />
       ) : (
         <>
+          {capabilities.guardianEnforcementControls ? (
           <Card className="mt-2 gap-4">
             <View className="flex-row items-center justify-between">
               <View className="flex-1 pr-3">
@@ -298,8 +311,10 @@ export default function ChildDetailScreen() {
               )}
             </View>
           </Card>
+          ) : null}
 
-          {/* Sub-screens */}
+          {/* Sub-screens (limites/apps/horarios/uso/sites: so onde ha enforcement) */}
+          {capabilities.guardianEnforcementControls ? (
           <Card padded={false} className="mt-4 px-4">
             {links.map((l, i) => (
               <View key={l.key}>
@@ -314,6 +329,7 @@ export default function ChildDetailScreen() {
               </View>
             ))}
           </Card>
+          ) : null}
 
           {/* Tasks */}
           <View className="mt-6 flex-row items-center justify-between">

@@ -12,6 +12,7 @@ import {
   useDecideCompletion,
 } from "@/features/parental/queries";
 import { protectionKey } from "@/features/parental/protectionState";
+import { useMemberPlatforms } from "@/features/devices/queries";
 
 function ApproveRejectRow({
   title,
@@ -90,6 +91,9 @@ export default function ParentalScreen() {
   const { data: completions = [] } = usePendingCompletions();
   const decideExtra = useDecideExtraTime();
   const decideCompletion = useDecideCompletion();
+  // iPhone de crianca: sem bloqueio nem limite -- a linha nao pode dizer
+  // "Protecao ativa/desligada" (leitura do heartbeat do Android).
+  const platforms = useMemberPlatforms();
 
   const hasPending = extraTime.length > 0 || completions.length > 0;
   // Com dois filhos, "+15 min de tempo extra" sem dizer DE QUEM nao da para decidir.
@@ -168,7 +172,7 @@ export default function ParentalScreen() {
                     />
                   }
                   title={c.fullName}
-                  subtitle={estadoProtecao(c, t)}
+                  subtitle={platforms.get(c.userId)?.iosOnly ? t("iosLimits.childRowSubtitle") : estadoProtecao(c, t)}
                   showChevron
                   onPress={() => router.navigate(`/parental/${c.userId}` as never)}
                 />

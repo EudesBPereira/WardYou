@@ -46,11 +46,22 @@
     "showPassword": "Mostrar contraseña",
     "hidePassword": "Ocultar contraseña"
   },
+  "iosLimits": {
+    "childNoticeTitle": "{{name}} usa un iPhone",
+    "childNoticeBody": "En el iPhone WardYou muestra la ubicación y el SOS, pero todavía no bloquea apps ni limita el tiempo de pantalla. El control de apps solo funciona en celulares Android.",
+    "childRowSubtitle": "iPhone: solo ubicación y SOS",
+    "guardianTitle": "Controles de uso solo en Android",
+    "guardianBody": "Los límites de tiempo y el bloqueo de apps y sitios solo funcionan en celulares Android y no aparecen en este iPhone. Aquí puedes seguir la ubicación, el SOS y las tareas.",
+    "childHomeTitle": "En este iPhone",
+    "childHomeBody": "WardYou comparte tu ubicación y el SOS con tu familia. Los límites de tiempo y el bloqueo de apps todavía no existen en el iPhone.",
+    "onboardingChildBody": "En iPhone: ubicación y SOS. Sin bloqueo de apps ni límite de tiempo por ahora.",
+    "onboardingCodeSubtitle": "Pide el código de invitación al responsable y pégalo abajo. Aviso: en el iPhone todavía no hay bloqueo de apps ni límite de tiempo de pantalla."
+  },
   "onboarding": {
     "title": "Configuremos la app",
     "subtitle": "Esto define cómo se comportará WardYou en este dispositivo — es solo una vez.",
     "roleTutor": "Soy responsable / tutor",
-    "roleTutorBody": "Voy a gestionar mi familia, ver ubicaciones y configurar la protección.",
+    "roleTutorBody": "Voy a gestionar mi familia, ver la ubicación de quien la comparte conmigo y configurar la protección de los niños.",
     "roleChild": "Este dispositivo es de un niño o niña",
     "roleChildBody": "Modo protegido: límites de pantalla, tareas y SOS.",
     "roleElder": "Este dispositivo es de una persona mayor",
@@ -159,6 +170,7 @@
     "elderNote": "{{name}} tendrá que aceptar, en su propio dispositivo, compartir su ubicación y sus medicamentos. Hasta entonces no verás nada de eso.",
     "adultNote": "{{name}} es adulto/a y decide por sí mismo/a si comparte su ubicación. Tú no consientes por esa persona.",
     "minorDeclared": "Esta persona declaró ser menor de 18 años al registrarse. Hace falta el consentimiento de un responsable.",
+    "childNeedsMinor": "Solo los niños (menores de 18 años, con el consentimiento de un responsable) pueden tener este rol. Un adulto comparte su propia ubicación, por decisión suya.",
     "confirmPrompt": "Autentícate para consentir y aprobar",
     "consentAndApprove": "Consentir y aprobar",
     "pickRoleHint": "Elige un rol para aprobar.",
@@ -271,13 +283,13 @@
         "action": "Crear familia"
       },
       "addMember": {
-        "title": "Agregar a quien quieres proteger",
-        "body": "Invita a un niño, un adulto mayor u otro adulto con un código.",
+        "title": "Agregar a tu familia",
+        "body": "Invita a un niño, un adulto mayor u otro adulto con un código. Cada adulto decide si comparte su propia ubicación.",
         "action": "Invitar a alguien"
       },
       "setupPhone": {
-        "title": "Configurar el móvil de esa persona",
-        "body": "Instala WardYou en su móvil, entra con el código y sigue los pasos de protección.",
+        "title": "Ayudar a configurar el móvil",
+        "body": "Cada persona instala WardYou en su propio móvil y entra con el código. Para los niños, sigue los pasos de protección.",
         "action": "Ver cómo configurar"
       }
     },
@@ -366,7 +378,7 @@
       "locationStale": "Puede no ser la posición actual de {{name}} — la última actualización puede tener retraso.",
       "locationTitle": "Última ubicación",
       "noLocation": "Aún no ha compartido ubicación.",
-      "locationHidden": "La ubicación de este miembro está oculta — sin consentimiento activo.",
+      "locationHidden": "{{name}} no está compartiendo su ubicación contigo.",
       "battery": "Batería",
       "lastPlace": "Último lugar",
       "presence": "Visto por última vez",
@@ -673,8 +685,8 @@
       "radius": "Radio",
       "notifyEntry": "Avisar al entrar",
       "notifyExit": "Avisar al salir",
-      "members": "Miembros monitoreados",
-      "membersBody": "Sin selección, la zona aplica a todos.",
+      "members": "Miembros de esta zona",
+      "membersBody": "Sin selección, la zona aplica a todos. Los avisos solo te llegan de quien comparte su ubicación.",
       "noMembers": "No hay miembros en la familia."
     },
     "title": "Zonas seguras",
@@ -1253,7 +1265,8 @@
       "does4": "enviar tu ubicación junto con un SOS.",
       "notTitle": "Quién la ve y cómo se usa",
       "not": "Solo los miembros de tu familia en WardYou ven tu ubicación. No se usa para anuncios ni se vende.",
-      "note": "Mientras el uso compartido esté activado, se mantiene visible una notificación. Puedes desactivarlo cuando quieras en Ajustes → Consentimientos. En la siguiente pantalla, elige «Permitir todo el tiempo»."
+      "note": "Mientras el uso compartido esté activado, se mantiene visible una notificación. Puedes desactivarlo cuando quieras en Ajustes → Consentimientos. En la siguiente pantalla, elige «Permitir todo el tiempo».",
+      "noteIos": "Mientras el uso compartido esté activado, el iPhone muestra el indicador azul de ubicación. Puedes desactivarlo cuando quieras en Ajustes → Consentimientos. En la siguiente pantalla, elige permitir «Siempre»."
     },
     "deviceAdmin": {
       "title": "Impedir que WardYou sea eliminado",
@@ -1416,7 +1429,7 @@
       "usageAccess": {
         "title": "Acceso de uso desactivado",
         "body": "Sin esto, el tiempo de pantalla no se cuenta y el límite diario nunca se alcanza.",
-        "oemHint": "Toca y busca WardYou en la lista de apps"
+        "oemHint": "Toca y busca WardYou en la lista de apps. En Xiaomi aparece una pantalla “Peligro”: es el aviso estándar del sistema — marca “Soy consciente” y toca OK cuando termine la cuenta atrás"
       },
       "locationPermission": {
         "title": "Ubicación no permitida",
@@ -1506,6 +1519,11 @@
       "antifurtoLocation": {
         "title": "La ubicación del teléfono robado no se actualizará",
         "body": "Si el Modo Guardia se activa, tu familia recibe la alerta, pero con la pantalla bloqueada la ubicación del teléfono solo se envía si la ubicación está permitida todo el tiempo.",
+        "oemHint": "Elige “Permitir todo el tiempo”"
+      },
+      "zonesBackground": {
+        "title": "Los avisos de zona solo funcionan con la app abierta",
+        "body": "Para avisar a tu familia cuando llegas a un lugar o sales de él con la app cerrada, la ubicación debe estar permitida todo el tiempo.",
         "oemHint": "Elige “Permitir todo el tiempo”"
       },
       "antifurtoScreen": {

@@ -99,6 +99,29 @@ async function setMembers(zoneId: string, memberUserIds?: string[]) {
   });
 }
 
+/**
+ * Avisa os aparelhos da familia que as zonas mudaram, para cada um REGISTRAR as
+ * cercas do Geofencing API (alertas de zona sem o FGS 24 h). Dois canais: o
+ * realtime (app aberto: refaz a consulta) e um push silencioso (app fechado:
+ * a tarefa headless "zones-sync" busca as zonas e re-registra). Sem o segundo,
+ * o aparelho da crianca so aprenderia a zona nova na proxima vez que o app
+ * fosse aberto. Melhor esforco: nunca derruba o CRUD da zona.
+ */
+async function notifyZonesChanged(familyId: string, actorUserId: string) {
+  try {
+    emitToFamily(familyId, "ZonesChanged", { familyId });
+    const members = await prisma.family_members.findMany({
+      where: { FamilyId: familyId, Status: STATUS_ACTIVE, UserId: { not: null } },
+      select: { UserId: true },
+    });
+    const recipients = members.map((m) => m.UserId!).filter((id) => id !== actorUserId);
+    if (recipients.length === 0) return;
+    void pushToUsers(recipients, { title: "", body: "", dataOnly: true, data: { type: "zones-sync", familyId } });
+  } catch (err) {
+    console.error("[zones] falha ao avisar mudanca de zonas", err instanceof Error ? err.message : err);
+  }
+}
+
 export async function createZone(userId: string, input: UpsertZoneInput) {
   await requireMembership(input.familyId, userId, true);
   validate(input);
@@ -118,6 +141,7 @@ export async function createZone(userId: string, input: UpsertZoneInput) {
     },
   });
   await setMembers(zone.Id, input.memberUserIds);
+  void notifyZonesChanged(input.familyId, userId);
   return mapZone(zone, [...new Set(input.memberUserIds ?? [])]);
 }
 
@@ -142,6 +166,7 @@ export async function updateZone(userId: string, zoneId: string, input: UpsertZo
   // Replace member restrictions.
   await prisma.safety_zone_members.deleteMany({ where: { ZoneId: zoneId } });
   await setMembers(zoneId, input.memberUserIds);
+  void notifyZonesChanged(zone.FamilyId, userId);
   return mapZone(updated, [...new Set(input.memberUserIds ?? [])]);
 }
 
@@ -150,6 +175,7 @@ export async function deleteZone(userId: string, zoneId: string) {
   if (!zone) throw new AppError("ZoneNotFound", "Zona não encontrada.", 404);
   await requireMembership(zone.FamilyId, userId, true);
   await prisma.safety_zones.update({ where: { Id: zoneId }, data: { IsActive: false, UpdatedAt: new Date() } });
+  void notifyZonesChanged(zone.FamilyId, userId);
 }
 
 function toRad(deg: number) {

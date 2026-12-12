@@ -13,6 +13,8 @@ import {
   type AppRuleInput,
 } from "@/features/parental/queries";
 import { essentialGroup, type EssentialGroup } from "@/features/parental/essentialApps";
+import { RequireCapability } from "@/components/RequireCapability";
+import { capabilities } from "@/lib/platformCapabilities";
 
 const GROUP_ICON: Record<EssentialGroup, keyof typeof Ionicons.glyphMap> = {
   phone: "call",
@@ -43,7 +45,7 @@ function toInput(r: AppRuleDto, isWhitelisted: boolean): AppRuleInput {
  * mapas, camera) vem pre-marcados. O responsavel marca, desmarca e confirma --
  * nada e liberado sem o toque dele em "Liberar".
  */
-export default function EssentialsScreen() {
+function EssentialsScreenImpl() {
   const { t } = useTranslation();
   const { childUserId } = useLocalSearchParams<{ childUserId: string }>();
   const { data: children = [] } = useChildren();
@@ -193,5 +195,14 @@ export default function EssentialsScreen() {
         </>
       )}
     </ScreenContainer>
+  );
+}
+
+/** Rota so existe onde ha enforcement (nao no iPhone) -- ver lib/platformCapabilities.ts. */
+export default function EssentialsScreen() {
+  return (
+    <RequireCapability enabled={capabilities.guardianEnforcementControls} redirectTo="/parental">
+      <EssentialsScreenImpl />
+    </RequireCapability>
   );
 }

@@ -14,6 +14,8 @@ import {
   type AppRuleDto,
   type AppRuleInput,
 } from "@/features/parental/queries";
+import { RequireCapability } from "@/components/RequireCapability";
+import { capabilities } from "@/lib/platformCapabilities";
 
 // Firewall / allowlist model: everything is blocked by default; the guardian
 // toggles apps to "allowed", optionally caps each one's daily time, or grants
@@ -43,7 +45,7 @@ function fmtUntil(iso: string): string {
 
 const TEMP_HOURS = [1, 2, 4, 8];
 
-export default function AppRulesScreen() {
+function AppRulesScreenImpl() {
   const { t } = useTranslation();
   const { childUserId } = useLocalSearchParams<{ childUserId: string }>();
   const { data: rules = [], isLoading } = useAppRules(childUserId);
@@ -274,5 +276,14 @@ export default function AppRulesScreen() {
         </Pressable>
       </Modal>
     </ScreenContainer>
+  );
+}
+
+/** Rota so existe onde ha enforcement (nao no iPhone) -- ver lib/platformCapabilities.ts. */
+export default function AppRulesScreen() {
+  return (
+    <RequireCapability enabled={capabilities.guardianEnforcementControls} redirectTo="/parental">
+      <AppRulesScreenImpl />
+    </RequireCapability>
   );
 }

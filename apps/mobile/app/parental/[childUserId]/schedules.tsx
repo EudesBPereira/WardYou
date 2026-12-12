@@ -25,6 +25,8 @@ import {
   type SleepDto,
 } from "@/features/parental/queries";
 import { confirmDelete } from "@/lib/confirmDelete";
+import { RequireCapability } from "@/components/RequireCapability";
+import { capabilities } from "@/lib/platformCapabilities";
 
 const ALL_DAYS = 0b0111_1111;
 
@@ -57,7 +59,7 @@ const NEW_BLOCK: BlockDraft = {
 /** Qual horario esta sendo escolhido no seletor (e para que). */
 type PickerTarget = "sleepStart" | "sleepEnd" | "blockStart" | "blockEnd";
 
-export default function SchedulesScreen() {
+function SchedulesScreenImpl() {
   const { t } = useTranslation();
   const { childUserId } = useLocalSearchParams<{ childUserId: string }>();
   const cid = childUserId as string;
@@ -310,5 +312,14 @@ function TimeCard({ label, time, a11y, onPress }: { label: string; time: string;
       </Text>
       <Text variant="h2">{time}</Text>
     </Pressable>
+  );
+}
+
+/** Rota so existe onde ha enforcement (nao no iPhone) -- ver lib/platformCapabilities.ts. */
+export default function SchedulesScreen() {
+  return (
+    <RequireCapability enabled={capabilities.guardianEnforcementControls} redirectTo="/parental">
+      <SchedulesScreenImpl />
+    </RequireCapability>
   );
 }

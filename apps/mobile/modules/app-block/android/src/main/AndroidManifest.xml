@@ -218,6 +218,17 @@
         <action android:name="android.app.action.DEVICE_ADMIN_DISABLE_REQUESTED" />
       </intent-filter>
     </receiver>
+    <!-- Zone alerts via the Play Services Geofencing API (AppBlockGeofence.kt),
+         replacing the 24 h location foreground service as the zone-alert path
+         (Play removes geofencing as an approved FGS use on 2027-01-27). Woken by
+         the system with the app closed: takes ONE fresh fix and reports it to the
+         same server path as every other location report. Not exported: the
+         PendingIntent that targets it is explicit. Needs ACCESS_FINE_LOCATION +
+         ACCESS_BACKGROUND_LOCATION, merged from expo-location (the registration
+         checks both and logs "no-permission" instead of pretending). -->
+    <receiver
+      android:name=".AppBlockGeofenceReceiver"
+      android:exported="false" />
     <receiver
       android:name=".AppBlockBootReceiver"
       android:exported="true">

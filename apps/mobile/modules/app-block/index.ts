@@ -1,3 +1,5 @@
+import { Linking, Platform } from "react-native";
+
 /** No-op stub for platforms without the AccessibilityService (iOS, web).
  *  See index.android.ts for the real implementation. */
 export interface EnforcementState {
@@ -188,6 +190,24 @@ export function setLocationControlActive(_active: boolean): void {
   // no-op
 }
 
+export type GeofenceSyncResult = string;
+
+export async function syncGeofences(_planJson: string): Promise<GeofenceSyncResult> {
+  return "unsupported";
+}
+
+export function setGeofenceRemote(_baseUrl: string, _token: string, _expiresAtMs: number): void {
+  // no-op
+}
+
+export function clearGeofenceRemote(): void {
+  // no-op
+}
+
+export function geofenceRemoteExpiresAt(): number {
+  return 0;
+}
+
 export function consumeAdminDisabledFlag(): boolean {
   return false;
 }
@@ -212,8 +232,12 @@ export function openAutostartSettings(): void {
   // no-op
 }
 
+/** Nos Ajustes do app. No iOS isto e o unico caminho de recuperacao de uma
+ *  permissao negada (localizacao, notificacao): sem isto os fluxos de
+ *  `disclosure/flows.ts` que caem aqui apos uma negativa nao faziam nada. No
+ *  web continua no-op. (O Android usa index.android.ts, que nao passa por aqui.) */
 export function openAppSettings(): void {
-  // no-op
+  if (Platform.OS === "ios") void Linking.openSettings().catch(() => {});
 }
 
 export function isExemptFromHibernation(): boolean {

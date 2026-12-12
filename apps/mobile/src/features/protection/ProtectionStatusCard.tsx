@@ -1,4 +1,5 @@
 import { useAntifurtoStore } from "@/stores/antifurto";
+import { useGeofenceStore } from "@/features/zones/geofenceStore";
 import { useCallback, useEffect, useState } from "react";
 import { AppState, Platform, Pressable, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
@@ -62,6 +63,9 @@ export function ProtectionStatusCard({ modoCrianca }: { modoCrianca: boolean }) 
   // depende da isencao de bateria. Sem ler isto, a home de um adulto com o
   // antifurto armado dizia "Protecao completa" com a acessibilidade desligada.
   const armado = useAntifurtoStore((s) => s.armed);
+  // Alertas de zona (Geofencing API) dependem de "localizacao o tempo todo" em
+  // QUALQUER perfil -- ver diagnostics.ts "zonesBackground".
+  const zonasAtivas = useGeofenceStore((s) => s.fenceCount > 0);
   const { t } = useTranslation();
   const [diag, setDiag] = useState<Diagnostico | null>(null);
 
@@ -71,9 +75,9 @@ export function ProtectionStatusCard({ modoCrianca }: { modoCrianca: boolean }) 
   const pushNonce = usePushGrantNonce((n) => n.nonce);
 
   const medir = useCallback(() => {
-    diagnosticar({ modoCrianca, antifurtoArmado: armado }).then(setDiag).catch(() => setDiag(null));
+    diagnosticar({ modoCrianca, antifurtoArmado: armado, zonasAtivas }).then(setDiag).catch(() => setDiag(null));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [modoCrianca, armado, locNonce, pushNonce]);
+  }, [modoCrianca, armado, zonasAtivas, locNonce, pushNonce]);
 
   // Remede ao voltar do segundo plano E em intervalo fixo.
   //

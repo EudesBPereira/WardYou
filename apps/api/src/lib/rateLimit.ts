@@ -79,3 +79,9 @@ export const antifurtoTriggers = new AttemptLimiter(6, 60_000);
 export const antifurtoLocations = new AttemptLimiter(1, 10_000);
 /** Emissoes do token escopado: 10/min por usuario (o app emite 1 por login/renovacao; isto so segura abuso). */
 export const antifurtoTokenIssues = new AttemptLimiter(10, 60_000);
+
+// Geofence nativo (token escopado, sem o JS do app). Chave = userId.
+/** Emissoes do token escopado do geofence: 10/min por usuario (o app emite 1 por sincronizacao com token vencendo). */
+export const geofenceTokenIssues = new AttemptLimiter(10, 60_000);
+/** Relatos de posicao por transicao de geofence: 12/min. Uma saida de varias zonas dispara varias transicoes juntas; isto so segura um aparelho em loop. */
+export const geofenceReports = new AttemptLimiter(12, 60_000);

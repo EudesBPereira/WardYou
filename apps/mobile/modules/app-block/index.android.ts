@@ -118,6 +118,13 @@ interface AppBlockNativeModule {
   openHibernationSettings?(): void;
   consumeAntifurtoNonce?(nonce: string | null): boolean;
   setLocationControlActive?(active: boolean): void;
+  /** Added 2026-12-11 (alertas de zona pela Geofencing API, sem FGS 24 h — ver
+   *  AppBlockGeofence.kt). Ausentes num APK anterior. */
+  syncGeofences?(planJson: string): Promise<string>;
+  setGeofenceRemote?(baseUrl: string, token: string, expiresAtMs: number): void;
+  clearGeofenceRemote?(): void;
+  geofenceRemoteExpiresAt?(): number;
+  geofenceStatus?(): string;
   consumeAdminDisabledFlag(): boolean;
   addListener?(eventName: string, listener: () => void): { remove(): void };
 }
@@ -667,6 +674,47 @@ export function setLocationControlActive(active: boolean): void {
     nativeModule?.setLocationControlActive?.(active);
   } catch {
     /* best-effort */
+  }
+}
+
+/** Resultado de `syncGeofences`: "registered:N" | "cleared" | "no-permission"
+ *  | "unavailable:<codigo>" | "unsupported" (APK sem a funcao nativa). */
+export type GeofenceSyncResult = string;
+
+/** Substitui TODAS as cercas de zona deste aparelho pelo plano (JSON de
+ *  geofencePlan.ts). Plano vazio remove tudo. Nunca lanca. */
+export async function syncGeofences(planJson: string): Promise<GeofenceSyncResult> {
+  try {
+    if (!nativeModule?.syncGeofences) return "unsupported";
+    return await nativeModule.syncGeofences(planJson);
+  } catch (e) {
+    return `unavailable:${e instanceof Error ? e.name : "erro"}`;
+  }
+}
+
+/** Entrega ao nativo o token escopado do relato de geofence (30 dias). */
+export function setGeofenceRemote(baseUrl: string, token: string, expiresAtMs: number): void {
+  try {
+    nativeModule?.setGeofenceRemote?.(baseUrl, token, expiresAtMs);
+  } catch {
+    /* best-effort */
+  }
+}
+
+export function clearGeofenceRemote(): void {
+  try {
+    nativeModule?.clearGeofenceRemote?.();
+  } catch {
+    /* best-effort */
+  }
+}
+
+/** Epoch ms em que o token guardado vence; 0 = nao ha (ou APK antigo). */
+export function geofenceRemoteExpiresAt(): number {
+  try {
+    return nativeModule?.geofenceRemoteExpiresAt?.() ?? 0;
+  } catch {
+    return 0;
   }
 }
 

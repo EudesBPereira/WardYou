@@ -38,6 +38,7 @@ import { ProtectionStatusCard } from "@/features/protection/ProtectionStatusCard
 import { diagnosticar } from "@/features/protection/diagnostics";
 import { childSetupSeenKey, pendingSteps } from "@/features/childSetup/setupRules";
 import { ensureDisclosure, isDisclosureAccepted } from "@/features/disclosure/disclosureStore";
+import { capabilities } from "@/lib/platformCapabilities";
 
 const EXTRA_TIME_OPTIONS = [15, 30, 60];
 const HEARTBEAT_INTERVAL_MS = 60_000;
@@ -73,7 +74,9 @@ export function ChildHome() {
   // phone is used — without waiting for the report→server→refetch round trip.
   const [localUsedMinutes, setLocalUsedMinutes] = useState(0);
 
-  const hasLimits = status?.hasPolicy && status.isEnabled;
+  // Orcamento de tempo so existe onde ha enforcement: no iPhone nada aplica o
+  // limite, e mostrar "restam 40 min" seria uma promessa vazia.
+  const hasLimits = capabilities.childDeviceEnforcement && status?.hasPolicy && status.isEnabled;
   const remaining = status?.remainingMinutes ?? 0;
 
   // Presence + location ping so guardians see the child online and on the map,
@@ -209,7 +212,7 @@ export function ChildHome() {
       {isLoading ? <ActivityIndicator className="mt-8" color={colors.brand[500]} /> : null}
 
       {/* Paused by guardians */}
-      {status?.isPaused ? (
+      {capabilities.childDeviceEnforcement && status?.isPaused ? (
         <Card className="mt-2 flex-row items-center gap-3 border border-danger-500/30">
           <View className="h-12 w-12 items-center justify-center rounded-2xl bg-danger-50">
             <Ionicons name="pause-circle" size={26} color={colors.danger[500]} />
@@ -255,8 +258,22 @@ export function ChildHome() {
         </Card>
       ) : null}
 
+      {/* iPhone: diz a verdade a quem usa o aparelho, em vez de um orcamento de
+          tempo que nada aplica. */}
+      {!capabilities.childDeviceEnforcement ? (
+        <Card className="mt-2 flex-row items-start gap-3 border border-warning/40">
+          <Ionicons name="phone-portrait" size={22} color={colors.warning[700]} />
+          <View className="flex-1">
+            <Text variant="title">{t("iosLimits.childHomeTitle")}</Text>
+            <Text variant="caption" color="muted" className="mt-0.5">
+              {t("iosLimits.childHomeBody")}
+            </Text>
+          </View>
+        </Card>
+      ) : null}
+
       {/* Time budget of the day */}
-      {status && !status.hasPolicy ? (
+      {capabilities.childDeviceEnforcement && status && !status.hasPolicy ? (
         <Card tone="brand" className="mt-2 gap-1">
           <Text variant="title" color="inverse">
             {t("childHome.noPolicyTitle")}

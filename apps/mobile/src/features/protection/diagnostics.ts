@@ -5,6 +5,7 @@ import * as AppBlock from "@modules/app-block";
 import { isTripTrackingRunning } from "@/services/location/tripLocationTracking";
 import { isTripDeliveryStalled, readTripDelivery } from "@/services/location/tripDelivery";
 import { storage } from "@/lib/storage";
+import { capabilities } from "@/lib/platformCapabilities";
 import { getPushPermissionStatus } from "@/services/push/pushService";
 import { requestLocationAlways } from "@/services/location/locationService";
 import {
@@ -61,6 +62,12 @@ export type IdProblema =
   | "antifurtoSos"
   | "antifurtoScreen"
   | "antifurtoLocation"
+  /** ALERTAS DE ZONA (Geofencing API): ha zona valendo para este aparelho, mas a
+   *  localizacao so vale "enquanto usa o app" -- o sistema so entrega a
+   *  transicao de cerca com o app fechado se for "o tempo todo". Vale para
+   *  QUALQUER perfil (adulto, crianca, idoso), por isso nao fica atras de
+   *  modoCrianca. */
+  | "zonesBackground"
   /** Modo Guarda armado num aparelho sem PIN/senha/padrao: lockNow() "trava"
    *  uma tela que destrava com um deslize -- a promessa do aparelho travado
    *  nao existe. */
@@ -138,6 +145,9 @@ export interface OpcoesDiagnostico {
    * viajando e o mesmo "gritar perigo onde nao ha" que esvazia o aviso.
    */
   emViagem?: boolean;
+  /** Ha cerca de zona planejada para este aparelho (useGeofenceStore). So entao o
+   *  alerta de zona passa a depender da permissao de segundo plano. */
+  zonasAtivas?: boolean;
 }
 
 /** Ordem importa: e a ordem em que aparecem para o usuario resolver. */
@@ -145,9 +155,14 @@ export async function diagnosticar({
   modoCrianca = false,
   antifurtoArmado = false,
   emViagem = false,
+  zonasAtivas = false,
 }: OpcoesDiagnostico = {}): Promise<Diagnostico> {
   const problemas: Problema[] = [];
-  const android = Platform.OS === "android";
+  // Itens de protecao exclusivos do Android (acessibilidade, uso, sobreposicao,
+  // bateria, autostart, hibernacao, tela cheia, alarmes exatos, Device Admin):
+  // no iPhone nao existem e NAO podem aparecer no cartao. Mesmo valor de
+  // `Platform.OS === "android"` -- ver lib/platformCapabilities.ts.
+  const android = capabilities.androidProtectionDiagnostics;
 
   const online = await temRede();
   if (!online) {
@@ -198,6 +213,20 @@ export async function diagnosticar({
   // o Modo Guarda pode nem estar em viagem nem ter criancas.
   if (!emViagem && !modoCrianca && antifurtoArmado && permissao === "whenInUse") {
     problemas.push({ id: "antifurtoLocation", severidade: "degrada", resolver: pedirLocalizacaoSempre });
+  }
+  // ALERTAS DE ZONA (Geofencing API, sem o FGS 24 h): o registro das cercas
+  // exige "o tempo todo" -- com "so enquanto usa" o nativo se recusa a registrar
+  // ("no-permission") e a familia deixa de ser avisada da chegada/saida com o app
+  // fechado. NAO fica atras de modoCrianca: um adulto com zonas valendo para ele
+  // tem a mesma dependencia. `degrada`: com o app aberto o aviso ainda sai pelo
+  // relato normal de posicao. Quando outro item JA pede a mesma permissao
+  // (viagem, crianca, Modo Guarda) nao repete a causa -- o toque resolve todos.
+  if (
+    zonasAtivas &&
+    permissao === "whenInUse" &&
+    !problemas.some((p) => p.id === "locationBackground" || p.id === "antifurtoLocation")
+  ) {
+    problemas.push({ id: "zonesBackground", severidade: "degrada", resolver: pedirLocalizacaoSempre });
   }
   // A tarefa esta rodando MESMO? So faz sentido perguntar quando ha viagem
   // ativa e quando ha permissao para ela rodar -- sem permissao/GPS o aviso
@@ -442,7 +471,10 @@ async function nivelPermissaoLocalizacao(): Promise<"always" | "whenInUse" | "de
   try {
     const fg = await Location.getForegroundPermissionsAsync();
     if (!fg.granted) return "denied";
-    if (Platform.OS !== "android") return "always";
+    // Web nao tem o degrau "so enquanto usa". Android E iOS tem: no iPhone o
+    // segundo plano (presenca, viagem) exige "Sempre"; sem medir, o cartao diria
+    // "Protecao completa" com o compartilhamento parando ao fechar o app.
+    if (Platform.OS !== "android" && Platform.OS !== "ios") return "always";
     const bg = await Location.getBackgroundPermissionsAsync();
     return bg.granted ? "always" : "whenInUse";
   } catch {
