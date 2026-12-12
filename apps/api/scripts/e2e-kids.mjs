@@ -291,6 +291,111 @@ const badAvatar = await api(`/api/v1/families/${familyId}/members/${cRow2.id}/av
 });
 check("invalid photo payload is rejected", badAvatar.status === 400);
 
+// ── Corridas: ler-checar-gravar sem indice unico (2026-12-11) ──────────────
+// Cada bloco dispara N requisicoes SIMULTANEAS e confere que so uma vale. Antes
+// todas passavam pela checagem e duplicavam o efeito (credito, linha, aviso).
+const par = (n, fn) => Promise.all(Array.from({ length: n }, (_, i) => fn(i)));
+const sorted = (rs) => rs.map((r) => r.status).sort().join(",");
+const guard2 = await registerAndLogin("guard2");
+const solo = await registerAndLogin("solo");
+const outs = await Promise.all([1, 2, 3, 4].map((i) => registerAndLogin(`out${i}`)));
+await api("/api/v1/families/join", { method: "POST", token: guard2.token, body: { inviteCode } });
+const g2row = (await api("/api/v1/families/members", { token: admin.token })).json.find((m) => m.userId === guard2.userId);
+await api(`/api/v1/families/${familyId}/members/${g2row.id}/approve`, { method: "POST", token: admin.token, body: { role: "guardian" } });
+
+// Tarefa: 4 envios simultaneos -> 1 conclusao pendente (antes: 4, cada uma creditava).
+const raceTask = await api(`/api/v1/parental/children/${child.userId}/tasks`, {
+  method: "POST", token: admin.token, body: { title: "Corrida", category: "Household", rewardMinutes: 10 },
+});
+const extraBefore = (await api("/api/v1/parental/my-status", { token: child.token })).json.extraMinutesToday;
+const subs = await par(4, () => api("/api/v1/parental/tasks/complete", { method: "POST", token: child.token, body: { taskId: raceTask.json.id } }));
+check("4 envios simultaneos da tarefa -> um 200 e tres 409", sorted(subs) === "200,409,409,409", sorted(subs));
+const racePend = (await api("/api/v1/parental/tasks/completions/pending", { token: admin.token })).json.filter((c) => c.childTaskId === raceTask.json.id);
+check("...e so uma conclusao pendente", racePend.length === 1, String(racePend.length));
+if (racePend[0]) {
+  await api(`/api/v1/parental/tasks/completions/${racePend[0].id}/approve`, { method: "PUT", token: admin.token, body: {} });
+}
+const extraAfter = (await api("/api/v1/parental/my-status", { token: child.token })).json.extraMinutesToday;
+check("a recompensa creditou uma vez so (+10, nao +40)", extraAfter - extraBefore === 10, `+${extraAfter - extraBefore}`);
+
+// Tempo extra: 4 pedidos simultaneos -> um unico pedido pendente.
+const exReqs = await par(4, () => api("/api/v1/parental/extra-time/request", {
+  method: "POST", token: child.token, body: { childUserId: child.userId, requestedMinutes: 5 },
+}));
+const exIds = new Set(exReqs.map((r) => r.json?.id));
+const exPending = (await api("/api/v1/parental/extra-time/pending", { token: admin.token })).json.filter((r) => r.childUserId === child.userId);
+check("4 pedidos de tempo extra simultaneos -> um pedido so", exIds.size === 1 && exPending.length === 1, `${exIds.size} ids, ${exPending.length} pendentes`);
+if (exPending[0]) await api(`/api/v1/parental/extra-time/${exPending[0].id}/reject`, { method: "PUT", token: admin.token });
+
+// Convite de uso unico: 4 usuarios com o mesmo codigo -> so um entra.
+const oneShot = await api(`/api/v1/families/${familyId}/invites`, { method: "POST", token: admin.token, body: {} });
+const outJoins = await Promise.all(outs.map((u) => api("/api/v1/families/join", { method: "POST", token: u.token, body: { inviteCode: oneShot.json.inviteCode } })));
+const outSorted = sorted(outJoins);
+check("convite de uso unico com 4 usuarios simultaneos -> um 200 e tres 400", outSorted === "200,400,400,400", outSorted);
+check("...com o codigo InvalidInvitation para quem perdeu", outJoins.filter((r) => r.status === 400).every((r) => r.json?.code === "InvalidInvitation"));
+
+// Mesmo usuario entrando 4x -> uma linha de membro.
+const soloJoins = await par(4, () => api("/api/v1/families/join", { method: "POST", token: solo.token, body: { inviteCode } }));
+const soloRows = (await api("/api/v1/families/members", { token: admin.token })).json.filter((m) => m.userId === solo.userId);
+check("mesmo usuario entra 4x ao mesmo tempo -> uma linha, um 200", sorted(soloJoins) === "200,409,409,409" && soloRows.length === 1, `${sorted(soloJoins)} / ${soloRows.length} linhas`);
+
+// Aprovar o mesmo pedido 3x -> um 200 e dois 409; aprovar x recusar nao se sobrescrevem.
+const triple = await Promise.all([0, 1, 2].map(() => api(`/api/v1/families/${familyId}/members/${soloRows[0].id}/approve`, { method: "POST", token: admin.token, body: { role: "member" } })));
+check("3 aprovacoes simultaneas do mesmo pedido -> 200,409,409", sorted(triple) === "200,409,409", sorted(triple));
+const winner = outs[outJoins.findIndex((r) => r.status === 200)];
+const winnerRow = (await api("/api/v1/families/members", { token: admin.token })).json.find((m) => m.userId === winner.userId);
+const dec = await Promise.all([
+  api(`/api/v1/families/${familyId}/members/${winnerRow.id}/approve`, { method: "POST", token: admin.token, body: { role: "member" } }),
+  api(`/api/v1/families/${familyId}/members/${winnerRow.id}/reject`, { method: "POST", token: admin.token, body: {} }),
+]);
+check("aprovar x recusar simultaneos -> exatamente um vence (200 + 409)", sorted(dec) === "200,409", dec.map((r) => r.status).join("/"));
+const decRow = (await api("/api/v1/families/members", { token: admin.token })).json.find((m) => m.userId === winner.userId);
+const approvedWon = dec[0].status === 200;
+check("...e o estado final e o da decisao que venceu", approvedWon ? decRow?.membershipStatus === "active" : !decRow);
+
+// Dois admins se rebaixando juntos -> a familia nunca fica sem admin.
+await api(`/api/v1/families/${familyId}/members/${g2row.id}/role`, { method: "PUT", token: admin.token, body: { role: "admin" } });
+const adminRow = (await api("/api/v1/families/members", { token: admin.token })).json.find((m) => m.userId === admin.userId);
+const demos = await Promise.all([
+  api(`/api/v1/families/${familyId}/members/${g2row.id}/role`, { method: "PUT", token: admin.token, body: { role: "member" } }),
+  api(`/api/v1/families/${familyId}/members/${adminRow.id}/role`, { method: "PUT", token: guard2.token, body: { role: "member" } }),
+]);
+const adminsLeft = (await api("/api/v1/families/members", { token: admin.token })).json.filter((m) => m.role === "admin").length;
+check("dois admins se rebaixando juntos -> um 409 e a familia mantem 1 admin", sorted(demos) === "200,409" && adminsLeft === 1, `${sorted(demos)} / ${adminsLeft} admin`);
+// Devolve o admin ao usuario "admin" se foi ele quem perdeu o papel (o resto do script nao depende, mas mantem a familia utilizavel).
+const adminStill = (await api("/api/v1/families/members", { token: admin.token })).json.find((m) => m.userId === admin.userId);
+const survivor = adminStill?.role === "admin" ? admin : guard2;
+
+// SOS: dois responsaveis confirmando/encerrando juntos -> uma unica auditoria cada.
+const sosRace = await api("/api/v1/sos", { method: "POST", token: child.token, body: { familyId } });
+const sosAcks = await Promise.all([admin, guard2].map((u) => api(`/api/v1/sos/${sosRace.json.id}/acknowledge`, { method: "PUT", token: u.token })));
+const ackAudits = (await api("/api/v1/audit/my-data-access?pageSize=100", { token: child.token })).json.items.filter((x) => x.action === "SosAcknowledged");
+check("2 confirmacoes simultaneas de SOS -> ambos 200, uma auditoria so", sorted(sosAcks) === "200,200" && ackAudits.length === 1, `${sorted(sosAcks)} / ${ackAudits.length} auditorias`);
+const sosCloses = await Promise.all([admin, guard2, admin, guard2].map((u) => api(`/api/v1/sos/${sosRace.json.id}/close`, { method: "PUT", token: u.token })));
+const closeAudits = (await api("/api/v1/audit/my-data-access?pageSize=100", { token: child.token })).json.items.filter((x) => x.action === "SosClosed");
+check("4 encerramentos simultaneos de SOS -> uma auditoria so", sorted(sosCloses) === "200,200,200,200" && closeAudits.length === 1, `${closeAudits.length} auditorias`);
+
+// Idoso: agenda de remedios e "tomei" simultaneos nao duplicam.
+await api("/api/v1/consents/HealthData/accept", { method: "POST", token: elder.token, body: { version: "e2e" } });
+const medBody = { medications: [{ name: "Corrida", dosage: "1", times: ["08:00"], daysOfWeek: 127 }] };
+const medPuts = await par(4, () => api(`/api/v1/elder/${elder.userId}/medications`, { method: "PUT", token: survivor.token, body: medBody }));
+const medList = (await api(`/api/v1/elder/${elder.userId}/medications`, { token: survivor.token })).json;
+const medArr = Array.isArray(medList) ? medList : medList.medications ?? [];
+check("4 PUTs simultaneos da agenda -> uma copia do remedio", medPuts.every((r) => r.status === 200) && medArr.length === 1, `${medArr.length} remedios`);
+const taken = await par(4, () => api(`/api/v1/elder/medications/${medArr[0].id}/taken`, { method: "POST", token: elder.token, body: { time: "08:00" } }));
+const adh = (await api("/api/v1/elder/adherence/my", { token: elder.token })).json;
+check("4 \"tomei\" simultaneos -> uma dose registrada", taken.every((r) => r.status === 200) && adh.length === 1, `${adh.length} registros`);
+
+// Consentimento: 4 aceites simultaneos -> exatamente um ativo.
+const accepts = await par(4, () => api("/api/v1/consents/LocationSharing/accept", { method: "POST", token: guard2.token, body: { version: "e2e" } }));
+const activeLoc = (await api("/api/v1/consents", { token: guard2.token })).json.filter((c) => c.type === "LocationSharing" && c.isActive);
+check("4 aceites simultaneos de consentimento -> um ativo so", accepts.every((r) => r.status === 200) && activeLoc.length === 1, `${activeLoc.length} ativos`);
+
+// Aparelho: 4 registros simultaneos do mesmo aparelho -> uma linha.
+const devs = await par(4, () => api("/api/v1/auth/register-device", { method: "POST", token: solo.token, body: { deviceName: "Pixel Corrida", platform: "Android" } }));
+const devList = (await api("/api/v1/devices", { token: solo.token })).json ?? [];
+check("4 registros simultaneos do mesmo aparelho -> um device", new Set(devs.map((r) => r.json?.deviceId)).size === 1 && devList.length === 1, `${devList.length} devices`);
+
 const failed = results.filter((r) => !r.ok);
 console.log(`\n${results.length - failed.length}/${results.length} passed`);
 process.exit(failed.length ? 1 : 0);

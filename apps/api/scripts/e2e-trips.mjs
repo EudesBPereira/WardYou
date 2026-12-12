@@ -99,7 +99,21 @@ check("viagem encerrada: B NAO ve mais a posicao de A", aAfterClose && aAfterClo
 const leave = await api(`/api/v1/travels/${tripId}/leave`, { method: "POST", token: b.token });
 check("B leaves", leave.status === 204);
 
+// Corrida (2026-12-11): toque duplo no "entrar" -- o mesmo usuario aceitando o convite
+// 4x ao mesmo tempo. Antes so o indice unico (viagem, usuario) segurava a duplicata e as
+// outras tres requisicoes viravam 500; agora todas sao 200, com uma unica linha de membro.
+const d = await registerAndLogin("d");
+const raceTrip = await api("/api/v1/travels", { method: "POST", token: a.token, body: { name: "E2E Corrida", type: "group" } });
+const raceInv = await api(`/api/v1/travels/${raceTrip.json.id}/invites`, { method: "POST", token: a.token, body: {} });
+const raceJoins = await Promise.all(Array.from({ length: 4 }, () =>
+  api(`/api/v1/travels/invites/${raceInv.json.inviteCode}/accept`, { method: "POST", token: d.token, body: { consent: true } }),
+));
+const raceStatuses = raceJoins.map((r) => r.status).join(",");
+check("4 aceites simultaneos do mesmo usuario -> todos 200, sem 500", raceJoins.every((r) => r.status === 200), raceStatuses);
+const raceMembers = (await api(`/api/v1/travels/${raceTrip.json.id}/members`, { token: a.token })).json ?? [];
+check("...e uma unica linha de membro", raceMembers.filter((m) => m.userId === d.userId).length === 1, String(raceMembers.filter((m) => m.userId === d.userId).length));
+
 const failed = results.filter((r) => !r.ok);
 console.log(`\n${results.length - failed.length}/${results.length} passed`);
-console.log("CLEANUP_EMAILS=" + [a.email, b.email, c.email].join(","));
+console.log("CLEANUP_EMAILS=" + [a.email, b.email, c.email, d.email].join(","));
 process.exit(failed.length ? 1 : 0);

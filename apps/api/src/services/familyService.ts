@@ -2,6 +2,7 @@ import { randomInt, randomUUID } from "node:crypto";
 import { prisma } from "../db.js";
 import { env } from "../env.js";
 import { AppError } from "../lib/errors.js";
+import { withAdvisoryLock } from "../lib/dbLock.js";
 import { writeAudit } from "./auditService.js";
 import { emitToUser, emitToUsers, joinUserToFamilyRoom, removeUserFromFamilyRoom } from "../realtime.js";
 import { pushToUser, pushToUsers } from "./pushService.js";
@@ -327,11 +328,6 @@ export async function joinFamily(userId: string, inviteCode: string, role?: stri
     throw new AppError("ValidationError", "Este papel só pode ser concedido por um administrador.", 400);
   }
 
-  const existing = await prisma.family_members.findFirst({ where: { FamilyId: familyId, UserId: user.Id } });
-  if (existing && existing.Status !== STATUS.disabled) {
-    throw new AppError("AlreadyFamilyMember", "O usuário já participa desta família.", 409);
-  }
-
   const now = new Date();
   const memberData = {
     Role: requestedRole,
@@ -340,22 +336,35 @@ export async function joinFamily(userId: string, inviteCode: string, role?: stri
     DisplayName: user.FullName,
     JoinedAt: now,
   };
+  const joiningFamilyId = familyId;
 
-  let member;
-  if (existing) {
-    member = await prisma.family_members.update({ where: { Id: existing.Id }, data: memberData });
-  } else {
-    member = await prisma.family_members.create({
-      data: { Id: randomUUID(), FamilyId: familyId, UserId: user.Id, ...memberData },
+  // Duas corridas aqui, ambas "ler, checar, gravar" sem indice unico no schema:
+  //  1. o MESMO usuario entrando varias vezes ao mesmo tempo (toque duplo) criava
+  //     uma linha de membro por requisicao -- a trava por (familia, usuario) as
+  //     serializa e a segunda ja encontra a primeira (409 AlreadyFamilyMember);
+  //  2. o convite gerado e de USO UNICO, mas usuarios diferentes com o mesmo codigo
+  //     passavam todos pela checagem IsUsed e entravam -- o limite era furado. O
+  //     convite agora e "consumido" por um update condicional (ainda nao usado)
+  //     na mesma transacao que cria o membro: quem perde recebe 400 InvalidInvitation.
+  const member = await withAdvisoryLock(`family-join:${joiningFamilyId}:${user.Id}`, async (tx) => {
+    const existing = await tx.family_members.findFirst({ where: { FamilyId: joiningFamilyId, UserId: user.Id } });
+    if (existing && existing.Status !== STATUS.disabled) {
+      throw new AppError("AlreadyFamilyMember", "O usuário já participa desta família.", 409);
+    }
+    if (invite) {
+      const consumed = await tx.family_invites.updateMany({
+        where: { Id: invite.Id, IsUsed: false, IsActive: true },
+        data: { IsUsed: true, IsActive: false, UsedAt: now },
+      });
+      if (consumed.count === 0) {
+        throw new AppError("InvalidInvitation", "O convite informado está expirado ou já foi utilizado.", 400);
+      }
+    }
+    if (existing) return tx.family_members.update({ where: { Id: existing.Id }, data: memberData });
+    return tx.family_members.create({
+      data: { Id: randomUUID(), FamilyId: joiningFamilyId, UserId: user.Id, ...memberData },
     });
-  }
-
-  if (invite) {
-    await prisma.family_invites.update({
-      where: { Id: invite.Id },
-      data: { IsUsed: true, IsActive: false, UsedAt: now },
-    });
-  }
+  });
 
   // Notify the family's admins/guardians in real time so the pending request
   // surfaces immediately (Home banner + Família tab) instead of only on their
@@ -391,6 +400,9 @@ async function memberForAdmin(familyId: string, memberId: string, adminUserId: s
   if (!member) throw new AppError("FamilyMemberNotFound", "Membro da família não encontrado.", 404);
   return member;
 }
+
+const memberAlreadyDecided = () =>
+  new AppError("MembershipAlreadyDecided", "Este pedido já foi decidido por outro administrador.", 409);
 
 /**
  * Approve a pending join request (admin only). The admin may set the member's
@@ -429,14 +441,23 @@ export async function approveMember(
       400,
     );
   }
-  const updated = await prisma.family_members.update({
-    where: { Id: member.Id },
+  // A decisao so vale se o membro AINDA estiver no estado em que foi lido: dois
+  // admins decidindo ao mesmo tempo (aprovar x aprovar, aprovar x recusar) nao
+  // podem se sobrescrever em silencio -- antes a ultima gravacao vencia, a recusa
+  // "bem-sucedida" deixava o membro ativo, e a aprovacao em dobro gravava o
+  // consentimento parental e avisava o membro duas vezes. Quem perde recebe 409.
+  const claimed = await prisma.family_members.updateMany({
+    where: { Id: member.Id, Status: member.Status, Role: member.Role },
     data: {
       Status: STATUS.active,
       LinkType: LINK_TYPE.accountLinked,
       LastSeenAt: member.LastSeenAt ?? new Date(),
       ...(requestedRole !== undefined ? { Role: requestedRole } : {}),
     },
+  });
+  if (claimed.count === 0) throw memberAlreadyDecided();
+  const updated = await prisma.family_members.findUniqueOrThrow({
+    where: { Id: member.Id },
     include: { users: { select: { FullName: true, AvatarUrl: true } } },
   });
   // The approved member's own device is likely sitting on the "pending approval"
@@ -567,18 +588,25 @@ export async function setMemberRole(adminUserId: string, familyId: string, membe
   if (newRole === ROLE.child && member.Role !== ROLE.child && member.UserId) {
     await assertChildRoleAllowedByAge(member.UserId);
   }
-  if (member.Role === ROLE.admin && newRole !== ROLE.admin) {
-    const otherAdmins = await prisma.family_members.count({
-      where: { FamilyId: familyId, Role: ROLE.admin, Status: STATUS.active, Id: { not: member.Id } },
-    });
-    if (otherAdmins === 0) {
-      throw new AppError("Conflict", "A família precisa de ao menos um administrador.", 409);
+  // "Sempre ao menos um admin" e contar os outros e depois gravar: dois admins se
+  // rebaixando ao mesmo tempo viam, cada um, o OUTRO como admin restante, os dois
+  // passavam e a familia ficava sem nenhum administrador (reproduzido: 2 admins ->
+  // 0). A trava por familia serializa contagem + gravacao; o segundo ja conta o
+  // primeiro como rebaixado e recebe 409.
+  const updated = await withAdvisoryLock(`family-admins:${familyId}`, async (tx) => {
+    if (member.Role === ROLE.admin && newRole !== ROLE.admin) {
+      const otherAdmins = await tx.family_members.count({
+        where: { FamilyId: familyId, Role: ROLE.admin, Status: STATUS.active, Id: { not: member.Id } },
+      });
+      if (otherAdmins === 0) {
+        throw new AppError("Conflict", "A família precisa de ao menos um administrador.", 409);
+      }
     }
-  }
-  const updated = await prisma.family_members.update({
-    where: { Id: member.Id },
-    data: { Role: newRole },
-    include: { users: { select: { FullName: true, AvatarUrl: true } } },
+    return tx.family_members.update({
+      where: { Id: member.Id },
+      data: { Role: newRole },
+      include: { users: { select: { FullName: true, AvatarUrl: true } } },
+    });
   });
   if (updated.UserId) emitToUser(updated.UserId, "MemberRoleChanged", { familyId });
   return mapMember(updated);
@@ -696,9 +724,14 @@ export async function setMemberNickname(
 /** Reject a pending join request — soft-disable the membership (admin only). */
 export async function rejectMember(adminUserId: string, familyId: string, memberId: string) {
   const member = await memberForAdmin(familyId, memberId, adminUserId);
-  const updated = await prisma.family_members.update({
-    where: { Id: member.Id },
+  // Condicional pelo mesmo motivo da aprovacao (ver approveMember).
+  const claimed = await prisma.family_members.updateMany({
+    where: { Id: member.Id, Status: member.Status },
     data: { Status: STATUS.disabled },
+  });
+  if (claimed.count === 0) throw memberAlreadyDecided();
+  const updated = await prisma.family_members.findUniqueOrThrow({
+    where: { Id: member.Id },
     include: { users: { select: { FullName: true, AvatarUrl: true } } },
   });
   // Sockets ja conectados continuariam na sala ate reconectar.

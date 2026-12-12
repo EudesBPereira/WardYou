@@ -1,8 +1,10 @@
 import { randomInt, randomUUID } from "node:crypto";
+import type { Prisma } from "@prisma/client";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { prisma } from "../db.js";
 import { AppError } from "../lib/errors.js";
+import { withAdvisoryLock } from "../lib/dbLock.js";
 import { emitToUsers } from "../realtime.js";
 import { pushToUsers } from "../services/pushService.js";
 import { writeAudit } from "../services/auditService.js";
@@ -245,8 +247,9 @@ async function recordTripConsent(
   organizerUserId: string,
   choices: { shareLiveLocation: boolean; shareBatteryStatus: boolean; receiveSosAlerts: boolean },
   now: Date,
+  db: Pick<Prisma.TransactionClient, "consent_grants" | "audit_logs"> = prisma,
 ) {
-  await prisma.consent_grants.updateMany({
+  await db.consent_grants.updateMany({
     where: { SubjectUserId: userId, TravelGroupId: tripId, SourceType: CONSENT_GRANT_SOURCE_TRAVEL, IsActive: true },
     data: { IsActive: false, RevokedAt: now },
   });
@@ -255,7 +258,7 @@ async function recordTripConsent(
     ...(choices.shareBatteryStatus ? [TRIP_SCOPE.battery] : []),
     ...(choices.receiveSosAlerts ? [TRIP_SCOPE.sosAlerts] : []),
   ];
-  const grant = await prisma.consent_grants.create({
+  const grant = await db.consent_grants.create({
     data: {
       Id: randomUUID(),
       SubjectUserId: userId,
@@ -268,13 +271,16 @@ async function recordTripConsent(
       consent_grant_scopes: { create: scopes.map((Scope) => ({ Id: randomUUID(), Scope })) },
     },
   });
-  await writeAudit({
-    actorUserId: userId,
-    action: "ConsentGranted",
-    sourceType: "Travel",
-    targetUserId: userId,
-    metadata: { type: "TripJoin", travelGroupId: tripId, grantId: grant.Id, scopes },
-  });
+  await writeAudit(
+    {
+      actorUserId: userId,
+      action: "ConsentGranted",
+      sourceType: "Travel",
+      targetUserId: userId,
+      metadata: { type: "TripJoin", travelGroupId: tripId, grantId: grant.Id, scopes },
+    },
+    db,
+  );
 }
 
 async function uniqueInviteCode(): Promise<string> {
@@ -713,9 +719,6 @@ export async function registerTripsRoutes(app: FastifyInstance) {
         throw new AppError("InviteExpired", "O convite expirou ou a viagem foi encerrada.", 409);
       }
 
-      const existing = await prisma.travel_group_members.findFirst({
-        where: { TravelGroupId: trip.Id, UserId: userId },
-      });
       const memberData = {
         ShareLiveLocation: body.shareLiveLocation,
         ShareBatteryStatus: body.shareBatteryStatus,
@@ -724,20 +727,28 @@ export async function registerTripsRoutes(app: FastifyInstance) {
         LeftAt: null,
         IsActive: true,
       };
-      if (existing) {
-        await prisma.travel_group_members.update({ where: { Id: existing.Id }, data: memberData });
-      } else {
-        await prisma.travel_group_members.create({
-          data: { Id: randomUUID(), TravelGroupId: trip.Id, UserId: userId, ...memberData },
+      // Toque duplo no "entrar": o "ja e membro? senao cria" e ler-checar-gravar e so o
+      // indice unico (viagem, usuario) segurava a duplicata -- as outras requisicoes
+      // viravam 500, e o aceite (consent_grants) podia ficar duplicado. A trava por
+      // (viagem, usuario) serializa; a segunda requisicao so atualiza o que a primeira criou.
+      await withAdvisoryLock(`trip-join:${trip.Id}:${userId}`, async (tx) => {
+        const existing = await tx.travel_group_members.findFirst({
+          where: { TravelGroupId: trip.Id, UserId: userId },
         });
-      }
-      await recordTripConsent(userId, trip.Id, trip.CreatedByUserId, body, now);
-      if (!invite.IsUsed) {
-        await prisma.travel_invites.update({
-          where: { Id: invite.Id },
+        if (existing) {
+          await tx.travel_group_members.update({ where: { Id: existing.Id }, data: memberData });
+        } else {
+          await tx.travel_group_members.create({
+            data: { Id: randomUUID(), TravelGroupId: trip.Id, UserId: userId, ...memberData },
+          });
+        }
+        await recordTripConsent(userId, trip.Id, trip.CreatedByUserId, body, now, tx);
+        // Convite de viagem e compartilhavel (varios usam): so registra o primeiro uso.
+        await tx.travel_invites.updateMany({
+          where: { Id: invite.Id, IsUsed: false },
           data: { IsUsed: true, UsedByUserId: userId, UsedAt: now },
         });
-      }
+      });
       // Everyone on the trip sees the new member (and their pin) live, and gets
       // a visible heads-up — without having to reopen the app.
       const joiner = await prisma.users.findFirst({ where: { Id: userId }, select: { FullName: true } });

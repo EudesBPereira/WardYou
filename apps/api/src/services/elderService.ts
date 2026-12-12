@@ -1,6 +1,8 @@
 import { randomUUID } from "node:crypto";
+import type { Prisma } from "@prisma/client";
 import { prisma } from "../db.js";
 import { AppError } from "../lib/errors.js";
+import { withAdvisoryLock } from "../lib/dbLock.js";
 import { ROLE, STATUS } from "./familyService.js";
 import { writeAudit, AUDIT_ACTION } from "./auditService.js";
 import { emitToUsers } from "../realtime.js";
@@ -128,24 +130,31 @@ export interface MedicationInput {
 export async function upsertMedications(userId: string, elderUserId: string, medications: MedicationInput[]) {
   await ensureManages(userId, elderUserId);
   await ensureHealthConsent(elderUserId);
-  await prisma.medication_reminders.deleteMany({ where: { ElderUserId: elderUserId } });
   const now = new Date();
   const valid = medications.filter((m) => m.name?.trim());
-  if (valid.length > 0) {
-    await prisma.medication_reminders.createMany({
-      data: valid.map((m) => ({
-        Id: randomUUID(),
-        ElderUserId: elderUserId,
-        ManagedByUserId: userId,
-        Name: m.name.trim(),
-        Dosage: m.dosage?.trim() || null,
-        Times: [...new Set((m.times ?? []).map((t) => t.trim()).filter(Boolean))].join(","),
-        DaysOfWeek: m.daysOfWeek,
-        IsActive: true,
-        CreatedAt: now,
-      })),
-    });
-  }
+  // "Apaga tudo e recria" tem que ser atomico e exclusivo: dois responsaveis
+  // salvando juntos (ou um toque duplo) apagavam, cada um, so o que ja existia
+  // e entao inseriam -- a agenda do idoso ficava com os remedios em dobro (4 PUTs
+  // simultaneos -> 4 copias). A trava serializa; a transacao evita ficar sem
+  // agenda se a insercao falhar.
+  await withAdvisoryLock(`medications:${elderUserId}`, async (tx) => {
+    await tx.medication_reminders.deleteMany({ where: { ElderUserId: elderUserId } });
+    if (valid.length > 0) {
+      await tx.medication_reminders.createMany({
+        data: valid.map((m) => ({
+          Id: randomUUID(),
+          ElderUserId: elderUserId,
+          ManagedByUserId: userId,
+          Name: m.name.trim(),
+          Dosage: m.dosage?.trim() || null,
+          Times: [...new Set((m.times ?? []).map((t) => t.trim()).filter(Boolean))].join(","),
+          DaysOfWeek: m.daysOfWeek,
+          IsActive: true,
+          CreatedAt: now,
+        })),
+      });
+    }
+  });
   return getMedications(userId, elderUserId);
 }
 
@@ -233,8 +242,11 @@ interface AdherenceEntry {
   takenAt: string;
 }
 
-async function adherenceTodayFor(elderUserId: string): Promise<AdherenceEntry[]> {
-  const rows = await prisma.audit_logs.findMany({
+async function adherenceTodayFor(
+  elderUserId: string,
+  db: Pick<Prisma.TransactionClient, "audit_logs"> = prisma,
+): Promise<AdherenceEntry[]> {
+  const rows = await db.audit_logs.findMany({
     where: {
       ActorUserId: elderUserId,
       Action: AUDIT_ACTION.ElderMedicationTaken,
@@ -263,15 +275,25 @@ export async function markMedicationTaken(elderUserId: string, medicationId: str
   });
   if (!med) throw new AppError("MedicationNotFound", "Medicação não encontrada.", 404);
 
-  const today = await adherenceTodayFor(elderUserId);
-  if (!today.some((e) => e.medicationId === medicationId && e.time === time)) {
-    await writeAudit({
-      actorUserId: elderUserId,
-      targetUserId: elderUserId,
-      action: "ElderMedicationTaken",
-      sourceType: "Elder",
-      metadata: { medicationId, time, name: med.Name },
-    });
+  // "Idempotente por (remedio, horario, dia)" e ler-checar-gravar: dois toques no
+  // "tomei" juntos gravavam duas doses (e avisavam o cuidador duas vezes). A trava
+  // por (remedio, horario) faz o segundo enxergar a dose do primeiro.
+  const recorded = await withAdvisoryLock(`med-taken:${elderUserId}:${medicationId}:${time}`, async (tx) => {
+    const today = await adherenceTodayFor(elderUserId, tx);
+    if (today.some((e) => e.medicationId === medicationId && e.time === time)) return false;
+    await writeAudit(
+      {
+        actorUserId: elderUserId,
+        targetUserId: elderUserId,
+        action: "ElderMedicationTaken",
+        sourceType: "Elder",
+        metadata: { medicationId, time, name: med.Name },
+      },
+      tx,
+    );
+    return true;
+  });
+  if (recorded) {
     // Saber QUE o idoso tomou o remedio e dado de saude: so chega ao cuidador com o aceite.
     if (await hasHealthConsent(elderUserId)) {
       const managerIds = await getManagerUserIds(elderUserId);

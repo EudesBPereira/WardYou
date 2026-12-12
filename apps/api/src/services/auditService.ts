@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import type { Prisma } from "@prisma/client";
 import { prisma } from "../db.js";
 import { AppError } from "../lib/errors.js";
 
@@ -77,9 +78,14 @@ export interface WriteAuditInput {
 }
 
 /** Best-effort audit write — never throws (auditing must not break the action). */
-export async function writeAudit(input: WriteAuditInput): Promise<void> {
+export async function writeAudit(
+  input: WriteAuditInput,
+  // Dentro de uma transacao/trava (lib/dbLock.ts) a gravacao tem que usar a mesma
+  // conexao (tx); passar o "prisma" global la dentro abre outra conexao.
+  db: Pick<Prisma.TransactionClient, "audit_logs"> = prisma,
+): Promise<void> {
   try {
-    await prisma.audit_logs.create({
+    await db.audit_logs.create({
       data: {
         Id: randomUUID(),
         ActorUserId: input.actorUserId,

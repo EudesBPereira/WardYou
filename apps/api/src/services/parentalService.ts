@@ -1,6 +1,8 @@
 import { randomUUID } from "node:crypto";
+import type { Prisma } from "@prisma/client";
 import { prisma } from "../db.js";
 import { AppError } from "../lib/errors.js";
+import { withAdvisoryLock } from "../lib/dbLock.js";
 import { ROLE, STATUS } from "./familyService.js";
 import { emitToUser, emitToUsers } from "../realtime.js";
 import { pushToUser, pushToUsers } from "./pushService.js";
@@ -1162,24 +1164,32 @@ export async function requestExtraTime(userId: string, childUserId: string, requ
   if (tutors.length === 0) throw new AppError("ParentalManagerNotFound", "Nenhum tutor responsável foi encontrado.", 404);
 
   const now = new Date();
-  const existing = await prisma.extra_time_requests.findFirst({
-    where: { ChildUserId: childUserId, Status: EXTRA_STATUS.Pending, ExpiresAt: { gt: now } },
-  });
-  if (existing) return mapExtraTime(existing);
-
   const requestedTo = tutors.find((t) => t === policy.ManagedByUserId) ?? tutors[0];
-  const created = await prisma.extra_time_requests.create({
-    data: {
-      Id: randomUUID(),
-      ChildUserId: childUserId,
-      RequestedToUserId: requestedTo,
-      RequestedMinutes: requestedMinutes,
-      Status: EXTRA_STATUS.Pending,
-      RequestedAt: now,
-      ExpiresAt: new Date(now.getTime() + 30 * 60_000),
-      Source: EXTRA_SOURCE.ChildRequest,
-    },
+  // "Um pedido pendente por vez" e "procura; se nao achar, cria" sem indice unico:
+  // quatro toques simultaneos (rede lenta, toque duplo) passavam todos pelo
+  // findFirst e criavam quatro pedidos -- e quatro pushes para o responsavel.
+  // A trava por crianca serializa; quem chega depois enxerga o pedido ja criado.
+  const { row, isNew } = await withAdvisoryLock(`extra-time-request:${childUserId}`, async (tx) => {
+    const existing = await tx.extra_time_requests.findFirst({
+      where: { ChildUserId: childUserId, Status: EXTRA_STATUS.Pending, ExpiresAt: { gt: now } },
+    });
+    if (existing) return { row: existing, isNew: false };
+    const made = await tx.extra_time_requests.create({
+      data: {
+        Id: randomUUID(),
+        ChildUserId: childUserId,
+        RequestedToUserId: requestedTo,
+        RequestedMinutes: requestedMinutes,
+        Status: EXTRA_STATUS.Pending,
+        RequestedAt: now,
+        ExpiresAt: new Date(now.getTime() + 30 * 60_000),
+        Source: EXTRA_SOURCE.ChildRequest,
+      },
+    });
+    return { row: made, isNew: true };
   });
+  if (!isNew) return mapExtraTime(row);
+  const created = row;
   emitToUsers(tutors, "ExtraTimeRequested", { id: created.Id, childUserId, requestedMinutes });
   pushToUsers(tutors, {
     title: "Pedido de mais tempo",
@@ -1943,8 +1953,13 @@ export function isTaskAlreadyCredited(
   return approvedReviewedAtDates.some((d) => d >= today && d < tomorrow);
 }
 
-async function assertNotAlreadyCredited(taskId: string, childUserId: string, task: TaskRow): Promise<void> {
-  const approved = await prisma.task_completions.findMany({
+async function assertNotAlreadyCredited(
+  db: Pick<Prisma.TransactionClient, "task_completions">,
+  taskId: string,
+  childUserId: string,
+  task: TaskRow,
+): Promise<void> {
+  const approved = await db.task_completions.findMany({
     where: { ChildTaskId: taskId, ChildUserId: childUserId, Status: COMPLETION_STATUS.Approved },
     select: { ReviewedAt: true },
   });
@@ -1963,22 +1978,29 @@ async function assertNotAlreadyCredited(taskId: string, childUserId: string, tas
 export async function submitCompletion(userId: string, taskId: string, childNote?: string) {
   const task = await prisma.child_tasks.findFirst({ where: { Id: taskId, ChildUserId: userId, IsActive: true } });
   if (!task) throw new AppError("NotFound", "Tarefa não encontrada ou inativa.", 404);
-  const pending = await prisma.task_completions.findFirst({
-    where: { ChildTaskId: taskId, ChildUserId: userId, Status: COMPLETION_STATUS.PendingApproval },
-    select: { Id: true },
-  });
-  if (pending) throw new AppError("Conflict", "Já existe uma conclusão pendente para essa tarefa.", 409);
-  await assertNotAlreadyCredited(taskId, userId, task);
-  const completion = await prisma.task_completions.create({
-    data: {
-      Id: randomUUID(),
-      ChildTaskId: task.Id,
-      ChildUserId: userId,
-      Status: COMPLETION_STATUS.PendingApproval,
-      ChildNote: childNote?.trim() || null,
-      RewardCredited: false,
-      CompletedAt: new Date(),
-    },
+  // "Ja ha uma pendente?" + "ja foi paga?" + criar e ler-checar-gravar sem indice
+  // unico. Quatro envios simultaneos (toque duplo, rede lenta) criavam quatro
+  // conclusoes pendentes, e CADA uma, aprovada, creditava a recompensa: 4 x 10 min
+  // por uma tarefa (reproduzido em 2026-12-11). A trava por (tarefa, crianca)
+  // serializa a checagem e a criacao; quem chega depois ve a pendente e toma 409.
+  const completion = await withAdvisoryLock(`task-submit:${taskId}:${userId}`, async (tx) => {
+    const pending = await tx.task_completions.findFirst({
+      where: { ChildTaskId: taskId, ChildUserId: userId, Status: COMPLETION_STATUS.PendingApproval },
+      select: { Id: true },
+    });
+    if (pending) throw new AppError("Conflict", "Já existe uma conclusão pendente para essa tarefa.", 409);
+    await assertNotAlreadyCredited(tx, taskId, userId, task);
+    return tx.task_completions.create({
+      data: {
+        Id: randomUUID(),
+        ChildTaskId: task.Id,
+        ChildUserId: userId,
+        Status: COMPLETION_STATUS.PendingApproval,
+        ChildNote: childNote?.trim() || null,
+        RewardCredited: false,
+        CompletedAt: new Date(),
+      },
+    });
   });
   const tutorsForTask = await getTutorsForChild(userId);
   emitToUsers(tutorsForTask, "TaskCompletionPending", { id: completion.Id, childUserId: userId, title: task.Title });

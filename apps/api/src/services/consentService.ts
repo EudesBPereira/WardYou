@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { prisma } from "../db.js";
 import { AppError } from "../lib/errors.js";
+import { withAdvisoryLock } from "../lib/dbLock.js";
 import { ROLE, STATUS } from "./familyService.js";
 import { writeAudit } from "./auditService.js";
 import { localParts } from "../lib/localTime.js";
@@ -234,24 +235,29 @@ export async function accept(userId: string, type: string, input: AcceptConsentI
   const domainType = resolveType(type, USER_SELF_SERVICE_TYPES);
   const now = new Date();
 
-  await prisma.user_consents.updateMany({
-    where: { UserId: userId, Type: domainType, IsActive: true },
-    data: { IsActive: false, RevokedAt: now },
-  });
-
-  const consent = await prisma.user_consents.create({
-    data: {
-      Id: randomUUID(),
-      UserId: userId,
-      Type: domainType,
-      Version: input.version.trim(),
-      IpAddress: ip?.slice(0, 64) ?? null,
-      AllowedFromHour: input.allowedFromHour ?? null,
-      AllowedToHour: input.allowedToHour ?? null,
-      CreatedAt: now,
-      GrantedAt: now,
-      IsActive: true,
-    },
+  // "Desativa os ativos e cria um novo" nao e atomico: aceites simultaneos (toque
+  // duplo, dois aparelhos) deixavam VARIOS consentimentos ativos do mesmo tipo e
+  // gravavam a prova (e a auditoria) em duplicidade. A trava por (usuario, tipo)
+  // serializa: cada aceite desativa o anterior e sobra exatamente um ativo.
+  const consent = await withAdvisoryLock(`consent:${userId}:${domainType}`, async (tx) => {
+    await tx.user_consents.updateMany({
+      where: { UserId: userId, Type: domainType, IsActive: true },
+      data: { IsActive: false, RevokedAt: now },
+    });
+    return tx.user_consents.create({
+      data: {
+        Id: randomUUID(),
+        UserId: userId,
+        Type: domainType,
+        Version: input.version.trim(),
+        IpAddress: ip?.slice(0, 64) ?? null,
+        AllowedFromHour: input.allowedFromHour ?? null,
+        AllowedToHour: input.allowedToHour ?? null,
+        CreatedAt: now,
+        GrantedAt: now,
+        IsActive: true,
+      },
+    });
   });
   await writeAudit({ actorUserId: userId, action: "ConsentGranted", sourceType: "Consent", targetUserId: userId, metadata: { type } });
   if (domainType === CONSENT_TYPE.LocationSharing) await notifyLocationSharingChange(userId, true);
@@ -267,28 +273,34 @@ export async function accept(userId: string, type: string, input: AcceptConsentI
 export async function recordDisclosure(userId: string, kind: DisclosureKind, textVersion: number, ip?: string) {
   const version = `${kind}:v${textVersion}`;
   const type = CONSENT_TYPE.PermissionDisclosure;
-  const current = await prisma.user_consents.findFirst({
-    where: { UserId: userId, Type: type, IsActive: true, Version: version },
+  // "Idempotente" so vale se a checagem e a gravacao forem exclusivas: o mesmo
+  // aceite reenviado em paralelo criava uma linha por requisicao.
+  const { row, isNew } = await withAdvisoryLock(`disclosure:${userId}:${kind}`, async (tx) => {
+    const current = await tx.user_consents.findFirst({
+      where: { UserId: userId, Type: type, IsActive: true, Version: version },
+    });
+    if (current) return { row: current, isNew: false };
+    const now = new Date();
+    // Versao anterior do texto do MESMO kind deixa de valer; os outros kinds ficam.
+    await tx.user_consents.updateMany({
+      where: { UserId: userId, Type: type, IsActive: true, Version: { startsWith: `${kind}:` } },
+      data: { IsActive: false, RevokedAt: now },
+    });
+    const created = await tx.user_consents.create({
+      data: {
+        Id: randomUUID(),
+        UserId: userId,
+        Type: type,
+        Version: version,
+        IpAddress: ip?.slice(0, 64) ?? null,
+        CreatedAt: now,
+        GrantedAt: now,
+        IsActive: true,
+      },
+    });
+    return { row: created, isNew: true };
   });
-  if (current) return mapConsent(current);
-  const now = new Date();
-  // Versao anterior do texto do MESMO kind deixa de valer; os outros kinds ficam.
-  await prisma.user_consents.updateMany({
-    where: { UserId: userId, Type: type, IsActive: true, Version: { startsWith: `${kind}:` } },
-    data: { IsActive: false, RevokedAt: now },
-  });
-  const row = await prisma.user_consents.create({
-    data: {
-      Id: randomUUID(),
-      UserId: userId,
-      Type: type,
-      Version: version,
-      IpAddress: ip?.slice(0, 64) ?? null,
-      CreatedAt: now,
-      GrantedAt: now,
-      IsActive: true,
-    },
-  });
+  if (!isNew) return mapConsent(row);
   await writeAudit({
     actorUserId: userId,
     action: "ConsentGranted",
@@ -400,26 +412,28 @@ export async function grantFamilyConsent(
   }
   const now = new Date();
 
-  await prisma.family_consents.updateMany({
-    where: { FamilyId: familyId, UserId: targetUserId, Type: domainType, IsActive: true },
-    data: { IsActive: false, RevokedAt: now },
-  });
-
-  const consent = await prisma.family_consents.create({
-    data: {
-      Id: randomUUID(),
-      FamilyId: familyId,
-      UserId: targetUserId,
-      GrantedByUserId: grantedByUserId,
-      Type: domainType,
-      Version: input.version.trim(),
-      IpAddress: ip?.slice(0, 64) ?? null,
-      AllowedFromHour: input.allowedFromHour ?? null,
-      AllowedToHour: input.allowedToHour ?? null,
-      CreatedAt: now,
-      GrantedAt: now,
-      IsActive: true,
-    },
+  // Mesma corrida do aceite do proprio usuario: trava por (familia, membro, tipo).
+  const consent = await withAdvisoryLock(`family-consent:${familyId}:${targetUserId}:${domainType}`, async (tx) => {
+    await tx.family_consents.updateMany({
+      where: { FamilyId: familyId, UserId: targetUserId, Type: domainType, IsActive: true },
+      data: { IsActive: false, RevokedAt: now },
+    });
+    return tx.family_consents.create({
+      data: {
+        Id: randomUUID(),
+        FamilyId: familyId,
+        UserId: targetUserId,
+        GrantedByUserId: grantedByUserId,
+        Type: domainType,
+        Version: input.version.trim(),
+        IpAddress: ip?.slice(0, 64) ?? null,
+        AllowedFromHour: input.allowedFromHour ?? null,
+        AllowedToHour: input.allowedToHour ?? null,
+        CreatedAt: now,
+        GrantedAt: now,
+        IsActive: true,
+      },
+    });
   });
   await writeAudit({ actorUserId: grantedByUserId, action: "ConsentGranted", sourceType: "Consent", targetUserId, familyId, metadata: { type: input.type, scope: "family" } });
   return mapConsent(consent);

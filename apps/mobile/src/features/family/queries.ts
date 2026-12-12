@@ -210,7 +210,10 @@ export function useApproveMember() {
         Object.keys(body).length > 0 ? body : undefined,
       );
     },
-    onSuccess: () => {
+    // onSettled, nao onSuccess: se outro admin ja decidiu este pedido a API responde
+    // 409 MembershipAlreadyDecided, e a lista precisa recarregar de qualquer jeito
+    // para o pedido sumir (ou mudar) em vez de falhar para sempre.
+    onSettled: () => {
       qc.invalidateQueries({ queryKey: ["family"] });
       qc.invalidateQueries({ queryKey: ["family-consents"] });
     },
@@ -223,7 +226,8 @@ export function useSetMemberRole() {
   return useMutation({
     mutationFn: ({ familyId, memberId, role }: { familyId: string; memberId: string; role: string }) =>
       apiClient.put(`/api/v1/families/${familyId}/members/${memberId}/role`, { role }),
-    onSuccess: () => {
+    // onSettled: um 409 (ultimo admin / outro admin ja mudou) tambem recarrega a lista.
+    onSettled: () => {
       qc.invalidateQueries({ queryKey: ["family"] });
       qc.invalidateQueries({ queryKey: ["profile"] });
     },
@@ -235,7 +239,8 @@ export function useRejectMember() {
   return useMutation({
     mutationFn: ({ familyId, memberId }: { familyId: string; memberId: string }) =>
       apiClient.post(`/api/v1/families/${familyId}/members/${memberId}/reject`),
-    onSuccess: () => {
+    // onSettled: 409 (outro admin ja decidiu) tambem recarrega a lista.
+    onSettled: () => {
       qc.invalidateQueries({ queryKey: ["family"] });
     },
   });

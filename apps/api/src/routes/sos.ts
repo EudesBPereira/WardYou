@@ -141,7 +141,15 @@ export async function expireOverdueSos(opts: { throttle?: boolean } = {}): Promi
     if (action === "none") continue;
 
     if (action === "expire") {
-      await prisma.sos_events.update({ where: { Id: sos.Id }, data: { Status: SOS_EXPIRED, ClosedAt: now } });
+      // Condicional: entre o findMany acima e aqui alguem pode ter confirmado ou
+      // encerrado o SOS (ou outra varredura ja o expirou). Sem o "ainda ativo e
+      // sem confirmacao" no where, a varredura reescrevia a decisao humana como
+      // "expirado" e avisava quem acionou duas vezes.
+      const claimed = await prisma.sos_events.updateMany({
+        where: { Id: sos.Id, Status: SOS_ACTIVE, AcknowledgedAt: null },
+        data: { Status: SOS_EXPIRED, ClosedAt: now },
+      });
+      if (claimed.count === 0) continue;
       emitToUser(sos.TriggeredByUserId, "SosUpdated", { id: sos.Id, status: "expired" });
       if (sos.FamilyId) emitToFamily(sos.FamilyId, "SosUpdated", { id: sos.Id, status: "expired" });
       pushToUsers([sos.TriggeredByUserId], {
@@ -813,9 +821,18 @@ export async function registerSosRoutes(app: FastifyInstance) {
     // live forever. Re-acknowledging is also a no-op: the first responder keeps
     // the credit rather than being overwritten by the second.
     if (sos.Status !== SOS_ACTIVE || sos.AcknowledgedAt) return mapSos(sos);
-    const updated = await prisma.sos_events.update({
-      where: { Id: sos.Id },
+    // Dois responsaveis confirmando juntos: so o primeiro grava e dispara o aviso.
+    // O update e condicional ao estado lido acima (ainda ativo, sem confirmacao);
+    // sem isso o segundo sobrescrevia quem confirmou e quem acionou recebia dois
+    // "alguem esta a caminho" (de nomes diferentes). Quem perde a corrida recebe o
+    // estado atual, igual a um re-acknowledge: 200 sem efeito colateral.
+    const claimed = await prisma.sos_events.updateMany({
+      where: { Id: sos.Id, Status: SOS_ACTIVE, AcknowledgedAt: null },
       data: { Status: SOS_ACKNOWLEDGED, AcknowledgedAt: new Date(), AcknowledgedByUserId: request.user.sub },
+    });
+    if (claimed.count === 0) return mapSos(await loadSos(sos.Id));
+    const updated = await prisma.sos_events.findUniqueOrThrow({
+      where: { Id: sos.Id },
       include: { location_events: { select: { Latitude: true, Longitude: true } } },
     });
     const quemRespondeu = await prisma.users.findUnique({ where: { Id: request.user.sub }, select: { FullName: true } });
@@ -845,9 +862,15 @@ export async function registerSosRoutes(app: FastifyInstance) {
     // would erase who actually closed it, and would relabel an abandoned alert
     // as a human resolution — the exact distinction SOS_EXPIRED exists to keep.
     if (sos.Status === SOS_CLOSED || sos.Status === SOS_EXPIRED) return mapSos(sos);
-    const updated = await prisma.sos_events.update({
-      where: { Id: sos.Id },
+    // Mesma corrida do acknowledge: so quem encerra primeiro grava ClosedAt/ClosedByUserId
+    // e audita; o update e condicional a ainda estar aberto (ativo/confirmado).
+    const claimed = await prisma.sos_events.updateMany({
+      where: { Id: sos.Id, Status: { in: [SOS_ACTIVE, SOS_ACKNOWLEDGED] } },
       data: { Status: SOS_CLOSED, ClosedAt: new Date(), ClosedByUserId: request.user.sub },
+    });
+    if (claimed.count === 0) return mapSos(await loadSos(sos.Id));
+    const updated = await prisma.sos_events.findUniqueOrThrow({
+      where: { Id: sos.Id },
       include: { location_events: { select: { Latitude: true, Longitude: true } } },
     });
     emitToUser(updated.TriggeredByUserId, "SosUpdated", { id: updated.Id, status: "closed" });

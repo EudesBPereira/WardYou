@@ -2,6 +2,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import type { users as User } from "@prisma/client";
 import { prisma } from "../db.js";
 import { AppError } from "../lib/errors.js";
+import { withAdvisoryLock } from "../lib/dbLock.js";
 import { hashPassword, verifyPassword } from "../lib/password.js";
 import {
   generateRefreshToken,
@@ -273,43 +274,49 @@ export async function registerDevice(
   const name = input.deviceName.trim();
   const pushToken = input.pushToken?.trim() || null;
 
-  const existing = await prisma.devices.findFirst({
-    where: { UserId: userId, DeviceName: name, Platform: platform },
-  });
+  // "Acha o aparelho; se nao achar, cria" sem indice unico: dois registros ao mesmo
+  // tempo (login + refresh no boot, reabertura rapida) criavam dois aparelhos com o
+  // mesmo nome na lista de "meus aparelhos". A trava por (usuario, nome, plataforma)
+  // faz o segundo encontrar o primeiro e so atualiza-lo.
+  return withAdvisoryLock(`register-device:${userId}:${platform}:${name}`, async (tx) => {
+    const existing = await tx.devices.findFirst({
+      where: { UserId: userId, DeviceName: name, Platform: platform },
+    });
 
-  if (existing) {
-    // Token FCM pertence a instalacao: solta-o de qualquer outro device/conta
-    // (troca de conta no mesmo aparelho) antes de atribui-lo a este.
-    if (pushToken) {
-      await prisma.devices.updateMany({ where: { PushToken: pushToken, Id: { not: existing.Id } }, data: { PushToken: null } });
+    if (existing) {
+      // Token FCM pertence a instalacao: solta-o de qualquer outro device/conta
+      // (troca de conta no mesmo aparelho) antes de atribui-lo a este.
+      if (pushToken) {
+        await tx.devices.updateMany({ where: { PushToken: pushToken, Id: { not: existing.Id } }, data: { PushToken: null } });
+      }
+      const updated = await tx.devices.update({
+        where: { Id: existing.Id },
+        data: {
+          PushToken: pushToken,
+          PublicKey: input.publicKey?.trim() || null,
+          LastSeenAt: new Date(),
+          IsActive: true,
+        },
+      });
+      return { deviceId: updated.Id };
     }
-    const updated = await prisma.devices.update({
-      where: { Id: existing.Id },
+
+    if (pushToken) {
+      await tx.devices.updateMany({ where: { PushToken: pushToken }, data: { PushToken: null } });
+    }
+    const created = await tx.devices.create({
       data: {
+        Id: randomUUID(),
+        UserId: userId,
+        DeviceName: name,
+        Platform: platform,
         PushToken: pushToken,
         PublicKey: input.publicKey?.trim() || null,
+        RegisteredAt: new Date(),
         LastSeenAt: new Date(),
         IsActive: true,
       },
     });
-    return { deviceId: updated.Id };
-  }
-
-  if (pushToken) {
-    await prisma.devices.updateMany({ where: { PushToken: pushToken }, data: { PushToken: null } });
-  }
-  const created = await prisma.devices.create({
-    data: {
-      Id: randomUUID(),
-      UserId: userId,
-      DeviceName: name,
-      Platform: platform,
-      PushToken: pushToken,
-      PublicKey: input.publicKey?.trim() || null,
-      RegisteredAt: new Date(),
-      LastSeenAt: new Date(),
-      IsActive: true,
-    },
+    return { deviceId: created.Id };
   });
-  return { deviceId: created.Id };
 }
