@@ -1,10 +1,8 @@
 import { Platform } from "react-native";
 import * as Battery from "expo-battery";
-import * as IntentLauncher from "expo-intent-launcher";
 import * as Location from "expo-location";
 import * as TaskManager from "expo-task-manager";
-import { nativeLog } from "@modules/app-block";
-import Constants from "expo-constants";
+import { nativeLog, requestIgnoreBatteryOptimizations } from "@modules/app-block";
 import { env } from "@/lib/env";
 import { storage } from "@/lib/storage";
 import {
@@ -274,11 +272,9 @@ async function ensureBatteryOptimizationExemption(): Promise<void> {
     if (!optimized) return;
     if (await storage.getItem(BATTERY_OPT_ASKED_KEY)) return;
     await storage.setItem(BATTERY_OPT_ASKED_KEY, "1");
-    const pkg = Constants.expoConfig?.android?.package ?? "com.wardyou.app";
-    await IntentLauncher.startActivityAsync(
-      IntentLauncher.ActivityAction.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
-      { data: `package:${pkg}` },
-    );
+    // Mesma tela do resto do app (fixa a do AOSP: no MIUI a acao generica abre
+    // um seletor confuso). Ver AppBlockModule.requestIgnoreBatteryOptimizations.
+    requestIgnoreBatteryOptimizations();
   } catch {
     /* best-effort — never block tracking on this */
   }

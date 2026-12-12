@@ -332,7 +332,16 @@ class AppBlockModule : Module() {
           data = android.net.Uri.parse("package:${context.packageName}")
           addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
-        context.startActivity(intent)
+        // MIUI registra TRES telas para esta acao (powerkeeper, securitycenter e a
+        // do AOSP) e o Android abre um seletor "Complete a acao usando" com nomes
+        // que nao dizem nada -- e "Detalhes da bateria" nem concede a isencao.
+        // Tenta a tela padrao do AOSP; se a OEM nao a tiver, a acao generica.
+        // (Sem resolveActivity: depende de visibilidade de pacote no Android 11+.)
+        try {
+          context.startActivity(Intent(intent).setPackage("com.android.settings"))
+        } catch (e: android.content.ActivityNotFoundException) {
+          context.startActivity(intent)
+        }
       } catch (e: Exception) {
         // Some OEMs hide this dialog — fall back to the battery settings list.
         try {
