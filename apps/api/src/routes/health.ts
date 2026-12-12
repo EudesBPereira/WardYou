@@ -1,5 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { isPushConfigured } from "../lib/fcm.js";
+import { isApnsConfigured } from "../lib/apns.js";
 import { prisma } from "../db.js";
 
 export async function registerHealthRoutes(app: FastifyInstance) {
@@ -11,7 +12,13 @@ export async function registerHealthRoutes(app: FastifyInstance) {
   app.get("/health", async () => ({
     status: "ok",
     service: "wardyou-api",
+    // `push` = FCM (Android); mantido por compatibilidade com quem ja le o campo.
     push: isPushConfigured() ? "configured" : "disabled",
+    // Por provedor: iOS so recebe push se o APNs estiver configurado.
+    pushProviders: {
+      fcm: isPushConfigured() ? "configured" : "disabled",
+      apns: isApnsConfigured() ? "configured" : "disabled",
+    },
   }));
   app.get("/api/v1/health", async () => ({ status: "ok" }));
 

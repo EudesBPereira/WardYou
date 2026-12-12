@@ -40,6 +40,16 @@ const schema = z.object({
   // Container Apps: o ingress (Envoy) e 1 salto. Com Front Door/WAF na frente, 2.
   // Errar para MAIS aceita IP forjado no X-Forwarded-For; para MENOS grava o IP do
   // proxy. 0 = nao confia em nenhum cabecalho (dev local sem proxy).
+  // APNs (push no iOS), token-based auth com chave .p8. Tudo opcional: sem
+  // APNS_KEY_ID + APNS_TEAM_ID + (APNS_KEY_P8 | APNS_KEY_PATH) os envios para iOS
+  // sao pulados (1 aviso no log) e /health mostra pushProviders.apns=disabled.
+  // lib/apns.ts le process.env direto (como o fcm.ts); aqui so se valida o formato.
+  APNS_KEY_ID: z.string().optional(),
+  APNS_TEAM_ID: z.string().optional(),
+  APNS_KEY_P8: z.string().optional(), // PEM (com \n literais) ou base64 do PEM
+  APNS_KEY_PATH: z.string().optional(),
+  APNS_ENV: z.preprocess((v) => (v === "" ? undefined : v), z.enum(["production", "sandbox"]).optional()),
+  APNS_TOPIC: z.string().default("com.wardyou.app"),
   TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(5).default(1),
 });
 
