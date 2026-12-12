@@ -1405,10 +1405,16 @@ async function decideExtraTime(userId: string, requestId: string, status: number
     });
     throw new AppError("ExtraTimeRequestExpired", "O pedido de tempo extra já expirou.", 409);
   }
-  const updated = await prisma.extra_time_requests.update({
-    where: { Id: requestId },
+  // Condicional pela mesma razao das tarefas: dois responsaveis decidindo ao
+  // mesmo tempo nao podem trocar o resultado um do outro em silencio.
+  const claimed = await prisma.extra_time_requests.updateMany({
+    where: { Id: requestId, Status: EXTRA_STATUS.Pending },
     data: { Status: status, RespondedAt: now, RespondedByUserId: userId },
   });
+  if (claimed.count === 0) {
+    throw new AppError("ExtraTimeRequestAlreadyResponded", "Este pedido já foi respondido.", 409);
+  }
+  const updated = await prisma.extra_time_requests.findUniqueOrThrow({ where: { Id: requestId } });
   emitToUser(request.ChildUserId, "ExtraTimeDecided", { id: requestId, status: EXTRA_STATUS_NAMES[status] });
   pushToUser(request.ChildUserId, {
     title: status === EXTRA_STATUS.Approved ? "Tempo extra aprovado" : "Pedido recusado",
@@ -1997,6 +2003,9 @@ export async function getPendingCompletions(userId: string) {
   return pending.filter((c) => taskMap.has(c.ChildTaskId)).map((c) => mapCompletion(c, taskMap.get(c.ChildTaskId)!));
 }
 
+const alreadyReviewed = () =>
+  new AppError("TaskCompletionAlreadyReviewed", "Esta conclusão já foi revisada.", 409);
+
 export async function approveCompletion(userId: string, completionId: string, parentNote?: string) {
   const completion = await prisma.task_completions.findFirst({
     where: { Id: completionId, Status: COMPLETION_STATUS.PendingApproval },
@@ -2007,31 +2016,40 @@ export async function approveCompletion(userId: string, completionId: string, pa
   if (!task) throw new AppError("NotFound", "Tarefa associada não encontrada.", 404);
 
   const now = new Date();
-  const updated = await prisma.task_completions.update({
-    where: { Id: completionId },
-    data: {
-      Status: COMPLETION_STATUS.Approved,
-      ParentNote: parentNote?.trim() || null,
-      ReviewedByUserId: userId,
-      ReviewedAt: now,
-      RewardCredited: true,
-    },
-  });
-  // Auto-credit the reward as an approved extra-time grant.
-  await prisma.extra_time_requests.create({
-    data: {
-      Id: randomUUID(),
-      ChildUserId: completion.ChildUserId,
-      RequestedToUserId: userId,
-      RequestedMinutes: task.RewardMinutes,
-      Status: EXTRA_STATUS.Approved,
-      RequestedAt: now,
-      ExpiresAt: new Date(now.getTime() + 24 * 60 * 60_000),
-      RespondedAt: now,
-      RespondedByUserId: userId,
-      Source: EXTRA_SOURCE.TaskReward,
-      SourceTaskId: completion.ChildTaskId,
-    },
+  // Atomico: a mudanca de status so vale se a conclusao AINDA estiver pendente, e
+  // o credito nasce na mesma transacao. Antes era ler-checar-gravar: duas
+  // aprovacoes simultaneas (dois responsaveis, ou toque duplo com rede lenta)
+  // passavam as duas pela checagem e cada uma criava um credito -- a crianca
+  // ganhava o dobro de tempo (reproduzido em 2026-12-11: 2 x 15 min).
+  const updated = await prisma.$transaction(async (tx) => {
+    const claimed = await tx.task_completions.updateMany({
+      where: { Id: completionId, Status: COMPLETION_STATUS.PendingApproval },
+      data: {
+        Status: COMPLETION_STATUS.Approved,
+        ParentNote: parentNote?.trim() || null,
+        ReviewedByUserId: userId,
+        ReviewedAt: now,
+        RewardCredited: true,
+      },
+    });
+    if (claimed.count === 0) throw alreadyReviewed();
+    // Auto-credit the reward as an approved extra-time grant.
+    await tx.extra_time_requests.create({
+      data: {
+        Id: randomUUID(),
+        ChildUserId: completion.ChildUserId,
+        RequestedToUserId: userId,
+        RequestedMinutes: task.RewardMinutes,
+        Status: EXTRA_STATUS.Approved,
+        RequestedAt: now,
+        ExpiresAt: new Date(now.getTime() + 24 * 60 * 60_000),
+        RespondedAt: now,
+        RespondedByUserId: userId,
+        Source: EXTRA_SOURCE.TaskReward,
+        SourceTaskId: completion.ChildTaskId,
+      },
+    });
+    return tx.task_completions.findUniqueOrThrow({ where: { Id: completionId } });
   });
   emitToUser(completion.ChildUserId, "TaskReviewed", { id: completionId, status: "Approved", rewardMinutes: task.RewardMinutes });
   pushToUser(completion.ChildUserId, {
@@ -2050,8 +2068,8 @@ export async function rejectCompletion(userId: string, completionId: string, par
   await assertManagerOfChild(userId, completion.ChildUserId);
   const task = await prisma.child_tasks.findFirst({ where: { Id: completion.ChildTaskId } });
   if (!task) throw new AppError("NotFound", "Tarefa associada não encontrada.", 404);
-  const updated = await prisma.task_completions.update({
-    where: { Id: completionId },
+  const claimed = await prisma.task_completions.updateMany({
+    where: { Id: completionId, Status: COMPLETION_STATUS.PendingApproval },
     data: {
       Status: COMPLETION_STATUS.Rejected,
       ParentNote: parentNote?.trim() || null,
@@ -2059,6 +2077,10 @@ export async function rejectCompletion(userId: string, completionId: string, par
       ReviewedAt: new Date(),
     },
   });
+  // Mesma corrida da aprovacao: recusa e aprovacao simultaneas -- a ultima nao
+  // pode reescrever a primeira (e uma aprovacao ja creditou o tempo).
+  if (claimed.count === 0) throw alreadyReviewed();
+  const updated = await prisma.task_completions.findUniqueOrThrow({ where: { Id: completionId } });
   emitToUser(completion.ChildUserId, "TaskReviewed", { id: completionId, status: "Rejected" });
   pushToUser(completion.ChildUserId, {
     title: "Tarefa não aprovada",

@@ -106,6 +106,11 @@ async function main() {
     if (error instanceof ZodError) {
       return reply.code(400).send({ message: "Payload inválido." });
     }
+    // P2023 = id malformado (ex.: UUID vazio ou truncado num parametro de rota).
+    // E erro do cliente; sem isto, todo /:id com lixo virava 500 e poluia o log.
+    if ((error as { code?: unknown }).code === "P2023") {
+      return reply.code(400).send({ message: "Identificador inválido." });
+    }
     app.log.error(error);
     return reply.code(500).send({ message: "Erro interno do servidor." });
   });

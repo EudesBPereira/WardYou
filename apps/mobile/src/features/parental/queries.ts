@@ -167,8 +167,10 @@ export function useDecideExtraTime() {
   return useMutation({
     mutationFn: ({ requestId, approve }: { requestId: string; approve: boolean }) =>
       apiClient.put<ExtraTimeDto>(`/api/v1/parental/extra-time/${requestId}/${approve ? "approve" : "reject"}`),
+    // onSettled, nao onSuccess: se outro responsavel ja decidiu, a API responde 409
+    // e o item precisa SUMIR da lista -- senao o botao fica falhando para sempre.
+    onSettled: () => qc.invalidateQueries({ queryKey: ["parental", "extra-time", "pending"] }),
     onSuccess: (updated) => {
-      qc.invalidateQueries({ queryKey: ["parental", "extra-time", "pending"] });
       if (updated?.childUserId) {
         qc.invalidateQueries({ queryKey: ["parental", "requests", updated.childUserId] });
       }
@@ -189,7 +191,8 @@ export function useDecideCompletion() {
   return useMutation({
     mutationFn: ({ completionId, approve }: { completionId: string; approve: boolean }) =>
       apiClient.put(`/api/v1/parental/tasks/completions/${completionId}/${approve ? "approve" : "reject"}`, {}),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["parental", "completions", "pending"] }),
+    // onSettled: um 409 (outro responsavel ja revisou) tambem tira o item da lista.
+    onSettled: () => qc.invalidateQueries({ queryKey: ["parental", "completions", "pending"] }),
   });
 }
 

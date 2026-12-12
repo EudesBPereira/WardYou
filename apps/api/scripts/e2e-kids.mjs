@@ -170,10 +170,15 @@ check("child submits completion", done.status === 200 || done.status === 201);
 const pendC = await api("/api/v1/parental/tasks/completions/pending", { token: admin.token });
 const compRow = pendC.json.find((c) => c.childUserId === child.userId);
 check("admin sees pending completion", !!compRow);
-const apprComp = await api(`/api/v1/parental/tasks/completions/${compRow.id}/approve`, {
-  method: "PUT", token: admin.token, body: {},
-});
-check("admin approves completion", apprComp.status === 200);
+// 3 aprovacoes SIMULTANEAS (dois responsaveis / toque duplo): so uma pode valer.
+// Antes era ler-checar-gravar e cada uma criava um credito (2026-12-11: 2 x 15 min).
+const apprs = await Promise.all([1, 2, 3].map(() =>
+  api(`/api/v1/parental/tasks/completions/${compRow.id}/approve`, { method: "PUT", token: admin.token, body: {} }),
+));
+const apprStatuses = apprs.map((r) => r.status).sort().join(",");
+check("3 aprovacoes simultaneas -> uma 200, duas 409", apprStatuses === "200,409,409", apprStatuses);
+check("id malformado -> 400, nao 500",
+  (await api("/api/v1/parental/tasks/completions/nao-e-uuid/approve", { method: "PUT", token: admin.token, body: {} })).status === 400);
 st = await api("/api/v1/parental/my-status", { token: child.token });
 check("task reward credited: extra 35, remaining 155", st.json?.extraMinutesToday === 35 && st.json.remainingMinutes === 155, JSON.stringify({ extra: st.json?.extraMinutesToday, rem: st.json?.remainingMinutes }));
 
