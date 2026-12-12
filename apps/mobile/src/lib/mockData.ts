@@ -17,7 +17,8 @@ export interface MockMember {
   role: "admin" | "guardian" | "child" | "elder" | "member" | "dependent";
   status: MemberStatus;
   locationLabel: string;
-  battery: number;
+  /** null = o aparelho ainda nao informou (nunca mostrar como 0%). */
+  battery: number | null;
   lastSeen: string;
 }
 

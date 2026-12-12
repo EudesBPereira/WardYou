@@ -29,7 +29,7 @@ import { ApproveMemberModal } from "@/features/family/ApproveMemberModal";
 
 function MemberRow({ member }: { member: FamilyMemberVM }) {
   const { t } = useTranslation();
-  const low = member.battery <= 15;
+  const low = member.battery !== null && member.battery <= 15;
   return (
     <ListItem
       leading={<Avatar name={member.name} uri={member.avatarUrl} status={member.status} />}
@@ -42,7 +42,7 @@ function MemberRow({ member }: { member: FamilyMemberVM }) {
             <Badge label={t("family.battery", { n: member.battery })} tone="warning" />
           ) : (
             <Text variant="mono" color="subtle">
-              {member.battery}%
+              {member.battery === null ? "—" : `${member.battery}%`}
             </Text>
           )}
         </View>

@@ -49,7 +49,10 @@ function mapDto(dto: FamilyMemberDto): FamilyMemberVM {
     role: dto.role,
     status: dto.status,
     locationLabel: dto.lastLocationLabel ?? "—",
-    battery: dto.batteryLevel ?? 0,
+    // null = ainda nao informado. Ate 2026-12-11 virava 0, e a aba Familia
+    // mostrava "0%" com o selo de bateria baixa para quem so nao tinha
+    // reportado ainda -- alarme falso num app de seguranca.
+    battery: dto.batteryLevel ?? null,
     lastSeen: dto.lastSeenAt ?? "",
   };
 }

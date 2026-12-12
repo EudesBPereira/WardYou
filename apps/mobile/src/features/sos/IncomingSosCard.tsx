@@ -36,7 +36,7 @@ export function IncomingSosCard({ sos }: { sos: IncomingSosDto }) {
   // Bateria: o servidor pode mandar junto; senao, a do mapa da familia (que ja
   // respeita o consentimento de localizacao/dispositivo).
   const memberFromMap = sos.triggeredByUserId ? members.find((m) => m.userId === sos.triggeredByUserId) : undefined;
-  const batteryRaw = sos.batteryLevel ?? (memberFromMap && memberFromMap.battery > 0 ? memberFromMap.battery : null);
+  const batteryRaw = sos.batteryLevel ?? (memberFromMap?.battery ?? null);
   const battery = typeof batteryRaw === "number" && batteryRaw > 0 ? Math.round(batteryRaw) : null;
 
   // Endereco por geocodificacao reversa, melhor esforco (nao existe na web).

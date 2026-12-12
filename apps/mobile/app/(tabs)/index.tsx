@@ -214,7 +214,7 @@ function AdultHome({ canApprove, hasFamily }: { canApprove: boolean; hasFamily: 
                 <Text variant="caption" numberOfLines={1} className="w-full text-center">
                   {m.name}
                 </Text>
-                {m.battery > 0 && m.battery <= 15 ? (
+                {m.battery !== null && m.battery > 0 && m.battery <= 15 ? (
                   <Badge label={`${m.battery}%`} tone="warning" />
                 ) : null}
               </Pressable>

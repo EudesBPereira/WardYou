@@ -209,7 +209,7 @@ export default function FamilyMemberDetailScreen() {
                 <Text variant="caption" color="muted" className="text-center">
                   {member.canViewLocation
                     ? t("family.memberDetail.noLocation")
-                    : t("family.memberDetail.locationHidden")}
+                    : t("family.memberDetail.locationHidden", { name: member.name })}
                 </Text>
               </View>
             )}
@@ -221,7 +221,7 @@ export default function FamilyMemberDetailScreen() {
               icon="battery-half"
               title={t("family.memberDetail.battery")}
               trailing={
-                member.battery > 0 ? (
+                member.battery !== null && member.battery > 0 ? (
                   <Badge label={`${member.battery}%`} tone={member.battery <= 15 ? "warning" : "neutral"} />
                 ) : (
                   <Text variant="mono" color="subtle">
@@ -357,7 +357,9 @@ export default function FamilyMemberDetailScreen() {
                   t("family.memberDetail.changeRole"),
                   e instanceof ApiError && e.code === "ROLE_CHANGE_NEEDS_MEMBER_CONSENT"
                     ? t("family.memberDetail.roleNeedsConsent", { name: member.name })
-                    : t("common.genericError"),
+                    : e instanceof ApiError && e.code === "CHILD_ROLE_REQUIRES_MINOR"
+                      ? t("approve.childNeedsMinor")
+                      : t("common.genericError"),
                 ),
             },
           );
