@@ -501,14 +501,14 @@
     "description": "Cómo eliminar tu cuenta de WardYou desde la app o desde la web, qué datos se borran, qué puede conservarse y en qué plazo.",
     "eyebrow": "Eliminar cuenta",
     "heading": "Cómo eliminar tu cuenta de WardYou",
-    "lead": "Puedes solicitar la eliminación de tu cuenta y tus datos en cualquier momento — desde la app o desde esta página.",
+    "lead": "Puedes eliminar tu cuenta y tus datos en cualquier momento: al instante desde la app, o solicitándolo en esta página.",
     "appTitle": "Desde la app",
     "appSteps": [
       "Abre WardYou e inicia sesión en tu cuenta.",
       "Toca Ajustes → Privacidad y datos.",
-      "Toca “Solicitar eliminación de cuenta” y confirma."
+      "Toca “Eliminar mi cuenta”, escribe tu contraseña y toca “Eliminar definitivamente”."
     ],
-    "appNote": "La solicitud queda registrada y la procesa nuestro equipo.",
+    "appNote": "Desde la app, la cuenta se borra al instante y de forma definitiva — no se puede deshacer.",
     "webTitle": "Desde la web",
     "webLead": "¿Sin acceso a la app? Rellena el formulario con el correo de la cuenta. Antes de eliminarla, confirmamos la solicitud a través de ese correo — así nadie puede borrar tu cuenta en tu lugar.",
     "form": {
@@ -525,7 +525,6 @@
       "Datos de la cuenta: nombre, correo, teléfono, foto y contraseña (el hash).",
       "Dispositivos registrados y los identificadores de notificación.",
       "Historial de ubicación y las posiciones enviadas en trayectos y en el SOS.",
-      "Eventos de SOS que activaste.",
       "Vínculos con familias y consentimientos otorgados.",
       "Configuración de control parental, datos de uso del dispositivo y tareas, si la cuenta es de un niño.",
       "Medicamentos, recordatorios y check-ins, si la cuenta es de una persona mayor."
@@ -533,10 +532,11 @@
     "keptTitle": "Qué puede conservarse",
     "kept": [
       "Registros de acceso a la aplicación, durante los 6 meses que exige el Marco Civil de Internet de Brasil (Ley 12.965/2014, art. 15).",
+      "El registro de los SOS que activaste, sin tu ubicación ni tus datos personales.",
       "Datos que debemos conservar para cumplir una obligación legal o para defendernos en un proceso, solo durante el tiempo necesario."
     ],
     "deadlineTitle": "Plazo",
-    "deadline": "Después de que confirmes la solicitud, la eliminación se completa en un plazo máximo de {days} días. Te avisamos por correo cuando termine.",
+    "deadline": "Desde la app, la eliminación es inmediata. Desde la web, después de que confirmes la solicitud por correo, se completa en un plazo máximo de {days} días, y te avisamos por correo cuando termine.",
     "familyTitle": "¿Y mi familia?",
     "family": "Cada persona tiene su propia cuenta. Eliminar la tuya no borra las cuentas de los demás miembros — pero dejarán de ver tu ubicación y de recibir tus alertas. Si eres tutor de un niño, acordad antes quién seguirá cuidando de su protección.",
     "uninstallNote": "Desinstalar la app no elimina la cuenta. Para borrar los datos, haz la solicitud."

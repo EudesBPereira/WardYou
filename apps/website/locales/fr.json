@@ -501,14 +501,14 @@
     "description": "Comment supprimer votre compte WardYou depuis l'app ou depuis le site, quelles données sont effacées, ce qui peut être conservé et dans quel délai.",
     "eyebrow": "Supprimer le compte",
     "heading": "Comment supprimer votre compte WardYou",
-    "lead": "Vous pouvez demander la suppression de votre compte et de vos données à tout moment — depuis l'app ou depuis cette page.",
+    "lead": "Vous pouvez supprimer votre compte et vos données à tout moment : immédiatement depuis l'app, ou en le demandant sur cette page.",
     "appTitle": "Depuis l'app",
     "appSteps": [
       "Ouvrez WardYou et connectez-vous à votre compte.",
       "Touchez Réglages → Confidentialité et données.",
-      "Touchez « Demander la suppression du compte » et confirmez."
+      "Touchez « Supprimer mon compte », saisissez votre mot de passe et touchez « Supprimer définitivement »."
     ],
-    "appNote": "La demande est enregistrée et traitée par notre équipe.",
+    "appNote": "Depuis l'app, le compte est effacé immédiatement et définitivement — impossible de revenir en arrière.",
     "webTitle": "Depuis le site",
     "webLead": "Pas d'accès à l'app ? Remplissez le formulaire avec l'e-mail du compte. Avant la suppression, nous confirmons la demande via cet e-mail — ainsi personne ne peut supprimer votre compte à votre place.",
     "form": {
@@ -525,7 +525,6 @@
       "Données du compte : nom, e-mail, téléphone, photo et mot de passe (le hachage).",
       "Appareils enregistrés et identifiants de notification.",
       "Historique de localisation et positions envoyées pendant les trajets et les SOS.",
-      "Événements SOS que vous avez déclenchés.",
       "Liens avec les familles et consentements accordés.",
       "Réglages du contrôle parental, données d'utilisation de l'appareil et tâches, s'il s'agit du compte d'un enfant.",
       "Médicaments, rappels et check-ins, s'il s'agit du compte d'un aîné."
@@ -533,10 +532,11 @@
     "keptTitle": "Ce qui peut être conservé",
     "kept": [
       "Journaux d'accès à l'application, pendant les 6 mois exigés par le Marco Civil da Internet brésilien (loi 12.965/2014, art. 15).",
+      "L'historique des SOS que vous avez déclenchés, sans votre position ni vos données personnelles.",
       "Les données que nous devons conserver pour respecter une obligation légale ou pour nous défendre en justice, uniquement le temps nécessaire."
     ],
     "deadlineTitle": "Délai",
-    "deadline": "Une fois la demande confirmée, la suppression est terminée sous {days} jours au maximum. Nous vous prévenons par e-mail quand c'est fait.",
+    "deadline": "Depuis l'app, la suppression est immédiate. Depuis le site, une fois la demande confirmée par e-mail, elle est terminée sous {days} jours au maximum, et nous vous prévenons par e-mail quand c'est fait.",
     "familyTitle": "Et ma famille ?",
     "family": "Chaque personne a son propre compte. Supprimer le vôtre ne supprime pas les comptes des autres membres — mais ils ne verront plus votre position et ne recevront plus vos alertes. Si vous êtes tuteur d'un enfant, convenez d'abord de qui continuera à veiller sur sa protection.",
     "uninstallNote": "Désinstaller l'app ne supprime pas le compte. Pour effacer vos données, faites la demande."

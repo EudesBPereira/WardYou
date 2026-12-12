@@ -501,14 +501,14 @@
     "description": "Como excluir a sua conta do WardYou pelo app ou pelo site, quais dados são apagados, o que pode ser mantido e em quanto tempo.",
     "eyebrow": "Excluir conta",
     "heading": "Como excluir a sua conta do WardYou",
-    "lead": "Você pode pedir a exclusão da sua conta e dos seus dados a qualquer momento — pelo app ou por esta página.",
+    "lead": "Você pode excluir a sua conta e os seus dados a qualquer momento: pelo app, na hora, ou pedindo por esta página.",
     "appTitle": "Pelo app",
     "appSteps": [
       "Abra o WardYou e entre na sua conta.",
       "Toque em Ajustes → Privacidade e dados.",
-      "Toque em “Solicitar exclusão da conta” e confirme."
+      "Toque em “Excluir minha conta”, digite a sua senha e toque em “Excluir definitivamente”."
     ],
-    "appNote": "O pedido fica registrado e é processado pela nossa equipe.",
+    "appNote": "Pelo app, a conta é apagada na hora e de forma definitiva — não dá para desfazer.",
     "webTitle": "Pelo site",
     "webLead": "Sem acesso ao app? Preencha o formulário com o e-mail da conta. Antes de excluir, confirmamos o pedido por esse e-mail — assim ninguém apaga a sua conta no seu lugar.",
     "form": {
@@ -525,7 +525,6 @@
       "Dados da conta: nome, e-mail, telefone, foto e senha (o hash).",
       "Aparelhos cadastrados e os identificadores de notificação.",
       "Histórico de localização e as posições enviadas em trajetos e no SOS.",
-      "Eventos de SOS que você acionou.",
       "Vínculos com famílias e consentimentos concedidos.",
       "Configurações de controle parental, dados de uso do aparelho e tarefas, se a conta for de uma criança.",
       "Medicamentos, lembretes e check-ins, se a conta for de um idoso."
@@ -533,10 +532,11 @@
     "keptTitle": "O que pode ser mantido",
     "kept": [
       "Registros de acesso ao aplicativo, pelo prazo de 6 meses exigido pelo Marco Civil da Internet (Lei 12.965/2014, art. 15).",
+      "O registro dos SOS que você acionou, sem a sua localização e sem os seus dados pessoais.",
       "Dados que precisamos guardar para cumprir obrigação legal ou para nos defender em processo, apenas pelo tempo necessário."
     ],
     "deadlineTitle": "Prazo",
-    "deadline": "Depois que você confirma o pedido, a exclusão é concluída em até {days} dias. Avisamos por e-mail quando terminar.",
+    "deadline": "Pelo app, a exclusão é imediata. Pelo site, depois que você confirma o pedido no e-mail, ela é concluída em até {days} dias, e avisamos por e-mail quando terminar.",
     "familyTitle": "E a minha família?",
     "family": "Cada pessoa tem a própria conta. Excluir a sua não apaga as contas dos outros membros — mas eles deixam de ver a sua posição e de receber os seus alertas. Se você é responsável por uma criança, combine antes quem vai continuar cuidando da proteção dela.",
     "uninstallNote": "Desinstalar o app não exclui a conta. Para apagar os dados, faça o pedido."

@@ -501,14 +501,14 @@
     "description": "How to delete your WardYou account in the app or on the website, which data is erased, what may be kept and how long it takes.",
     "eyebrow": "Delete account",
     "heading": "How to delete your WardYou account",
-    "lead": "You can request deletion of your account and your data at any time — in the app or on this page.",
+    "lead": "You can delete your account and your data at any time: instantly in the app, or by requesting it on this page.",
     "appTitle": "In the app",
     "appSteps": [
       "Open WardYou and sign in to your account.",
       "Tap Settings → Privacy & data.",
-      "Tap “Request account deletion” and confirm."
+      "Tap “Delete my account”, enter your password and tap “Delete permanently”."
     ],
-    "appNote": "The request is recorded and processed by our team.",
+    "appNote": "In the app, the account is erased immediately and permanently — it cannot be undone.",
     "webTitle": "On the website",
     "webLead": "No access to the app? Fill in the form with your account email. Before deleting, we confirm the request through that email — so nobody can delete your account on your behalf.",
     "form": {
@@ -525,7 +525,6 @@
       "Account data: name, email, phone, photo and password (the hash).",
       "Registered devices and notification identifiers.",
       "Location history and the positions sent during trips and SOS.",
-      "SOS events you triggered.",
       "Family links and consents you granted.",
       "Parental-control settings, device usage data and chores, if it is a child's account.",
       "Medications, reminders and check-ins, if it is an elder's account."
@@ -533,10 +532,11 @@
     "keptTitle": "What may be kept",
     "kept": [
       "App access logs, for the 6 months required by Brazil's Marco Civil da Internet (Law 12,965/2014, art. 15).",
+      "The record of SOS alerts you triggered, without your location or personal data.",
       "Data we must keep to comply with a legal obligation or to defend ourselves in legal proceedings, only for as long as necessary."
     ],
     "deadlineTitle": "Timeframe",
-    "deadline": "After you confirm the request, deletion is completed within {days} days. We let you know by email when it's done.",
+    "deadline": "In the app, deletion is immediate. On the website, once you confirm the request by email, it is completed within {days} days, and we let you know by email when it's done.",
     "familyTitle": "What about my family?",
     "family": "Each person has their own account. Deleting yours doesn't delete the other members' accounts — but they will no longer see your location or receive your alerts. If you are a guardian of a child, agree beforehand on who will keep looking after their protection.",
     "uninstallNote": "Uninstalling the app does not delete your account. To erase your data, submit a request."
