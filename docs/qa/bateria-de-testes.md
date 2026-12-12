@@ -37,7 +37,7 @@ Legenda:
 | 0b.2 | `raw/siren` sobrevive ao shrink | ✅ | Está no `aapt2 dump resources`, e no aparelho a sirene toca: "teste da sirene TOCANDO volumeAlarme=2/7". Não apareceu "AUSENTE". |
 | 0b.3 | Permissões removidas | ✅ | O `aapt2 dump permissions` lista 23. Sumiram badges, `READ_EXTERNAL_STORAGE` e `ACCESS_WIFI_STATE`. |
 | 0b.4 | Sem crash de R8 ao abrir e navegar | ✅ | `AndroidRuntime:E` vazio (C). |
-| 0b.5 | Seletor de foto sem pedir permissão (Android 12) | ⏳ | |
+| 0b.5 | Seletor de foto sem pedir permissão (Android 12) | ✅ | Abre direto o Photo Picker do sistema (`PICK_IMAGES`), sem prompt de permissão. |
 
 ## 1. Conta e acesso
 
@@ -92,7 +92,7 @@ Legenda:
 | 4.7 | Uso por app (tempo de tela) visível ao responsável | C→R | ⏳ | |
 | 4.8 | App novo instalado → aviso ao responsável | C→R | ⏳ | |
 | 4.9 | Pedido de tempo extra → responsável decide | C↔R | ⏳ | |
-| 4.10 | Tarefas: criar, concluir, aprovar, crédito de tempo | R↔C | ⏳ | |
+| 4.10 | Tarefas: criar, concluir, aprovar, crédito de tempo | R↔C | 🔧✅ | A tarefa chega à criança em tempo real; "Concluí!" → "Aguardando aprovação" → pendente no responsável. **Bug:** aprovar 2x ao mesmo tempo creditava 2x (2 × 15 min). Corrigido em `7bf5841` (update condicional + transação); e2e prova 200/409/409 e crédito único. |
 | 4.11 | Criança não consegue desinstalar nem desligar a proteção | C | ⏳ | |
 | 4.12 | Escudo sobrevive a reiniciar o aparelho | C | ⏳ | |
 
@@ -112,9 +112,9 @@ Legenda:
 
 | # | Recurso | Aparelho | Status | Evidência / nota |
 |---|---|---|---|---|
-| 6.1 | SOS manual (segurar) → responsável recebe | C→R | ⏳ | |
-| 6.2 | "Vi e estou indo" volta para quem pediu | R→C | ⏳ | |
-| 6.3 | Encerrar SOS | C | ⏳ | |
+| 6.1 | SOS manual (segurar) → responsável recebe | C→R | 🟡 | C: "SOS ativo, enviado para 1 pessoa"; `/sos/incoming` do R traz o SOS com posição. Falta a tela do R (aparelho bloqueado) e o push (QA). |
+| 6.2 | "Vi e estou indo" volta para quem pediu | R→C | ✅ | Ack pela API → C mostra "QA Responsavel viu e está indo" em tempo real. |
+| 6.3 | Encerrar SOS | C | ✅ | Confirmação → volta ao botão; `/sos/incoming` vazio. |
 | 6.4 | Antifurto: arranque detectado, tela trava, sirene no máximo | R | ✅ | 2026-12-07, fundador aprovou. |
 | 6.5 | Antifurto: volume-down não abaixa a sirene | R | ✅ | 2026-12-07 |
 | 6.6 | Antifurto: SOS nativo sem rede (retentativa de 30 min) | R | ⏳ | Corrigido em `56043d5`, falta reteste. |
@@ -179,3 +179,6 @@ Legenda:
 | Build com R8 quebrava: `--` dentro de comentário XML | 🔧 `1583871`, ✅ |
 | Página de exclusão de conta do site contradizia o app (exclusão imediata, SOS mantido) | 🔧 `56d7d3d` |
 | Isenção de bateria abria o seletor "Complete a ação usando" na MIUI (3 telas; uma nem concede) | 🔧 `8b74c64`, ⏳ reteste |
+| Aprovar tarefa 2x ao mesmo tempo creditava o tempo em dobro; o mesmo padrão em recusar e no tempo extra | 🔧 `7bf5841`, ✅ e2e |
+| `/:id` malformado devolvia 500 (P2023 do Prisma) | 🔧 `7bf5841`, ✅ e2e (400) |
+| Criança não tem "Excluir conta" no app (só o responsável exclui) | ⚠️ decisão do fundador (política de exclusão da Play) |
