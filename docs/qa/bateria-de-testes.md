@@ -178,7 +178,7 @@ Legenda:
 | MIUI mostra a tela "Perigo" ao liberar o acesso de uso, sem aviso no app | 🔧 aviso no passo (4 idiomas) |
 | Build com R8 quebrava: `--` dentro de comentário XML | 🔧 `1583871`, ✅ |
 | Página de exclusão de conta do site contradizia o app (exclusão imediata, SOS mantido) | 🔧 `56d7d3d` |
-| Isenção de bateria abria o seletor "Complete a ação usando" na MIUI (3 telas; uma nem concede) | 🔧 `8b74c64`, ⏳ reteste |
+| Isenção de bateria abria o seletor "Complete a ação usando" na MIUI (3 telas; uma nem concede) | 🔧 `8b74c64`, ✅ build 22:17: abre direto `RequestIgnoreBatteryOptimizations`; "Permitir" põe o app na whitelist (`deviceidle`). |
 | Aprovar tarefa 2x ao mesmo tempo creditava o tempo em dobro; o mesmo padrão em recusar e no tempo extra | 🔧 `7bf5841`, ✅ e2e |
 | `/:id` malformado devolvia 500 (P2023 do Prisma) | 🔧 `7bf5841`, ✅ e2e (400) |
 | Criança não tem "Excluir conta" no app (só o responsável exclui) | ⚠️ decisão do fundador (política de exclusão da Play) |
