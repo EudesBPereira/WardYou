@@ -182,3 +182,4 @@ Legenda:
 | Aprovar tarefa 2x ao mesmo tempo creditava o tempo em dobro; o mesmo padrão em recusar e no tempo extra | 🔧 `7bf5841`, ✅ e2e |
 | `/:id` malformado devolvia 500 (P2023 do Prisma) | 🔧 `7bf5841`, ✅ e2e (400) |
 | Criança não tem "Excluir conta" no app (só o responsável exclui) | ⚠️ decisão do fundador (política de exclusão da Play) |
+| Mais 10 corridas do mesmo tipo: tarefa 4x (40 min por 10), tempo extra, convite de uso único furado, 0 admins, SOS duplicado, remédio, consentimento, device, entrar na viagem | 🔧 `5e5180d`, ✅ e2e (kids 71/71, trips 18/18) |
