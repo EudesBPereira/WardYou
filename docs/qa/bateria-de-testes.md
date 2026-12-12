@@ -150,7 +150,7 @@ Legenda:
 | 9.2 | Privacidade: exportar dados | R | ⏳ | |
 | 9.3 | Perfil: editar nome/foto | R | ⏳ | |
 | 9.4 | Notificações (lista) | R | ⏳ | |
-| 9.5 | Idiomas pt/en/es/fr | R/C | 🟡 | en (R) e pt (C) ok até aqui. |
+| 9.5 | Idiomas pt/en/es/fr | R/C | ✅ | C, nas 4 abas da criança (~93 textos por idioma): nenhum texto de outro idioma. Ressalva de tom: o francês mistura "tu" (cards da criança) com "vous" na mesma tela do SOS. |
 
 ## 10. Proteção da home (diagnóstico honesto)
 
