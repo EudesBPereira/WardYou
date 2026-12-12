@@ -19,8 +19,8 @@ Legenda:
 | Suíte | Resultado |
 |---|---|
 | Typecheck api + mobile | 🤖 ok |
-| Unitários api | 🤖 121/121 |
-| Unitários mobile | 🤖 141/141 |
+| Unitários api | 🤖 121/121 → 157/157 depois dos agentes de conformidade |
+| Unitários mobile | 🤖 141/141 → 154/154 depois dos agentes de conformidade |
 | e2e-launch | 🤖 55/55 |
 | e2e-antifurto-native | 🤖 37/37 |
 | e2e-kids | 🤖 46/46 |
@@ -28,6 +28,16 @@ Legenda:
 | e2e-approval-realtime | 🤖 9/9 |
 | e2e-retention | 🤖 7/7 |
 | test-socket | 🤖 ok |
+
+## 0b. Build de conformidade (R8 + permissões), 2026-12-11 21:43
+
+| # | Verificação | Status | Evidência / nota |
+|---|---|---|---|
+| 0b.1 | Build release com R8/shrink | 🔧✅ | O 1º build quebrou: comentário XML com `--` no keep de recursos (`1583871`). O 2º passou. O APK caiu de 57,2 para 45,5 MB. |
+| 0b.2 | `raw/siren` sobrevive ao shrink | ✅ | Está no `aapt2 dump resources`, e no aparelho a sirene toca: "teste da sirene TOCANDO volumeAlarme=2/7". Não apareceu "AUSENTE". |
+| 0b.3 | Permissões removidas | ✅ | O `aapt2 dump permissions` lista 23. Sumiram badges, `READ_EXTERNAL_STORAGE` e `ACCESS_WIFI_STATE`. |
+| 0b.4 | Sem crash de R8 ao abrir e navegar | ✅ | `AndroidRuntime:E` vazio (C). |
+| 0b.5 | Seletor de foto sem pedir permissão (Android 12) | ⏳ | |
 
 ## 1. Conta e acesso
 
@@ -57,14 +67,15 @@ Legenda:
 | 2.7 | Entrar por link de convite (`wardyou://join/...`) | C | ⏳ | |
 | 2.8 | Rejeitar pedido | R | ⏳ | |
 | 2.9 | Remover membro / sair da família | R/C | ⏳ | |
-| 2.10 | Bateria do próprio responsável no card ("0%") | R | ❌? | Investigar se é "desconhecido" exibido como 0%. |
+| 2.10 | Bateria desconhecida no card da família | R | 🔧 | Era `null`→0%, mostrado com o selo de bateria baixa. Corrigido em `3153b67`; falta reteste. |
 
 ## 3. Criança: configuração do aparelho
 
 | # | Recurso | Aparelho | Status | Evidência / nota |
 |---|---|---|---|---|
 | 3.1 | Passo 1/6: acessibilidade, com divulgação em destaque | C | 🟡 | A divulgação está ok. O nome do menu estava em inglês: 🔧 `5b97bb9`. Falta o fundador ligar. |
-| 3.2 | Passos 2–6 (acesso de uso, sobreposição, bateria, Device Admin, localização) | C | ⏳ | |
+| 3.2 | Passo 2/6: acesso de uso (divulgação → lista → WardYou) | C | 🟡 | Divulgação e lista ok. Na MIUI aparece a tela "Perigo", com risco e contagem, que o app não avisava: 🔧 aviso nos 4 idiomas. Falta o fundador confirmar. |
+| 3.2b | Passos 3–6 (sobreposição, bateria, Device Admin, localização) | C | 🟡 | Localização ✅: divulgação → "Durante o uso" → divulgação de 2º plano → "Permitir o tempo todo". O card baixou de 4 para 3 críticos sozinho. A isenção de bateria abria o seletor "Complete a ação usando" da MIUI: 🔧 `8b74c64`. |
 | 3.3 | Card de proteção da criança fica verde com tudo ligado | C | ⏳ | |
 | 3.4 | Desligar a acessibilidade avisa o responsável ("protection-off") | C→R | ⏳ | |
 
@@ -89,10 +100,11 @@ Legenda:
 
 | # | Recurso | Aparelho | Status | Evidência / nota |
 |---|---|---|---|---|
-| 5.1 | Posição da criança no mapa da família | C→R | ⏳ | |
+| 5.1 | Posição da criança no mapa da família | C→R | 🟡 | API ✅: `/families/map` devolve a posição de agora, com endereço e bateria 45 %. Falta conferir a tela do R. |
 | 5.2 | Posição atualiza com o app da criança fechado | C→R | ⏳ | |
-| 5.3 | Criar zona (casa/escola) | R | ⏳ | |
-| 5.4 | Chegada/saída de zona → alerta | C→R | ⏳ | O push exige o QA. |
+| 5.3 | Criar zona (casa/escola) | R | 🟡 | API ✅: 201. Falta pela tela do R. |
+| 5.4 | Chegada/saída de zona → alerta | C→R | ⏳ | O push exige o QA. A transição exige deslocamento físico (teste de campo). |
+| 5.4b | Geofencing API: zona nova chega ao aparelho e vira cerca | R→C | ✅ | `ZonesChanged` (realtime) → "token escopado entregue ao nativo" → "cercas registradas: 2 (1 de entrada, 1 de saida)" → linha de base; API `geofence-token` 200. |
 | 5.5 | Histórico de localização | R | ⏳ | |
 | 5.6 | Adulto só aparece no mapa com consentimento próprio (política de stalkerware) | R | ⏳ | Correção em andamento (agente). |
 
@@ -106,7 +118,7 @@ Legenda:
 | 6.4 | Antifurto: arranque detectado, tela trava, sirene no máximo | R | ✅ | 2026-12-07, fundador aprovou. |
 | 6.5 | Antifurto: volume-down não abaixa a sirene | R | ✅ | 2026-12-07 |
 | 6.6 | Antifurto: SOS nativo sem rede (retentativa de 30 min) | R | ⏳ | Corrigido em `56043d5`, falta reteste. |
-| 6.7 | Botão "Testar sirene" (30 %) | R | ⏳ | |
+| 6.7 | Botão "Testar sirene" (30 %) | C | ✅ | Toca 3 s e encerra sozinho ("tempo esgotado"). Build com R8. |
 | 6.8 | Antifurto volta sozinho após update/reboot (autostart) | R | ✅ | 2026-12-07 |
 | 6.9 | Antifurto com a tela apagada por 30 min + consumo de bateria | R | ⏳ | Plano §3.2. |
 
@@ -151,9 +163,9 @@ Legenda:
 
 | # | Recurso | Status | Evidência / nota |
 |---|---|---|---|
-| 11.1 | Site local: páginas, links e idiomas | ⏳ | |
+| 11.1 | Site local: páginas, links e idiomas | ✅ | 42 páginas e 46 links internos, todos 200. 4 avisos esperados (`[PREENCHER]` jurídico, TEAMID da Apple). |
 | 11.2 | Política de privacidade pública | 🚫 | `wardyou.com` não resolve, e o texto tem `[PREENCHER]`. |
-| 11.3 | Página web de exclusão de conta | ⏳ | Testar local. |
+| 11.3 | Página web de exclusão de conta | 🔧 | Contradizia o app: dizia "solicitar, a equipe processa", mas o app exclui na hora; e dizia que apaga o SOS, que na verdade fica sem coordenadas. Corrigido nos 4 idiomas em `56d7d3d`. |
 
 ## 12. Achados desta rodada
 
@@ -162,4 +174,8 @@ Legenda:
 | App pedia digital logo depois de digitar a senha / criar a conta | 🔧 `c64b6b8`, ✅ validado em R |
 | Passo de acessibilidade citava "Downloaded apps" em inglês nos 4 idiomas | 🔧 `5b97bb9` |
 | SOS nativo do antifurto desistia após 40 s sem rede | 🔧 `56043d5`, ⏳ reteste |
-| Bateria "0%" no card do próprio responsável | ⏳ investigar |
+| Bateria "0%" no card do próprio responsável | 🔧 `3153b67` |
+| MIUI mostra a tela "Perigo" ao liberar o acesso de uso, sem aviso no app | 🔧 aviso no passo (4 idiomas) |
+| Build com R8 quebrava: `--` dentro de comentário XML | 🔧 `1583871`, ✅ |
+| Página de exclusão de conta do site contradizia o app (exclusão imediata, SOS mantido) | 🔧 `56d7d3d` |
+| Isenção de bateria abria o seletor "Complete a ação usando" na MIUI (3 telas; uma nem concede) | 🔧 `8b74c64`, ⏳ reteste |
