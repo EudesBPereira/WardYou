@@ -29,7 +29,7 @@ async function registerAndLogin(tag) {
   const password = "E2e!Kids12345";
   const reg = await api("/api/v1/auth/register", {
     method: "POST",
-    body: { fullName: `E2E Kids ${tag}`, email, password, confirmPassword: password, acceptedTermsVersion: "e2e" },
+    body: { fullName: `E2E Kids ${tag}`, email, password, confirmPassword: password, acceptedTermsVersion: "e2e", birthYear: tag === "child" ? 2015 : 1985 },
   });
   if (reg.status !== 200 && reg.status !== 201) throw new Error(`register ${tag}: ${reg.status} ${JSON.stringify(reg.json)}`);
   return { email, userId: reg.json.userId, token: reg.json.accessToken };
@@ -71,6 +71,27 @@ const apprE = await api(`/api/v1/families/${familyId}/members/${eRow.id}/approve
   method: "POST", token: admin.token, body: { role: "elder" },
 });
 check("approve as elder", apprE.status === 200 && apprE.json.role === "elder");
+
+// Politica de stalkerware (adulto so compartilha a PROPRIA posicao): a bateria/posicao
+// do idoso so chegam ao cuidador depois do aceite do proprio idoso.
+await api("/api/v1/locations", { method: "POST", token: elder.token, body: { latitude: -23.5, longitude: -46.6, accuracyMeters: 10, batteryLevel: 55 } });
+const eldersBefore = await api("/api/v1/elder/elders", { token: admin.token });
+const eBefore = (eldersBefore.json ?? []).find((x) => x.userId === elder.userId);
+check("cuidador NAO ve a bateria do idoso antes do aceite dele", eBefore && eBefore.batteryLevel == null, String(eBefore?.batteryLevel));
+const mapBefore = (await api("/api/v1/families/map", { token: admin.token })).json ?? [];
+check("...nem a posicao do idoso no mapa", mapBefore.find((m) => m.userId === elder.userId)?.latitude == null);
+const grantElder = await api(`/api/v1/families/${familyId}/members/${elder.userId}/consent`, {
+  method: "POST", token: admin.token, body: { type: "LocationSharing", version: "e2e" },
+});
+check("admin NAO consente por idoso (403)", grantElder.status === 403 && grantElder.json?.code === "ADULT_OWN_CONSENT_REQUIRED", `${grantElder.status} ${grantElder.json?.code}`);
+const elderAccept = await api("/api/v1/consents/LocationSharing/accept", { method: "POST", token: elder.token, body: { version: "e2e" } });
+check("idoso aceita compartilhar a propria localizacao", [200, 201].includes(elderAccept.status));
+const eAfter = ((await api("/api/v1/elder/elders", { token: admin.token })).json ?? []).find((x) => x.userId === elder.userId);
+check("depois do aceite o cuidador ve a bateria", eAfter?.batteryLevel === 55, String(eAfter?.batteryLevel));
+const elderRevoke = await api("/api/v1/consents/LocationSharing/revoke", { method: "POST", token: elder.token, body: {} });
+check("idoso revoga quando quiser", [200, 201, 204].includes(elderRevoke.status));
+const eRevoked = ((await api("/api/v1/elder/elders", { token: admin.token })).json ?? []).find((x) => x.userId === elder.userId);
+check("...e a bateria some de novo", eRevoked?.batteryLevel == null);
 
 // Profiles after approval
 const profC = await api("/api/v1/profile/me", { token: child.token });

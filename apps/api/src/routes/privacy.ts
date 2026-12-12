@@ -23,8 +23,6 @@ export async function registerPrivacyRoutes(app: FastifyInstance) {
 
   app.get("/summary", auth, async (req) => privacy.getSummary(req.user.sub));
   app.post("/export", auth, async (req) => privacy.exportData(req.user.sub));
-  // Legado: so registra o pedido (NAO exclui). O app usa DELETE /account.
-  app.post("/delete-account-request", auth, async (req) => privacy.requestAccountDeletion(req.user.sub));
   app.post("/revoke-all-consents", auth, async (req) => privacy.revokeAllConsents(req.user.sub));
 
   // K4 — exclusao REAL da propria conta. Senha obrigatoria para conta com senha.

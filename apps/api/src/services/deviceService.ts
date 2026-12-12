@@ -273,7 +273,10 @@ export async function getFamilyDevices(userId: string, familyId: string) {
     // or the member's own consent; a parental/family consent only counts for a child.
     const role = roleByUserId.get(d.UserId) ?? null;
     const canViewLocation = isSelf || (await canShareForRole(familyId, d.UserId, role, "LocationSharing"));
-    const canViewBattery = isSelf || (await canShareForRole(familyId, d.UserId, role, "BatteryStatus"));
+    // Bateria segue o portao da localizacao (igual a locationService/redactLocationLabels):
+    // o consentimento "BatteryStatus" nao tem toggle no app, entao adulto nunca o daria e
+    // a crianca so ganhava bateria se o responsavel concedesse um tipo que a tela nao oferece.
+    const canViewBattery = canViewLocation;
     const loc = locs.get(d.Id);
     result.push({
       deviceId: d.Id,

@@ -57,6 +57,7 @@ const admin = await registerAndLogin("admin");
 const adult = await registerAndLogin("adult");
 const child = await registerAndLogin("child");
 const solo = await registerAndLogin("solo");
+const trial = await registerAndLogin("trial");
 
 // --- 1b. Conta sem aceite de Termos (o login Google cria a conta sem o formulario)
 // O perfil denuncia (termsAccepted=false) e o app segura na tela de aceite.
@@ -100,6 +101,19 @@ const okAdult = await api(`/api/v1/families/${familyId}/members/${rowOf(adult).i
 });
 check("aprovar adulto como membro", okAdult.status === 200);
 
+// Politica de stalkerware: o papel "crianca" nao e um jeito de contornar o consentimento de um
+// adulto. Quem declarou 18+ nao pode ser aprovado como crianca, nem com "consentimento parental".
+const joinTrial = await api("/api/v1/families/join", { method: "POST", token: trial.token, body: { inviteCode: fam.json.inviteCode } });
+check("adulto pede para entrar", joinTrial.status === 200 || joinTrial.status === 201, `status=${joinTrial.status}`);
+const trialRow = ((await api("/api/v1/families/members", { token: admin.token })).json ?? []).find((m) => m.userId === trial.userId);
+const adultAsChild = await api(`/api/v1/families/${familyId}/members/${trialRow.id}/approve`, {
+  method: "POST", token: admin.token, body: { role: "child", parentalConsent: { textVersion: "2026-12-06" } },
+});
+check("aprovar ADULTO (declarou 18+) como crianca → 409", adultAsChild.status === 409 && adultAsChild.json?.code === "CHILD_ROLE_REQUIRES_MINOR", `${adultAsChild.status} ${adultAsChild.json?.code}`);
+await api(`/api/v1/families/${familyId}/members/${trialRow.id}/reject`, { method: "POST", token: admin.token });
+const adultToChild = await api(`/api/v1/families/${familyId}/members/${rowOf(adult).id}/role`, { method: "PUT", token: admin.token, body: { role: "child" } });
+check("adulto ativo → crianca por PUT role segue bloqueado (409)", adultToChild.status === 409, `status=${adultToChild.status}`);
+
 // --- 3. Localizacao de ADULTO e opt-in (D4)
 await api("/api/v1/locations", { method: "POST", token: adult.token, body: { latitude: -23.55, longitude: -46.63, accuracyMeters: 10, batteryLevel: 9, locationLabel: "Rua E2E" } });
 const mapOf = async () => (await api("/api/v1/families/map", { token: admin.token })).json ?? [];
@@ -140,6 +154,13 @@ check("responsavel ve a bateria da crianca", childRow?.batteryLevel === 31, Stri
 // --- 4. Crianca nao desliga a propria localizacao (D11)
 const childRevoke = await api("/api/v1/consents/LocationSharing/revoke", { method: "POST", token: child.token, body: {} });
 check("crianca nao revoga a propria localizacao → 403", childRevoke.status === 403 && childRevoke.json?.code === "CHILD_CANNOT_REVOKE", `${childRevoke.status} ${childRevoke.json?.code}`);
+
+// O aparelho da crianca precisa SABER que o compartilhamento esta valendo (consentimento parental),
+// senao a tarefa de presenca nunca envia a posicao dela.
+const childConsents = (await api("/api/v1/consents", { token: child.token })).json ?? [];
+check("GET /consents da crianca reflete o consentimento parental de localizacao", childConsents.some((c) => c.type === "LocationSharing" && c.isActive), JSON.stringify(childConsents.map((c) => c.type)));
+const adultConsentsNow = (await api("/api/v1/consents", { token: adult.token })).json ?? [];
+check("...e o adulto (que revogou) NAO tem LocationSharing ativo", !adultConsentsNow.some((c) => c.type === "LocationSharing" && c.isActive));
 
 // --- 5. SOS reconhecido ("Estou indo") -- K5
 const sos = await api("/api/v1/sos", {
@@ -263,5 +284,5 @@ check("o e-mail fica livre para novo cadastro", reuse.status === 200 || reuse.st
 
 const passed = results.filter((r) => r.ok).length;
 console.log(`\n${passed}/${results.length} passed`);
-console.log(`CLEANUP_EMAILS=${["admin", "adult", "solo", "late"].map(emailOf).join(",")}`);
+console.log(`CLEANUP_EMAILS=${["admin", "adult", "solo", "late", "trial"].map(emailOf).join(",")}`);
 process.exit(passed === results.length ? 0 : 1);

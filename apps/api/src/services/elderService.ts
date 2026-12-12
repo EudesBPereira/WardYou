@@ -6,7 +6,7 @@ import { writeAudit, AUDIT_ACTION } from "./auditService.js";
 import { emitToUsers } from "../realtime.js";
 import { pushToUsers } from "./pushService.js";
 import { localDayStartUtc } from "../lib/localTime.js";
-import { hasHealthConsent } from "./consentService.js";
+import { hasHealthConsent, canShareForRole } from "./consentService.js";
 
 const MANAGEMENT_ROLES = new Set<number>([ROLE.admin, ROLE.guardian]);
 const ELDER_ROLES = new Set<number>([ROLE.elder, ROLE.member]);
@@ -79,8 +79,17 @@ export async function getElders(userId: string) {
     include: { users: { select: { FullName: true, Email: true, AvatarUrl: true } } },
     orderBy: { JoinedAt: "asc" },
   });
-  return elders
-    .filter((e) => e.UserId && e.UserId !== userId)
+  const visible = elders.filter((e) => e.UserId && e.UserId !== userId);
+  // Bateria e posicao do idoso/adulto so saem para o cuidador se o PROPRIO titular
+  // compartilha (D4/D6): o mesmo portao do mapa. Antes a bateria vinha sempre.
+  const canSee = new Map<string, boolean>();
+  for (const e of visible) {
+    canSee.set(
+      e.Id,
+      e.Status === STATUS.active && (await canShareForRole(e.FamilyId, e.UserId!, e.Role, "LocationSharing")),
+    );
+  }
+  return visible
     .map((e) => ({
       memberId: e.Id,
       userId: e.UserId,
@@ -90,7 +99,7 @@ export async function getElders(userId: string) {
       email: e.users?.Email ?? null,
       avatarUrl: e.users?.AvatarUrl ?? null,
       role: e.Role === ROLE.member ? "member" : "elder",
-      batteryLevel: e.BatteryLevel,
+      batteryLevel: canSee.get(e.Id) ? e.BatteryLevel : null,
       lastSeenAt: e.LastSeenAt?.toISOString() ?? null,
     }));
 }

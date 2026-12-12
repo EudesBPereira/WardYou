@@ -6,6 +6,7 @@ import { AppError } from "../lib/errors.js";
 import { emitToUsers } from "../realtime.js";
 import { pushToUsers } from "../services/pushService.js";
 import { writeAudit } from "../services/auditService.js";
+import { canViewTripLocation } from "../lib/tripVisibility.js";
 
 const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 // LocationSourceType.Travel (legacy domain enum) — a travel-group broadcast.
@@ -226,22 +227,6 @@ function nudgeStaleTripMembers(
     dataOnly: true,
     data: { type: "trip-resume", travelGroupId: trip.Id },
   });
-}
-
-/**
- * Whether `viewerId` may see `memberId`'s position on this trip. Port of the
- * .NET temp-consent rule, collapsed to its effective behavior: the member must
- * be sharing (ShareLiveLocation) and the trip must allow members to see each
- * other — the creator and the member themselves always can.
- */
-function canViewTripLocation(
-  trip: { CreatedByUserId: string; AllowMembersToSeeEachOther: boolean },
-  member: { UserId: string; ShareLiveLocation: boolean },
-  viewerId: string,
-) {
-  if (member.UserId === viewerId) return true;
-  if (!member.ShareLiveLocation) return false;
-  return trip.AllowMembersToSeeEachOther || trip.CreatedByUserId === viewerId;
 }
 
 // consent_grants.SourceType / consent_grant_scopes.Scope usados pelo aceite de viagem

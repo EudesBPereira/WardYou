@@ -213,12 +213,6 @@ export async function exportData(userId: string) {
   };
 }
 
-/** Records a deletion request (the actual erasure is an ops/manual process). */
-export async function requestAccountDeletion(userId: string) {
-  await writeAudit({ actorUserId: userId, action: "AccountDeletionRequested", sourceType: "Privacy", targetUserId: userId });
-  return { requested: true, requestedAt: new Date().toISOString() };
-}
-
 /** Revoke every active consent where the user is the subject (user + family level). */
 export async function revokeAllConsents(userId: string) {
   const now = new Date();

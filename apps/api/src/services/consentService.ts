@@ -32,6 +32,19 @@ const STATUS_DISABLED = 2;
 export const CONSENT_BY_GUARDIAN_ROLES = new Set<number>([ROLE.child]);
 
 /**
+ * Esta pessoa conta como CRIANCA para fins de consentimento por terceiro?
+ * (politica de stalkerware da Play: so menor pode ser acompanhado, e so por responsavel)
+ *  - o papel na familia precisa ser crianca; e
+ *  - quem declarou, no cadastro, ter 18 anos ou mais NAO e crianca, seja qual for o
+ *    papel que alguem lhe deu -- passa a regra de adulto (so o proprio consentimento).
+ * Sem declaracao de idade (conta antiga) vale o papel: nao inventa idade.
+ */
+export function isTreatedAsChild(role: number | null, birthYear: number | null, now: Date = new Date()): boolean {
+  if (role === null || !CONSENT_BY_GUARDIAN_ROLES.has(role)) return false;
+  return birthYear === null || isMinorByBirthYear(birthYear, now);
+}
+
+/**
  * Consent types that default to ON (granted) in the absence of any row,
  * instead of the usual default-OFF/absent-means-not-granted rule that every
  * other type here follows. Keep this list short and deliberate; default-on is
@@ -161,6 +174,24 @@ export async function getMyConsents(userId: string) {
   // A declaracao de idade e dado de cadastro, nao um toggle: fica fora da lista.
   const mapped = rows.filter((r) => r.Type !== CONSENT_TYPE.AgeDeclaration).map(mapConsent);
 
+  // Crianca: o compartilhamento de localizacao dela e o consentimento PARENTAL
+  // (family_consents), nao uma linha em user_consents. O aparelho da crianca decide
+  // se roda a tarefa de presenca olhando ESTA lista; sem refletir o consentimento
+  // parental ali, a posicao da crianca nunca seria enviada. Linha sintetica ("parental:...")
+  // marca que nao foi ela quem concedeu. Adulto nunca recebe isto.
+  if (!mapped.some((c) => c.type === "LocationSharing" && c.isActive) && (await hasParentalLocationConsent(userId))) {
+    mapped.push({
+      id: "parental:LocationSharing",
+      type: "LocationSharing",
+      version: "parental",
+      allowedFromHour: null,
+      allowedToHour: null,
+      grantedAt: new Date(0).toISOString(),
+      revokedAt: null,
+      isActive: true,
+    });
+  }
+
   // Surface default-on types the user has never touched as already-active,
   // so the toggle in the app reflects reality (receiving) instead of lying
   // "off" just because no row exists yet. A synthetic id ("default:…") marks
@@ -182,6 +213,20 @@ export async function getMyConsents(userId: string) {
     }
   }
   return mapped;
+}
+
+/** True quando esta pessoa e crianca (papel + idade declarada) e um responsavel concedeu LocationSharing por ela. */
+async function hasParentalLocationConsent(userId: string): Promise<boolean> {
+  const kids = await prisma.family_members.findMany({
+    where: { UserId: userId, Role: ROLE.child, Status: STATUS.active },
+    select: { FamilyId: true },
+  });
+  if (kids.length === 0) return false;
+  if (!isTreatedAsChild(ROLE.child, await getDeclaredBirthYear(userId))) return false;
+  for (const k of kids) {
+    if (await hasActiveFamilyConsent(k.FamilyId, userId, "LocationSharing")) return true;
+  }
+  return false;
 }
 
 export async function accept(userId: string, type: string, input: AcceptConsentInput, ip?: string) {
@@ -346,7 +391,7 @@ export async function grantFamilyConsent(
   // D4: terceiro NAO consente por um adulto. Aqui a regra mora no portao de
   // escrita (nao conceder) e no de leitura (canShareForRole ignora o que ja
   // existia gravado) -- defesa dupla.
-  if (!CONSENT_BY_GUARDIAN_ROLES.has(target.Role)) {
+  if (!isTreatedAsChild(target.Role, await getDeclaredBirthYear(targetUserId))) {
     throw new AppError(
       "ADULT_OWN_CONSENT_REQUIRED",
       "Um adulto precisa ligar o compartilhamento no próprio aparelho. Ninguém consente por ele.",
@@ -473,7 +518,9 @@ async function isChildAnywhere(userId: string): Promise<boolean> {
     where: { UserId: userId, Role: ROLE.child, Status: STATUS.active },
     select: { Id: true },
   });
-  return !!m;
+  if (!m) return false;
+  // Quem declarou 18+ nao e crianca para este fim: um adulto SEMPRE pode parar de compartilhar.
+  return isTreatedAsChild(ROLE.child, await getDeclaredBirthYear(userId));
 }
 
 /** Consentimento do PROPRIO idoso (ou de quem for) para dados de saude. */
@@ -503,9 +550,16 @@ export async function hasActiveFamilyConsent(familyId: string, userId: string, t
  *  - sem papel (nao e membro ativo): nao.
  * O proprio titular ver a si mesmo NAO passa por aqui (o chamador trata `self`).
  */
-export function decideShareWithFamily(p: { targetRole: number | null; userConsent: boolean; familyConsent: boolean }): boolean {
+export function decideShareWithFamily(p: {
+  targetRole: number | null;
+  userConsent: boolean;
+  familyConsent: boolean;
+  /** Ano de nascimento declarado do alvo (null = nao declarou). Maior de idade declarado deixa de ser "crianca". */
+  targetBirthYear?: number | null;
+  now?: Date;
+}): boolean {
   if (p.targetRole === null) return false;
-  if (CONSENT_BY_GUARDIAN_ROLES.has(p.targetRole)) return p.userConsent || p.familyConsent;
+  if (isTreatedAsChild(p.targetRole, p.targetBirthYear ?? null, p.now)) return p.userConsent || p.familyConsent;
   return p.userConsent;
 }
 
@@ -513,10 +567,15 @@ export function decideShareWithFamily(p: { targetRole: number | null; userConsen
 export async function canShareForRole(familyId: string, userId: string, role: number | null, type: ConsentTypeName) {
   if (role === null) return false;
   const userConsent = await hasActiveUserConsent(userId, type);
-  // Adulto: nem consulta o consentimento familiar.
-  const familyConsent =
-    !userConsent && CONSENT_BY_GUARDIAN_ROLES.has(role) ? await hasActiveFamilyConsent(familyId, userId, type) : false;
-  return decideShareWithFamily({ targetRole: role, userConsent, familyConsent });
+  // Adulto: nem consulta o consentimento familiar. Crianca que declarou 18+ tambem nao
+  // (o consentimento parental acaba com a menoridade) -- so le a idade quando ela importa.
+  let familyConsent = false;
+  let targetBirthYear: number | null = null;
+  if (!userConsent && CONSENT_BY_GUARDIAN_ROLES.has(role)) {
+    targetBirthYear = await getDeclaredBirthYear(userId);
+    familyConsent = await hasActiveFamilyConsent(familyId, userId, type);
+  }
+  return decideShareWithFamily({ targetRole: role, userConsent, familyConsent, targetBirthYear });
 }
 
 /** Igual a canShareForRole, descobrindo o papel do alvo na familia (so membro ATIVO conta). */

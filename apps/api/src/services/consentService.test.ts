@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { resolveSosOptIns, decideConsent, decideShareWithFamily, CONSENT_TYPE } from "./consentService.js";
+import { resolveSosOptIns, decideConsent, decideShareWithFamily, isTreatedAsChild, CONSENT_TYPE } from "./consentService.js";
+import { childRoleBlockedByAge } from "./familyService.js";
 import { ROLE } from "./familyRoles.js";
 import { decodeInviteRole, inviteRolePrefix, ROLE_INVITE_CODE_LENGTH } from "../lib/inviteRole.js";
 import { isMinorByBirthYear } from "../lib/declaredAge.js";
@@ -148,6 +149,40 @@ test("crianca: consentimento proprio tambem vale; nenhum dos dois, nao", () => {
 
 test("quem nao e membro ativo (papel null) nunca e exposto", () => {
   assert.equal(decideShareWithFamily({ targetRole: null, userConsent: true, familyConsent: true }), false);
+});
+
+// --- politica de stalkerware da Play: so MENOR pode ser acompanhado por responsavel ---
+
+const HOJE = new Date("2026-12-11T12:00:00Z");
+
+test("isTreatedAsChild: papel crianca + menor declarado (ou sem declaracao) = crianca", () => {
+  assert.equal(isTreatedAsChild(ROLE.child, 2015, HOJE), true);
+  assert.equal(isTreatedAsChild(ROLE.child, null, HOJE), true);
+});
+
+test("isTreatedAsChild: papel crianca mas declarou 18+ => adulto (regra de adulto)", () => {
+  assert.equal(isTreatedAsChild(ROLE.child, 2008, HOJE), false);
+  assert.equal(isTreatedAsChild(ROLE.child, 1985, HOJE), false);
+});
+
+test("isTreatedAsChild: nenhum papel de adulto vira crianca, mesmo com ano de menor", () => {
+  for (const role of [ROLE.admin, ROLE.guardian, ROLE.member, ROLE.elder, ROLE.dependent]) {
+    assert.equal(isTreatedAsChild(role, 2015, HOJE), false, String(role));
+  }
+  assert.equal(isTreatedAsChild(null, 2015, HOJE), false);
+});
+
+test("crianca que fez 18+: consentimento parental deixa de valer, so o proprio", () => {
+  const base = { targetRole: ROLE.child, userConsent: false, familyConsent: true, now: HOJE };
+  assert.equal(decideShareWithFamily({ ...base, targetBirthYear: 2015 }), true);
+  assert.equal(decideShareWithFamily({ ...base, targetBirthYear: 2005 }), false);
+  assert.equal(decideShareWithFamily({ ...base, targetBirthYear: 2005, userConsent: true }), true);
+});
+
+test("papel crianca so e atribuivel a quem declarou ser menor (sem declaracao tambem e recusado)", () => {
+  assert.equal(childRoleBlockedByAge(2015, HOJE), false);
+  assert.equal(childRoleBlockedByAge(1985, HOJE), true);
+  assert.equal(childRoleBlockedByAge(null, HOJE), true);
 });
 
 // --- convite com papel (K8) -------------------------------------------------

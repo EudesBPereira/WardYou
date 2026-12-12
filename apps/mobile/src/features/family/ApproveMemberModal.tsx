@@ -98,6 +98,8 @@ export function ApproveMemberModal({ member, onClose }: ApproveMemberModalProps)
           if (e instanceof ApiError && e.code === "PARENTAL_CONSENT_REQUIRED") {
             setMinorFlag(true);
             Alert.alert(t("approve.title", { name: member.name }), t("approve.minorDeclared"));
+          } else if (e instanceof ApiError && e.code === "CHILD_ROLE_REQUIRES_MINOR") {
+            Alert.alert(t("approve.title", { name: member.name }), t("approve.childNeedsMinor"));
           } else {
             Alert.alert(t("approve.title", { name: member.name }), t("common.genericError"));
           }

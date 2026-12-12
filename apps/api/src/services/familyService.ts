@@ -419,6 +419,7 @@ export async function approveMember(
   const finalRole = requestedRole ?? member.Role;
   // Re-aprovar quem JA e ativo nao e atalho para trocar o papel de um adulto.
   assertActiveRoleChangeAllowed(member, finalRole);
+  if (finalRole === ROLE.child) await assertChildRoleAllowedByAge(member.UserId);
   const declaredMinor = isMinorByBirthYear(await getDeclaredBirthYear(member.UserId));
   const textVersion = opts.parentalConsent?.textVersion?.trim();
   if ((finalRole === ROLE.child || declaredMinor) && !textVersion) {
@@ -463,6 +464,26 @@ export async function approveMember(
     });
   }
   return mapMember(updated);
+}
+
+/**
+ * "Crianca" e o unico papel cuja localizacao um terceiro (o responsavel) libera por
+ * consentimento parental -- e a politica de stalkerware da Play so admite monitorar
+ * MENOR, por responsavel. Entao o papel crianca so e atribuivel a quem declarou, no
+ * cadastro, ter menos de 18 anos. Sem declaracao ou com 18+: recusa. Regra pura, testada.
+ */
+export function childRoleBlockedByAge(birthYear: number | null, now: Date = new Date()): boolean {
+  return !isMinorByBirthYear(birthYear, now);
+}
+
+async function assertChildRoleAllowedByAge(userId: string) {
+  if (childRoleBlockedByAge(await getDeclaredBirthYear(userId))) {
+    throw new AppError(
+      "CHILD_ROLE_REQUIRES_MINOR",
+      "O papel de criança só vale para quem declarou ter menos de 18 anos no cadastro. Um adulto compartilha a própria localização, por conta própria.",
+      409,
+    );
+  }
 }
 
 /** Ver comentario em setMemberRole. So vale para membro ATIVO com conta (pendente nao tem o que proteger). */
@@ -543,6 +564,9 @@ export async function setMemberRole(adminUserId: string, familyId: string, membe
   // entao so ele pode aceitar. Dentro do schema, o caminho e: convite novo com o
   // papel (K8) -> aprovacao (para crianca, com consentimento parental).
   assertActiveRoleChangeAllowed(member, newRole);
+  if (newRole === ROLE.child && member.Role !== ROLE.child && member.UserId) {
+    await assertChildRoleAllowedByAge(member.UserId);
+  }
   if (member.Role === ROLE.admin && newRole !== ROLE.admin) {
     const otherAdmins = await prisma.family_members.count({
       where: { FamilyId: familyId, Role: ROLE.admin, Status: STATUS.active, Id: { not: member.Id } },

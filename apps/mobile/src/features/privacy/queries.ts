@@ -77,8 +77,3 @@ export function useDeleteChildAccount() {
     mutationFn: (childUserId: string) => apiClient.del<void>(`/api/v1/privacy/account/${childUserId}`),
   });
 }
-
-/** Legado: so registra auditoria, NAO exclui. Mantido por compatibilidade. */
-export function useRequestDeletion() {
-  return useMutation({ mutationFn: () => apiClient.post<{ requested: boolean }>("/api/v1/privacy/delete-account-request", {}) });
-}

@@ -88,11 +88,16 @@ const c = await registerAndLogin("c");
 const mapC = await api(`/api/v1/travels/${tripId}/map`, { token: c.token });
 check("outsider map denied (404)", mapC.status === 404);
 
-// B leaves; A closes
-const leave = await api(`/api/v1/travels/${tripId}/leave`, { method: "POST", token: b.token });
-check("B leaves", leave.status === 204);
+// A closes: o compartilhamento termina com a viagem -- B (ainda membro) nao ve mais A.
 const closeR = await api(`/api/v1/travels/${tripId}/close`, { method: "POST", token: a.token });
 check("A closes trip", closeR.status === 200 && closeR.json.isActive === false);
+const mapAfterClose = await api(`/api/v1/travels/${tripId}/map`, { token: b.token });
+const aAfterClose = mapAfterClose.json?.members?.find((m) => m.userId === a.userId);
+check("viagem encerrada: B NAO ve mais a posicao de A", aAfterClose && aAfterClose.latitude == null && aAfterClose.canViewLocation === false, JSON.stringify(aAfterClose ?? null).slice(0, 120));
+
+// B leaves
+const leave = await api(`/api/v1/travels/${tripId}/leave`, { method: "POST", token: b.token });
+check("B leaves", leave.status === 204);
 
 const failed = results.filter((r) => !r.ok);
 console.log(`\n${results.length - failed.length}/${results.length} passed`);
