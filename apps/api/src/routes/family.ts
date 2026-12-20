@@ -4,6 +4,7 @@ import { prisma } from "../db.js";
 import * as familyService from "../services/familyService.js";
 import * as locationService from "../services/locationService.js";
 import * as deviceService from "../services/deviceService.js";
+import * as ringService from "../services/ringService.js";
 import { INVITABLE_ROLES } from "../lib/inviteRole.js";
 
 const STATUS_DISABLED = 2;
@@ -65,6 +66,23 @@ export async function registerFamilyRoutes(app: FastifyInstance) {
     "/:familyId/devices",
     { preHandler: app.authenticate },
     async (request) => deviceService.getFamilyDevices(request.user.sub, request.params.familyId),
+  );
+
+  // POST /api/v1/families/:familyId/members/:userId/ring — "Sinal Alto": toca o
+  // aparelho do membro em volume alto (so admin/responsavel, com o consentimento
+  // "Status do dispositivo"; 1 toque/60 s por alvo -> 429 RING_COOLDOWN).
+  app.post<{ Params: { familyId: string; userId: string } }>(
+    "/:familyId/members/:userId/ring",
+    { preHandler: app.authenticate },
+    async (request, reply) => reply.code(202).send(await ringService.requestRing(request.user.sub, request.params.familyId, request.params.userId)),
+  );
+
+  // GET /api/v1/families/:familyId/members/:userId/ring/last — estado do ultimo toque
+  // (pending | rang | silenced | failed | expired | no_response) + cooldown restante.
+  app.get<{ Params: { familyId: string; userId: string } }>(
+    "/:familyId/members/:userId/ring/last",
+    { preHandler: app.authenticate },
+    async (request) => ringService.getLastRing(request.user.sub, request.params.familyId, request.params.userId),
   );
 
   // GET /api/v1/families/:familyId — family detail with members.

@@ -1,7 +1,7 @@
 import { prisma } from "../db.js";
 import { isPushConfigured, sendPush, type PushMessage } from "../lib/fcm.js";
 import { isApnsConfigured, sendApns, warnApnsDisabledOnce } from "../lib/apns.js";
-import { dispatchToDevices } from "../lib/pushRouter.js";
+import { dispatchToDevices, dispatchToDevicesReport } from "../lib/pushRouter.js";
 
 /**
  * High-level push: resolve the active devices' push tokens for a set of users
@@ -37,3 +37,56 @@ export async function pushToUsers(userIds: string[], message: PushMessage): Prom
 }
 
 export const pushToUser = (userId: string, message: PushMessage) => pushToUsers([userId], message);
+
+export interface PushReport {
+  /** Active devices of the users that had a push token. */
+  devices: number;
+  /** Provider ACCEPTED the message (FCM/APNs 2xx). Not "delivered": FCM gives no receipt. */
+  accepted: number;
+  failed: number;
+  /** Provider (FCM/APNs) not configured on this server. */
+  skipped: number;
+  /** Tokens the provider said were dead -- cleared. */
+  invalidated: number;
+}
+
+/**
+ * Same delivery as pushToUsers, but returns the RESULT per outcome, for callers
+ * that report back to a person ("Sinal Alto"). `platforms` restricts to devices
+ * of those `Platform` values (case-insensitive), e.g. ["android"]. Never throws:
+ * a DB/transport error comes back as zeros, which the caller treats as "nothing
+ * accepted" (never as success).
+ */
+export async function pushToUsersWithReport(
+  userIds: string[],
+  message: PushMessage,
+  opts: { platforms?: string[] } = {},
+): Promise<PushReport> {
+  const empty: PushReport = { devices: 0, accepted: 0, failed: 0, skipped: 0, invalidated: 0 };
+  const ids = [...new Set(userIds)].filter(Boolean);
+  if (ids.length === 0) return empty;
+  try {
+    const wanted = opts.platforms?.map((p) => p.toLowerCase());
+    const all = await prisma.devices.findMany({
+      where: { UserId: { in: ids }, IsActive: true, PushToken: { not: null } },
+      select: { Id: true, Platform: true, PushToken: true },
+    });
+    const devices = wanted ? all.filter((d) => wanted.includes(d.Platform.trim().toLowerCase())) : all;
+    const report = await dispatchToDevicesReport(devices, message, {
+      fcm: { configured: isPushConfigured(), send: sendPush },
+      apns: { configured: isApnsConfigured(), send: sendApns, onSkipped: warnApnsDisabledOnce },
+    });
+    await Promise.all(
+      report.invalid.map((id) => prisma.devices.update({ where: { Id: id }, data: { PushToken: null } }).catch(() => {})),
+    );
+    return {
+      devices: devices.length,
+      accepted: report.accepted,
+      failed: report.failed,
+      skipped: report.skipped,
+      invalidated: report.invalid.length,
+    };
+  } catch {
+    return empty;
+  }
+}

@@ -21,6 +21,10 @@ export interface PushMessage {
    *  resume trip location tracking on a device that stopped transmitting.
    *  `title`/`body` are ignored. */
   dataOnly?: boolean;
+  /** FCM time-to-live (Android). A push that cannot be delivered within it is
+   *  DROPPED instead of arriving late -- for time-bound actions ("Sinal Alto":
+   *  a ring minutes after the tap would be wrong). Omitted = FCM default (4 weeks). */
+  ttlSeconds?: number;
 }
 
 interface ServiceAccount {
@@ -85,6 +89,7 @@ export async function sendPush(deviceToken: string, message: PushMessage): Promi
       ...(message.data ? { data: message.data } : {}),
       android: {
         priority: message.highPriority || message.dataOnly ? "high" : "normal",
+        ...(message.ttlSeconds ? { ttl: `${Math.max(0, Math.floor(message.ttlSeconds))}s` } : {}),
         // wardyou_sos_v2: channel with the long attention-grabbing vibration
         // pattern (Android channels are immutable, hence the v2 id). Clients
         // that predate v2 fall back to their default channel via FCM.

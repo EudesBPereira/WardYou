@@ -1,6 +1,8 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import * as devices from "../services/deviceService.js";
+import * as ring from "../services/ringService.js";
+import { RING_ACK_RESULTS } from "../lib/ringRules.js";
 
 const createSchema = z.object({
   deviceName: z.string().min(1),
@@ -13,6 +15,7 @@ const updateSchema = z.object({
   isActive: z.boolean(),
 });
 const pushTokenSchema = z.object({ deviceId: z.string().uuid(), pushToken: z.string().min(1), pushLanguage: z.string().optional() });
+const ringAckSchema = z.object({ result: z.enum(RING_ACK_RESULTS) });
 const locationSchema = z.object({
   latitude: z.number(),
   longitude: z.number(),
@@ -38,6 +41,15 @@ export async function registerDeviceRoutes(app: FastifyInstance) {
     if (!p.success) return reply.code(400).send({ message: "Payload de push token inválido." });
     await devices.updatePushToken(req.user.sub, p.data.deviceId, p.data.pushToken, p.data.pushLanguage);
     return reply.code(204).send();
+  });
+
+  // POST /api/v1/devices/ring/:ringId/ack — o aparelho tocado confirma o resultado
+  // do "Sinal Alto" (playing | silenced | failed | expired | dismissed). Static
+  // prefix "ring", so it never collides with the "/:id" param routes.
+  app.post<{ Params: { ringId: string } }>("/ring/:ringId/ack", auth, async (req, reply) => {
+    const p = ringAckSchema.safeParse(req.body);
+    if (!p.success) return reply.code(400).send({ message: "Resultado de toque inválido." });
+    return ring.ackRing(req.user.sub, req.params.ringId, p.data.result);
   });
 
   app.put<{ Params: { id: string } }>("/:id", auth, async (req, reply) => {

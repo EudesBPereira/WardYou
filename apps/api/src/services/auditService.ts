@@ -46,6 +46,9 @@ export const AUDIT_ACTION = {
   ChildSilenceAlerted: 54,
   // Emissao do token escopado que o servico nativo do antifurto usa para disparar o SOS.
   AntifurtoTokenIssued: 55,
+  // "Sinal Alto": responsavel tocou o aparelho de um membro / o aparelho confirmou o resultado.
+  DeviceRingRequested: 56,
+  DeviceRingResult: 57,
 } as const;
 export type AuditActionName = keyof typeof AUDIT_ACTION;
 const ACTION_NAMES: Record<number, string> = Object.fromEntries(
