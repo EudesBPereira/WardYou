@@ -37,8 +37,14 @@ divulgação antes das permissões, seletores de hora. Implementado agora:
 - **Convidar o outro responsável** (cartão na aba Família quando há criança e um único responsável).
 
 **Falta:** roteiro de 10 passos em aparelho do Sinal Alto (app aberto / fundo / fechado / tela
-apagada / silencioso / Não Perturbe / cooldown / offline). **Bloqueio em 2026-12-19:** a API do QA
-respondia "Container App stopped or does not exist" e o `az login` expirou — app não carregava.
+apagada / silencioso / Não Perturbe / cooldown / offline).
+
+**QA recriado em 2026-12-20 (brazilsouth).** O app "não carregava" porque o RG `wardyou` (API + banco)
+tinha sido apagado em 2026-10-26 numa limpeza manual. Recriado vazio em brazilsouth (westus3 recusou
+PostgreSQL em todas as zonas). URL nova: `https://wardyou-qa-api.blackmushroom-85bd7ed9.brazilsouth.azurecontainerapps.io`
+(ver CLAUDE.md). e2e contra o QA novo: kids 71/71, trips 18/18, launch 60/60, approval-realtime 9/9.
+Achado no e2e e corrigido: aprovar/recusar conclusão de tarefa devolvia 404 (em vez de 409) a quem
+perdia a corrida quando a vencedora gravava antes da leitura (crédito sempre esteve correto).
 
 ## 🚀 PRÉ-LANÇAMENTO (2026-12-06) — LEIA ISTO PRIMEIRO
 

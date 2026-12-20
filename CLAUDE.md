@@ -199,13 +199,21 @@ need `@types/node`, which clashes with RN/DOM global types elsewhere in the app.
 **legado e esta fora do ar**. O caminho e: validar no QA -> depois criar producao.
 
 A API roda em **QA** no Azure Container Apps, tenant NEOBPO
-(subscription `9bbce015-49c1-4a55-98b3-33a39cfebc23`, RG `wardyou`, westus3):
+(subscription `9bbce015-49c1-4a55-98b3-33a39cfebc23`, RG `wardyou`, **brazilsouth**):
 
-- URL: `https://wardyou-qa-api.orangesand-7bad7871.westus3.azurecontainerapps.io`
-- Container App `wardyou-qa-api` · imagem `cloudorinqaacr.azurecr.io/wardyou-api:qa`
-- Banco: `wardyou-qa-psql` / database `wardyou_qa` (PG 16, B1ms). Schema criado por `prisma db push`
-  a partir do `schema.prisma` introspectado — **nao ha migrations e a API nao roda nenhuma**.
-- ACR e Container Apps env sao **reusados do `cloudorin-qa`** (outro projeto na mesma subscription).
+- URL: `https://wardyou-qa-api.blackmushroom-85bd7ed9.brazilsouth.azurecontainerapps.io`
+- Container App `wardyou-qa-api` no env **proprio** `wardyou-qa-cae` (brazilsouth, sem Log Analytics)
+  · imagem `cloudorinqaacr.azurecr.io/wardyou-api:qa` · identidade `wardyou-qa-id` (AcrPull)
+- Banco: `wardyou-qa-psql` / database `wardyou_qa` (PG 16, B1ms, brazilsouth zona 1). Schema criado por
+  `prisma db push` a partir do `schema.prisma` introspectado — **nao ha migrations e a API nao roda nenhuma**.
+  Firewall: `AllowAllAzureServices...` (postura de QA, nao de producao) + `DevMachine` (IP desta maquina).
+- So o **ACR** e reusado do `cloudorin-qa` (outro projeto na mesma subscription).
+
+⚠️ **O QA foi recriado do zero em 2026-12-20.** O RG `wardyou` inteiro (API + banco) foi apagado em
+2026-10-26 numa limpeza manual da subscription; o app ficou "nao pode carregar" sem ninguem saber por
+54 dias. Banco recriado VAZIO (contas de teste antigas perdidas). Foi para brazilsouth porque westus3
+recusou criar PostgreSQL em todas as zonas/SKUs (`SkuNotAvailable`) e westus2/eastus2 sao bloqueadas
+para esta subscription. Antes de limpar a subscription, confira `az group list` -- `wardyou` e o QA.
 - Redeploy: `powershell -File apps/api/scripts/deploy-qa.ps1` (da raiz do repo).
 - Segredos: `apps/api/.env.qa` (gitignored) + secrets do Container App, nao o repo.
 

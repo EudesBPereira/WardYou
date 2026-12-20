@@ -17,7 +17,7 @@
 set -uo pipefail
 
 PROJECT="${PROJECT:-wardyou}"
-API_URL="${API_URL:-https://wardyou-qa-api.orangesand-7bad7871.westus3.azurecontainerapps.io}"
+API_URL="${API_URL:-https://wardyou-qa-api.blackmushroom-85bd7ed9.brazilsouth.azurecontainerapps.io}"
 REDIRECT="$API_URL/api/v1/auth/external/google/complete"
 EMAIL="$(gcloud config get-value account 2>/dev/null)"
 

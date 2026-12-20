@@ -1,7 +1,7 @@
 {
   "_comment": "Configuracao UNICA do site. Variaveis de ambiente no build sobrescrevem: SITE_URL, API_BASE, PLAY_STORE_URL, PLAY_STORE_STATUS, CONTACT_EMAIL. Ver README.md.",
   "siteUrl": "https://wardyou.com",
-  "apiBase": "https://wardyou-qa-api.orangesand-7bad7871.westus3.azurecontainerapps.io",
+  "apiBase": "https://wardyou-qa-api.blackmushroom-85bd7ed9.brazilsouth.azurecontainerapps.io",
   "playStore": {
     "_comment": "status: 'soon' (app ainda nao publicado: o botao mostra 'Em breve no Google Play' e nao e clicavel) ou 'live' (vira link 'Baixar no Google Play').",
     "status": "soon",
