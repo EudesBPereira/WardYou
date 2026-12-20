@@ -420,6 +420,24 @@ export function useUsageOverview(childUserId: string | undefined, days = 7) {
   });
 }
 
+/** Uso de UM dia por app (endpoint ja existente `usage-summary`; sem `date`
+ *  a API devolve o dia de hoje). Alimenta o "12 min hoje" ao lado de cada app
+ *  na tela de regras de apps. */
+export interface DailyUsageDto {
+  childUserId: string;
+  usageDate: string;
+  totalMinutes: number;
+  items: { appPackageName: string; appDisplayName: string; usedMinutes: number }[];
+}
+
+export function useDailyUsage(childUserId: string | undefined) {
+  return useQuery({
+    queryKey: ["parental", "usage", childUserId, "today"],
+    enabled: !!childUserId && !useMocks,
+    queryFn: () => apiClient.get<DailyUsageDto>(`/api/v1/parental/children/${childUserId}/usage-summary`),
+  });
+}
+
 // ── Blocked websites (part of policy) ─────────────────────────────────────
 export function useSaveBlockedWebsites(childUserId: string) {
   const qc = useQueryClient();

@@ -99,6 +99,25 @@ export function stopSiren(): void {
   // no-op
 }
 
+/** "Sinal Alto" so existe no Android (iOS nao toca em volume alto a partir de push). */
+export type RingStartResult = "playing" | "silenced" | "busy" | "failed" | "unsupported";
+export function startRing(
+  _ringId: string,
+  _title: string,
+  _body: string,
+  _stopLabel: string,
+  _deepLink: string,
+  _durationMs: number,
+): RingStartResult {
+  return "unsupported";
+}
+export function stopRing(): boolean {
+  return false;
+}
+export function isRinging(): boolean {
+  return false;
+}
+
 export function isSirenPlaying(): boolean {
   return false;
 }

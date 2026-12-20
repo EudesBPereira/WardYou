@@ -3,6 +3,12 @@
 
 const SITE = "https://wardyou.com";
 
+/** Pagina inicial publica (usada no "Compartilhar o WardYou"). */
+export const SITE_HOME = SITE;
+
+/** Caixa de contato -- a mesma que o formulario de /contato/ entrega (CONTACT_TO). */
+export const CONTACT_EMAIL = "contato@wardyou.com";
+
 type SitePage = "kids" | "contact" | "deleteAccount";
 
 const PATHS: Record<string, Record<SitePage, string>> = {

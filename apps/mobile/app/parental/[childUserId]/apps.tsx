@@ -9,11 +9,14 @@ import { colors } from "@/theme";
 import { confirmDelete } from "@/lib/confirmDelete";
 import {
   useAppRules,
+  useDailyUsage,
+  usePolicy,
   useSaveAppRules,
   useTemporaryAllow,
   type AppRuleDto,
   type AppRuleInput,
 } from "@/features/parental/queries";
+import { formatMinutes } from "@/features/parental/formatMinutes";
 import { RequireCapability } from "@/components/RequireCapability";
 import { capabilities } from "@/lib/platformCapabilities";
 
@@ -49,6 +52,8 @@ function AppRulesScreenImpl() {
   const { t } = useTranslation();
   const { childUserId } = useLocalSearchParams<{ childUserId: string }>();
   const { data: rules = [], isLoading } = useAppRules(childUserId);
+  const { data: usage } = useDailyUsage(childUserId);
+  const { data: policy } = usePolicy(childUserId);
   const save = useSaveAppRules(childUserId as string);
   const tempAllow = useTemporaryAllow(childUserId as string);
   const [addOpen, setAddOpen] = useState(false);
@@ -90,6 +95,11 @@ function AppRulesScreenImpl() {
   const allowed = rules.filter((r) => r.isWhitelisted || tempActive(r));
   const blocked = rules.filter((r) => !r.isWhitelisted && !tempActive(r) && r.configured);
 
+  // Uso de hoje por pacote (dado que a API ja entrega em /usage-summary).
+  const usedToday = new Map((usage?.items ?? []).map((u) => [u.appPackageName, u.usedMinutes] as const));
+  // Total do dia contra o limite diario da familia, quando existe um ligado.
+  const dailyLimit = policy?.isEnabled && policy.dailyScreenTimeLimitMinutes > 0 ? policy.dailyScreenTimeLimitMinutes : null;
+
   const renderRow = (r: AppRuleDto, i: number) => {
     const temp = tempActive(r);
     const subtitle = temp
@@ -99,12 +109,17 @@ function AppRulesScreenImpl() {
           ? t("parental.apps.limitLabel", { min: r.dailyLimitMinutes })
           : t("parental.apps.noLimit")
         : r.appPackageName;
+    const used = usage ? (usedToday.get(r.appPackageName) ?? 0) : null;
+    const showUsed = used !== null && (used > 0 || r.isWhitelisted || temp);
+    const fullSubtitle = showUsed
+      ? `${subtitle} · ${t("parental.apps.usedToday", { time: formatMinutes(t, used) })}`
+      : subtitle;
     return (
       <View key={r.id}>
         {i > 0 ? <View className="h-px bg-border" /> : null}
         <ListItem
           title={r.appDisplayName}
-          subtitle={subtitle}
+          subtitle={fullSubtitle}
           onPress={r.isWhitelisted ? () => setLimitFor(r) : undefined}
           trailing={
             <View className="flex-row items-center gap-2">
@@ -173,6 +188,22 @@ function AppRulesScreenImpl() {
         </Card>
       ) : (
         <>
+          {usage ? (
+            <Card className="mt-2 flex-row items-center gap-3" accessible accessibilityRole="summary">
+              <View className="h-10 w-10 items-center justify-center rounded-xl bg-brand-50">
+                <Ionicons name="stats-chart" size={20} color={colors.brand[500]} />
+              </View>
+              <Text variant="title" className="flex-1">
+                {dailyLimit
+                  ? t("parental.apps.todayOfLimit", {
+                      used: formatMinutes(t, usage.totalMinutes),
+                      limit: formatMinutes(t, dailyLimit),
+                    })
+                  : t("parental.apps.todayTotal", { used: formatMinutes(t, usage.totalMinutes) })}
+              </Text>
+            </Card>
+          ) : null}
+
           {fresh.length > 0 ? (
             <>
               <View className="mb-1 mt-4 flex-row items-center gap-2">

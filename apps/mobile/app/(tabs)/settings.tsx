@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { View, Linking, Platform } from "react-native";
+import { View, Linking, Platform, Share } from "react-native";
 import { router } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { Ionicons } from "@expo/vector-icons";
@@ -26,7 +26,9 @@ import { authApi } from "@/services/api/auth";
 import { useMyProfile } from "@/features/profile/queries";
 import { ProfileButton } from "@/components/ProfileButton";
 import { legalUrl } from "@/lib/legal";
-import { siteUrl } from "@/lib/siteLinks";
+import { siteUrl, SITE_HOME, CONTACT_EMAIL } from "@/lib/siteLinks";
+import { appVersionLabel, collectDiagnostics } from "@/lib/appInfo";
+import { buildDiagnosticsLines, buildMailto } from "@/lib/reportMailto";
 
 export default function SettingsScreen() {
   const { t, i18n } = useTranslation();
@@ -62,6 +64,24 @@ export default function SettingsScreen() {
 
   function openLink(url: string) {
     Linking.openURL(url).catch(() => {});
+  }
+
+  // "Reportar problema": abre o e-mail ja com diagnostico NAO sensivel (versao,
+  // SO, modelo, idioma, papel). Nunca e-mail/nome/localizacao/token/IDs.
+  function reportProblem() {
+    const diag = buildDiagnosticsLines(collectDiagnostics(current, appProfile), {
+      appVersion: t("settings.report.diagApp"),
+      os: t("settings.report.diagOs"),
+      device: t("settings.report.diagDevice"),
+      language: t("settings.report.diagLanguage"),
+      role: t("settings.report.diagRole"),
+    });
+    const body = `${t("settings.report.bodyIntro")}\n\n\n---\n${t("settings.report.diagHeader")}\n${diag.join("\n")}`;
+    openLink(buildMailto(CONTACT_EMAIL, t("settings.report.subject"), body));
+  }
+
+  function shareApp() {
+    Share.share({ message: `${t("settings.shareMessage")}\n${SITE_HOME}` }).catch(() => {});
   }
 
   async function toggleAppLock(next: boolean) {
@@ -191,6 +211,26 @@ export default function SettingsScreen() {
           iconTone="brand"
           onPress={() => openLink(siteUrl("contact", current))}
         />
+        {/* Reportar e compartilhar: a crianca nao ve (ve so o que ja via). */}
+        {!isChild ? (
+          <>
+            <View className="h-px bg-border" />
+            <ListItem
+              title={t("settings.report.title")}
+              subtitle={t("settings.report.subtitle")}
+              icon="bug"
+              iconTone="warning"
+              onPress={reportProblem}
+            />
+            <View className="h-px bg-border" />
+            <ListItem
+              title={t("settings.shareApp")}
+              icon="share-social"
+              iconTone="brand"
+              onPress={shareApp}
+            />
+          </>
+        ) : null}
       </Card>
 
       {/* Logout. A crianca NAO sai da conta sozinha: sair derruba toda a
@@ -209,6 +249,12 @@ export default function SettingsScreen() {
           onPress={handleLogout}
         />
       )}
+
+      {!isChild ? (
+        <Text variant="caption" color="subtle" className="mt-6 text-center">
+          {t("settings.version", { version: appVersionLabel() })}
+        </Text>
+      ) : null}
 
       {/* Dev-only shortcut to the component gallery (hidden in release builds) */}
       {__DEV__ ? (

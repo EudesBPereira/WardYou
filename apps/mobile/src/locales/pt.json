@@ -334,6 +334,13 @@
     }
   },
   "family": {
+    "inviteGuardian": {
+      "title": "Convide o outro responsável",
+      "body": "Cuidem juntos, cada um do seu celular.",
+      "action": "Convidar responsável",
+      "dismiss": "Agora não",
+      "dismissA11y": "Dispensar o convite do outro responsável"
+    },
     "title": "Família",
     "subtitle": "Sua rede familiar",
     "add": "Adicionar membro",
@@ -610,7 +617,22 @@
     "privacyPolicy": "Política de Privacidade",
     "kidsNotice": "Aviso para crianças",
     "contactUs": "Fale conosco",
-    "childLogoutHint": "Para sair da conta, peça ao seu responsável."
+    "childLogoutHint": "Para sair da conta, peça ao seu responsável.",
+    "shareApp": "Compartilhar o WardYou",
+    "shareMessage": "Conheça o WardYou: proteção e tranquilidade para a família, cada um no seu celular.",
+    "version": "Versão {{version}}",
+    "report": {
+      "title": "Reportar problema",
+      "subtitle": "Envia um e-mail com dados técnicos do aparelho",
+      "subject": "Problema no WardYou",
+      "bodyIntro": "Descreva o problema (o que você estava fazendo e o que aconteceu):",
+      "diagHeader": "Dados técnicos (sem informações pessoais):",
+      "diagApp": "Versão do app",
+      "diagOs": "Sistema",
+      "diagDevice": "Aparelho",
+      "diagLanguage": "Idioma",
+      "diagRole": "Perfil"
+    }
   },
   "consent": {
     "child": {
@@ -655,7 +677,7 @@
       },
       "DeviceStatus": {
         "title": "Status do dispositivo",
-        "body": "Permite tocar ou localizar seu aparelho remotamente."
+        "body": "Permite que os responsáveis da sua família toquem seu aparelho em volume alto, mesmo no silencioso, para te encontrar."
       },
       "Notifications": {
         "title": "Notificações",
@@ -858,7 +880,10 @@
       "tempSubtitle": "O app funciona pelo período escolhido e volta a bloquear sozinho — mesmo durante uma pausa.",
       "tempHours_one": "{{count}} hora",
       "tempHours_other": "{{count}} horas",
-      "tempClear": "Remover liberação temporária"
+      "tempClear": "Remover liberação temporária",
+      "usedToday": "{{time}} hoje",
+      "todayOfLimit": "Hoje: {{used}} de {{limit}}",
+      "todayTotal": "Hoje: {{used}} de uso"
     },
     "category": {
       "Games": "Jogos",
@@ -1105,6 +1130,41 @@
     "protectionActiveTitle": "Proteção ativada",
     "protectionActiveBody": "Este aparelho está protegido pela sua família."
   },
+  "ringDevice": {
+    "title": "Tocar o celular",
+    "hint": "Faz o aparelho de {{name}} tocar alto por cerca de 30 segundos, mesmo no silencioso. Use quando {{name}} não atende.",
+    "button": "Tocar o celular",
+    "sending": "Enviando…",
+    "waitSeconds": "Aguarde {{seconds}} s para tocar de novo",
+    "waitingDevice": "Aguardando o aparelho de {{name}} responder…",
+    "confirmTitle": "Tocar o celular de {{name}}?",
+    "confirmBody": "O aparelho vai tocar alto por cerca de 30 segundos, mesmo no silencioso. {{name}} verá que foi você.",
+    "confirmAction": "Tocar",
+    "consentTitle": "Ativar o toque remoto?",
+    "consentBody": "Para tocar o aparelho de {{name}}, o consentimento \"Status do dispositivo\" precisa estar ativo. Como responsável, você pode ativá-lo por {{name}}.",
+    "consentConfirm": "Ativar e tocar",
+    "resultRang": "Tocou no aparelho de {{name}} às {{time}}.",
+    "resultAnswered": "{{name}} respondeu \"Estou bem\" às {{time}}.",
+    "resultSilenced": "Tocou às {{time}}, mas o aparelho de {{name}} está em silêncio total (nem alarme se ouve).",
+    "resultExpired": "O aviso chegou tarde ao aparelho de {{name}} e não tocou. Tente de novo.",
+    "resultFailed": "O aparelho de {{name}} não conseguiu tocar. Tente de novo.",
+    "resultNoResponse": "Sem resposta do aparelho de {{name}}. Ele pode estar desligado, sem internet ou com a economia de bateria ativa.",
+    "errCooldown": "Aguarde um minuto entre um toque e outro.",
+    "errLimit": "Muitos toques seguidos. Tente de novo daqui a alguns minutos.",
+    "errNoDevice": "{{name}} não tem um aparelho com notificações ativas.",
+    "errPlatform": "O aparelho de {{name}} é um iPhone. O toque remoto só funciona em Android.",
+    "errConsentAdult": "{{name}} precisa ativar \"Status do dispositivo\" em Consentimentos, no próprio aparelho, para você poder tocar.",
+    "errSend": "Não foi possível enviar o toque agora. Tente de novo.",
+    "notifTitle": "{{name}} está chamando você",
+    "notifTitleNoName": "Sua família está chamando você",
+    "notifBody": "Toque para avisar que você está bem.",
+    "imOk": "Estou bem",
+    "screenTitle": "{{name}} está chamando você",
+    "screenTitleNoName": "Sua família está chamando você",
+    "screenBody": "Seu telefone está tocando para você ouvir. Toque em \"Estou bem\" para silenciar e avisar que você viu.",
+    "screenEnded": "O toque terminou.",
+    "close": "Fechar"
+  },
   "blocked": {
     "title": "App bloqueado",
     "body": "{{app}} não está liberado agora. Você pode pedir aos seus responsáveis.",
@@ -1161,6 +1221,20 @@
       "subtitle": "Pessoas da sua família no WardYou",
       "empty": "Ainda não há ninguém na sua família.",
       "readOnly": "Só quem cuida de você pode alterar a família."
+    }
+  },
+  "tasks": {
+    "templates": {
+      "label": "Modelos prontos",
+      "a11y": "Usar o modelo {{title}}, sugere {{min}} minutos",
+      "makeBed": "Arrumar a cama",
+      "homework": "Fazer a lição de casa",
+      "read20": "Ler 20 minutos",
+      "brushTeeth": "Escovar os dentes",
+      "tidyToys": "Guardar os brinquedos",
+      "dishes": "Ajudar a lavar a louça",
+      "shower": "Tomar banho",
+      "exercise": "30 min de atividade física"
     }
   },
   "childTasks": {
@@ -1539,6 +1613,11 @@
       "antifurtoInsecure": {
         "title": "Telefone sem bloqueio de tela",
         "body": "O Modo Guarda trava a tela, mas sem PIN, senha ou padrão basta deslizar para destravar. Defina um bloqueio de tela nos Ajustes do aparelho.",
+        "oemHint": ""
+      },
+      "ringScreen": {
+        "title": "Tela do toque não aparece sobre o bloqueio",
+        "body": "Quando um responsável tocar este aparelho, o som toca e o botão \"Estou bem\" aparece na notificação, mas a tela com quem está chamando não abre por cima do bloqueio. Permita as notificações em tela cheia para o WardYou.",
         "oemHint": ""
       }
     }

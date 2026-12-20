@@ -83,6 +83,17 @@ interface AppBlockNativeModule {
   stopSiren?(): void;
   isSirenPlaying?(): boolean;
   testSiren?(durationMs: number, volumeFraction: number): SirenTestResult;
+  /** Added 2026-12-19 ("Sinal Alto"). Ausentes num APK anterior. */
+  startRing?(
+    ringId: string,
+    title: string,
+    body: string,
+    stopLabel: string,
+    deepLink: string,
+    durationMs: number,
+  ): RingStartResult;
+  stopRing?(): boolean;
+  isRinging?(): boolean;
   /** Added 2026-09-13 (Fase 2 nativa do antifurto — ver
    *  AppBlockAntifurtoService.kt). Ausente num APK anterior a essa data. */
   setAntifurtoArmed?(armed: boolean): void;
@@ -367,6 +378,51 @@ export function testSiren(durationMs: number, volumeFraction: number): SirenTest
     return nativeModule?.testSiren?.(durationMs, volumeFraction) ?? "unsupported";
   } catch {
     return "failed";
+  }
+}
+
+export type RingStartResult = "playing" | "silenced" | "busy" | "failed" | "unsupported";
+
+/**
+ * "Sinal Alto": toca ESTE aparelho porque um responsavel pediu. Mesma sirene
+ * nativa (STREAM_ALARM: nao cala no silencioso), volume no maximo, ate
+ * `durationMs` (o nativo para sozinho, teto 5-60 s) ou ate stopRing(). Mostra
+ * uma notificacao com `title`/`body` (quem esta chamando) e o botao `stopLabel`;
+ * `deepLink` e o que o toque nela abre. SINCRONO (como startSiren): o retorno e
+ * o RESULTADO do som -- "silenced" = tocou mas o aparelho esta em silencio
+ * total; "busy" = o alarme do antifurto ja esta tocando; "unsupported" = APK
+ * anterior a esta funcao.
+ */
+export function startRing(
+  ringId: string,
+  title: string,
+  body: string,
+  stopLabel: string,
+  deepLink: string,
+  durationMs: number,
+): RingStartResult {
+  try {
+    return nativeModule?.startRing?.(ringId, title, body, stopLabel, deepLink, durationMs) ?? "unsupported";
+  } catch {
+    return "failed";
+  }
+}
+
+/** Para o toque do "Sinal Alto". false = nao havia toque (ou o antifurto assumiu o som). */
+export function stopRing(): boolean {
+  try {
+    return nativeModule?.stopRing?.() ?? false;
+  } catch {
+    return false;
+  }
+}
+
+/** O "Sinal Alto" esta tocando agora? */
+export function isRinging(): boolean {
+  try {
+    return nativeModule?.isRinging?.() ?? false;
+  } catch {
+    return false;
   }
 }
 

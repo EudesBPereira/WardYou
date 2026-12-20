@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { View, ActivityIndicator, Pressable, Modal, TextInput, Alert } from "react-native";
+import { View, ActivityIndicator, Pressable, Modal, TextInput, Alert, ScrollView, useWindowDimensions } from "react-native";
 import { useQueryClient } from "@tanstack/react-query";
 import { useDeleteChildAccount } from "@/features/privacy/queries";
 import { ApiError } from "@/services/api/client";
@@ -20,6 +20,7 @@ import {
   usePendingCompletions,
   useDecideCompletion,
 } from "@/features/parental/queries";
+import { TASK_TEMPLATES } from "@/features/parental/taskTemplates";
 import { PendingRequestsCard } from "@/features/parental/PendingRequestsCard";
 import { protectionKey, PROTECTION_TONE, type ProtectionTone } from "@/features/parental/protectionState";
 import { confirmDelete } from "@/lib/confirmDelete";
@@ -67,12 +68,16 @@ export default function ChildDetailScreen() {
   const [taskOpen, setTaskOpen] = useState(false);
   const [taskTitle, setTaskTitle] = useState("");
   const [taskReward, setTaskReward] = useState(TASK_REWARD_OPTIONS[1]);
+  // Modelo pronto escolhido (so para destacar o chip; titulo e minutos seguem editaveis).
+  const [templateId, setTemplateId] = useState<string | null>(null);
+  const { height: windowHeight } = useWindowDimensions();
   const [pausePickerOpen, setPausePickerOpen] = useState(false);
 
   useEffect(() => {
     if (taskOpen) {
       setTaskTitle("");
       setTaskReward(TASK_REWARD_OPTIONS[1]);
+      setTemplateId(null);
     }
   }, [taskOpen]);
 
@@ -108,6 +113,14 @@ export default function ChildDetailScreen() {
     const h = Math.floor(min / 60);
     const m = min % 60;
     return m === 0 ? t("parental.duration.h", { h }) : t("parental.duration.hm", { h, m });
+  }
+
+  function applyTemplate(id: string) {
+    const tpl = TASK_TEMPLATES.find((x) => x.id === id);
+    if (!tpl) return;
+    setTemplateId(id);
+    setTaskTitle(t(`tasks.templates.${id}`));
+    setTaskReward(tpl.rewardMinutes);
   }
 
   async function handleCreateTask() {
@@ -434,11 +447,44 @@ export default function ChildDetailScreen() {
           onPress={() => (createTask.isPending ? undefined : setTaskOpen(false))}
         >
           <Pressable className="w-full" onPress={() => {}}>
-            <Card className="gap-3">
+            <Card className="gap-3" style={{ maxHeight: windowHeight * 0.88 }}>
+             <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 12 }}>
               <Text variant="title">{t("parental.taskCreate.title")}</Text>
               <Text variant="caption" color="muted">
                 {t("parental.taskCreate.subtitle")}
               </Text>
+
+              <Text variant="label" color="muted">
+                {t("tasks.templates.label")}
+              </Text>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+                <View className="flex-row gap-2">
+                  {TASK_TEMPLATES.map((tpl) => {
+                    const on = templateId === tpl.id;
+                    return (
+                      <Pressable
+                        key={tpl.id}
+                        accessibilityRole="button"
+                        accessibilityLabel={t("tasks.templates.a11y", {
+                          title: t(`tasks.templates.${tpl.id}`),
+                          min: tpl.rewardMinutes,
+                        })}
+                        accessibilityState={{ selected: on }}
+                        disabled={createTask.isPending}
+                        onPress={() => applyTemplate(tpl.id)}
+                        className={`min-h-[44px] flex-row items-center gap-2 rounded-full border px-4 active:opacity-70 ${
+                          on ? "border-brand-500 bg-brand-50" : "border-border bg-surface"
+                        }`}
+                      >
+                        <Ionicons name={tpl.icon} size={18} color={on ? colors.brand[600] : colors["ink-muted"]} />
+                        <Text variant="label" color={on ? "brand" : "default"}>
+                          {t(`tasks.templates.${tpl.id}`)}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </ScrollView>
 
               <View className="h-12 justify-center rounded-lg border border-border bg-surface px-3">
                 <TextInput
@@ -446,10 +492,12 @@ export default function ChildDetailScreen() {
                   placeholderTextColor={colors["ink-subtle"]}
                   placeholder={t("parental.taskCreate.placeholder")}
                   value={taskTitle}
-                  onChangeText={setTaskTitle}
+                  onChangeText={(v) => {
+                    setTaskTitle(v);
+                    if (templateId && v !== t(`tasks.templates.${templateId}`)) setTemplateId(null);
+                  }}
                   autoCapitalize="sentences"
                   editable={!createTask.isPending}
-                  autoFocus
                   returnKeyType="done"
                 />
               </View>
@@ -489,6 +537,7 @@ export default function ChildDetailScreen() {
                 disabled={createTask.isPending}
                 onPress={() => setTaskOpen(false)}
               />
+             </ScrollView>
             </Card>
           </Pressable>
         </Pressable>

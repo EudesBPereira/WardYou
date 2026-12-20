@@ -10,6 +10,7 @@ import type { DeviceDto } from "@/features/devices/queries";
 import { registerForPush, pushSupported, usePushGrantNonce } from "./pushService";
 import { registerPushBackgroundTask } from "./pushBackgroundTask";
 import { handleSosAckPush } from "@/features/sos/ackStore";
+import { handleRingPush } from "@/features/ring/ringDevice";
 
 function deviceLabel(): string {
   try {
@@ -88,6 +89,9 @@ export function usePushRegistration() {
         const data = (notification as { request?: { content?: { data?: Record<string, unknown> } } })?.request
           ?.content?.data;
         handleSosAckPush(data);
+        // "Sinal Alto" com o app aberto: a tarefa headless tambem dispara em primeiro
+        // plano, mas este listener garante o toque; handleRingPush deduplica por ringId.
+        if (data?.type === "ring-device") void handleRingPush(data);
       });
       sub = Notifications.addNotificationResponseReceivedListener((response: unknown) => {
         const data = (response as { notification?: { request?: { content?: { data?: Record<string, unknown> } } } })

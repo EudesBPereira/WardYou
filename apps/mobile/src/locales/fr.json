@@ -334,6 +334,13 @@
     }
   },
   "family": {
+    "inviteGuardian": {
+      "title": "Invitez l’autre responsable",
+      "body": "Veillez ensemble, chacun depuis son téléphone.",
+      "action": "Inviter un responsable",
+      "dismiss": "Pas maintenant",
+      "dismissA11y": "Ignorer l’invitation de l’autre responsable"
+    },
     "title": "Famille",
     "subtitle": "Votre réseau familial",
     "add": "Ajouter un membre",
@@ -610,7 +617,22 @@
     "privacyPolicy": "Politique de confidentialité",
     "kidsNotice": "Avis pour les enfants",
     "contactUs": "Nous contacter",
-    "childLogoutHint": "Pour vous déconnecter, demandez à votre responsable."
+    "childLogoutHint": "Pour vous déconnecter, demandez à votre responsable.",
+    "shareApp": "Partager WardYou",
+    "shareMessage": "Découvrez WardYou : sécurité et sérénité pour toute la famille, chacun sur son téléphone.",
+    "version": "Version {{version}}",
+    "report": {
+      "title": "Signaler un problème",
+      "subtitle": "Envoie un e-mail avec les infos techniques de l’appareil",
+      "subject": "Problème avec WardYou",
+      "bodyIntro": "Décrivez le problème (ce que vous faisiez et ce qui s’est passé) :",
+      "diagHeader": "Données techniques (sans informations personnelles) :",
+      "diagApp": "Version de l’app",
+      "diagOs": "Système",
+      "diagDevice": "Appareil",
+      "diagLanguage": "Langue",
+      "diagRole": "Profil"
+    }
   },
   "consent": {
     "child": {
@@ -655,7 +677,7 @@
       },
       "DeviceStatus": {
         "title": "État de l'appareil",
-        "body": "Permet de faire sonner ou localiser votre appareil à distance."
+        "body": "Permet aux responsables de votre famille de faire sonner votre appareil à fort volume, même en mode silencieux, pour vous retrouver."
       },
       "Notifications": {
         "title": "Notifications",
@@ -858,7 +880,10 @@
       "tempSubtitle": "L’appli fonctionne pendant la période choisie puis se rebloque toute seule — même pendant une pause.",
       "tempHours_one": "{{count}} heure",
       "tempHours_other": "{{count}} heures",
-      "tempClear": "Retirer l’autorisation temporaire"
+      "tempClear": "Retirer l’autorisation temporaire",
+      "usedToday": "{{time}} aujourd’hui",
+      "todayOfLimit": "Aujourd’hui : {{used}} sur {{limit}}",
+      "todayTotal": "Aujourd’hui : {{used}} d’utilisation"
     },
     "category": {
       "Games": "Jeux",
@@ -1105,6 +1130,41 @@
     "protectionActiveTitle": "Protection activée",
     "protectionActiveBody": "Cet appareil est protégé par ta famille."
   },
+  "ringDevice": {
+    "title": "Faire sonner le téléphone",
+    "hint": "Fait sonner fort l'appareil de {{name}} pendant environ 30 secondes, même en mode silencieux. Utile quand {{name}} ne répond pas.",
+    "button": "Faire sonner le téléphone",
+    "sending": "Envoi…",
+    "waitSeconds": "Attendez {{seconds}} s pour refaire sonner",
+    "waitingDevice": "En attente de la réponse de l'appareil de {{name}}…",
+    "confirmTitle": "Faire sonner le téléphone de {{name}} ?",
+    "confirmBody": "L'appareil sonnera fort pendant environ 30 secondes, même en mode silencieux. {{name}} verra que c'est vous.",
+    "confirmAction": "Faire sonner",
+    "consentTitle": "Activer la sonnerie à distance ?",
+    "consentBody": "Pour faire sonner l'appareil de {{name}}, le consentement « État de l'appareil » doit être actif. En tant que responsable, vous pouvez l'activer pour {{name}}.",
+    "consentConfirm": "Activer et faire sonner",
+    "resultRang": "L'appareil de {{name}} a sonné à {{time}}.",
+    "resultAnswered": "{{name}} a répondu « Je vais bien » à {{time}}.",
+    "resultSilenced": "A sonné à {{time}}, mais l'appareil de {{name}} est en silence total (même les alarmes sont muettes).",
+    "resultExpired": "La demande est arrivée trop tard sur l'appareil de {{name}} et il n'a pas sonné. Réessayez.",
+    "resultFailed": "L'appareil de {{name}} n'a pas pu sonner. Réessayez.",
+    "resultNoResponse": "Pas de réponse de l'appareil de {{name}}. Il est peut-être éteint, hors ligne ou en économie de batterie.",
+    "errCooldown": "Attendez une minute entre deux sonneries.",
+    "errLimit": "Trop de sonneries d'affilée. Réessayez dans quelques minutes.",
+    "errNoDevice": "{{name}} n'a aucun appareil avec les notifications activées.",
+    "errPlatform": "L'appareil de {{name}} est un iPhone. La sonnerie à distance ne fonctionne que sur Android.",
+    "errConsentAdult": "{{name}} doit activer « État de l'appareil » dans Consentements, sur son propre appareil, pour que vous puissiez le faire sonner.",
+    "errSend": "Impossible d'envoyer la sonnerie pour le moment. Réessayez.",
+    "notifTitle": "{{name}} vous appelle",
+    "notifTitleNoName": "Votre famille vous appelle",
+    "notifBody": "Touchez pour dire que vous allez bien.",
+    "imOk": "Je vais bien",
+    "screenTitle": "{{name}} vous appelle",
+    "screenTitleNoName": "Votre famille vous appelle",
+    "screenBody": "Votre téléphone sonne pour que vous l'entendiez. Touchez « Je vais bien » pour le couper et dire que vous avez vu.",
+    "screenEnded": "La sonnerie est terminée.",
+    "close": "Fermer"
+  },
   "blocked": {
     "title": "Appli bloquée",
     "body": "{{app}} n'est pas autorisée pour le moment. Tu peux demander à tes responsables.",
@@ -1161,6 +1221,20 @@
       "subtitle": "Les personnes de votre famille sur WardYou",
       "empty": "Il n'y a encore personne dans votre famille.",
       "readOnly": "Seules les personnes qui prennent soin de vous peuvent modifier la famille."
+    }
+  },
+  "tasks": {
+    "templates": {
+      "label": "Modèles prêts à l’emploi",
+      "a11y": "Utiliser le modèle {{title}}, suggère {{min}} minutes",
+      "makeBed": "Faire son lit",
+      "homework": "Faire les devoirs",
+      "read20": "Lire 20 minutes",
+      "brushTeeth": "Se brosser les dents",
+      "tidyToys": "Ranger les jouets",
+      "dishes": "Aider à faire la vaisselle",
+      "shower": "Prendre une douche",
+      "exercise": "30 min d’activité physique"
     }
   },
   "childTasks": {
@@ -1539,6 +1613,11 @@
       "antifurtoInsecure": {
         "title": "Téléphone sans verrouillage d’écran",
         "body": "Le Mode Garde verrouille l’écran, mais sans code, mot de passe ou schéma un simple glissement le déverrouille. Définissez un verrouillage d’écran dans les Réglages du téléphone.",
+        "oemHint": ""
+      },
+      "ringScreen": {
+        "title": "L'écran d'appel ne s'affiche pas sur l'écran verrouillé",
+        "body": "Quand un responsable fera sonner cet appareil, le son retentit et le bouton « Je vais bien » apparaît dans la notification, mais l'écran indiquant qui appelle ne s'ouvre pas sur l'écran verrouillé. Autorisez les notifications en plein écran pour WardYou.",
         "oemHint": ""
       }
     }

@@ -15,6 +15,31 @@
 > **Todo o código acionável foi entregue** — o que resta é validação em aparelho (usuário) + ações externas
 > (Google OAuth público, LGPD, pagamentos, Play Store) — ver seções abaixo.
 
+## 🆕 2026-12-19 — lacunas do Kids360 fechadas em código (NADA validado em aparelho)
+
+Conferência das recomendações de `docs/launch/03-ux.md` §4 e `04-concorrencia.md` §7 contra o código.
+Já existiam: alerta de app novo, ack do SOS, Premium escondido, Ajuda/Termos/Privacidade em Ajustes,
+divulgação antes das permissões, seletores de hora. Implementado agora:
+
+- **Sinal Alto** (D14 do 03-ux: o consentimento `DeviceStatus` prometia "tocar o aparelho" e nada
+  existia). `POST /families/:familyId/members/:userId/ring` (+ `GET .../ring/last`,
+  `POST /devices/ring/:ringId/ack`); só admin/responsável, exige `DeviceStatus` (criança: próprio ou
+  parental; adulto: só o próprio), cooldown 60 s + teto de 5 em 10 min, ledger em `remote_commands`
+  (CommandType 100), audit 56/57. Push FCM de dados com TTL 120 s; no aparelho toca `siren.wav` no
+  `STREAM_ALARM` por 30 s via `AppBlock.startRing` (headless `wardyou-push-background`), notificação com
+  "Estou bem", log `wardyou-ring`. **iOS: recusado** (`RING_PLATFORM_UNSUPPORTED`). Diagnóstico
+  `ringScreen` (`degrada`, Android 14+ sem tela cheia). Kotlin compila (assembleRelease OK em 2026-12-19).
+- **Uso de hoje por app** na lista de regras (`parental/[childUserId]/apps.tsx`, hook `useDailyUsage`
+  sobre o `/usage-summary` que já existia).
+- **Modelos de tarefa** (8 chips no modal de criar tarefa; contrato da API inalterado).
+- **Ajustes**: Reportar problema (`mailto:contato@wardyou.com` com diagnóstico sem dado pessoal —
+  **confirmar que a caixa existe**), Compartilhar, versão no rodapé. Criança não vê.
+- **Convidar o outro responsável** (cartão na aba Família quando há criança e um único responsável).
+
+**Falta:** roteiro de 10 passos em aparelho do Sinal Alto (app aberto / fundo / fechado / tela
+apagada / silencioso / Não Perturbe / cooldown / offline). **Bloqueio em 2026-12-19:** a API do QA
+respondia "Container App stopped or does not exist" e o `az login` expirou — app não carregava.
+
 ## 🚀 PRÉ-LANÇAMENTO (2026-12-06) — LEIA ISTO PRIMEIRO
 
 Rodada de 8 especialistas (jurídico, lojas, UX, concorrência, backend/segurança, app mobile, nativo

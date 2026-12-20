@@ -229,6 +229,11 @@
     <receiver
       android:name=".AppBlockGeofenceReceiver"
       android:exported="false" />
+    <!-- "Sinal Alto": botao "Estou bem / Parar" da notificacao do toque. Nao
+         exportado: o PendingIntent que o aciona e explicito. -->
+    <receiver
+      android:name=".AppBlockRingStopReceiver"
+      android:exported="false" />
     <receiver
       android:name=".AppBlockBootReceiver"
       android:exported="true">

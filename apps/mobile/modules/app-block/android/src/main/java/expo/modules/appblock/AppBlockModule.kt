@@ -701,6 +701,23 @@ class AppBlockModule : Module() {
       AppBlockSirenPlayer.isPlaying()
     }
 
+    // "Sinal Alto" (responsavel toca este aparelho). Sincrono como startSiren: o
+    // retorno ("playing" | "silenced" | "busy" | "failed") e o resultado do SOM,
+    // que o JS confirma ao servidor. Ver AppBlockRing.kt.
+    Function("startRing") { ringId: String, title: String, body: String, stopLabel: String, deepLink: String, durationMs: Int ->
+      val context = context() ?: return@Function "failed"
+      AppBlockRing.start(context, ringId, title, body, stopLabel, deepLink, durationMs.toLong())
+    }
+
+    Function("stopRing") {
+      val context = context() ?: return@Function false
+      AppBlockRing.stop(context, "botao Estou bem (app)")
+    }
+
+    Function("isRinging") {
+      AppBlockRing.isRinging()
+    }
+
     // --- UsageStats (real screen-time tracking) ---
 
     Function("hasUsageAccess") {

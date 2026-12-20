@@ -108,6 +108,9 @@ export function useRealtimeSync() {
       ElderCheckedIn: () => invalidate([["elder", "check-in"], ["elder", "check-in-history"]]),
       ElderMedicationTaken: () => invalidate([["elder", "adherence"]]),
       ElderInactivityAlert: () => invalidate([["elder"]]),
+      // "Sinal Alto": o aparelho tocado confirmou (tocou / silencio total / falhou /
+      // a pessoa tocou em "Estou bem"). A tela do membro refaz o estado do toque.
+      DeviceRingResult: () => invalidate([["ring"]]),
       // Someone pasted an invite code and is now awaiting this admin's approval
       // — refresh the family lists so the pending request shows up live.
       FamilyJoinRequested: () => invalidate([["family"]]),

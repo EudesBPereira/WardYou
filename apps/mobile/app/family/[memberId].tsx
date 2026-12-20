@@ -28,6 +28,7 @@ import {
 import { pickAvatarDataUri } from "@/features/profile/pickAvatar";
 import { RoleSelectModal } from "@/features/family/RoleSelectModal";
 import { PendingRequestsCard } from "@/features/parental/PendingRequestsCard";
+import { RingMemberCard } from "@/features/ring/RingMemberCard";
 
 export default function FamilyMemberDetailScreen() {
   const { t, i18n } = useTranslation();
@@ -259,6 +260,16 @@ export default function FamilyMemberDetailScreen() {
               the guardian nowhere to act on it later. */}
           {canManage && member.userId && member.role === "child" ? (
             <PendingRequestsCard childUserId={member.userId} />
+          ) : null}
+
+          {/* "Sinal Alto": tocar o aparelho dele(a) em volume alto, mesmo no silencioso. */}
+          {canManage && member.userId ? (
+            <RingMemberCard
+              familyId={member.familyId}
+              userId={member.userId}
+              name={member.name}
+              isChild={member.role === "child"}
+            />
           ) : null}
 
           {/* Manage shortcuts (admins/guardians) */}

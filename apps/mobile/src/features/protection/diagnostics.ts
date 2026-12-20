@@ -61,6 +61,12 @@ export type IdProblema =
    *  NAO sai. */
   | "antifurtoSos"
   | "antifurtoScreen"
+  /** "SINAL ALTO": este aparelho pode ser tocado por um responsavel, mas o Android
+   *  14+ nao deixa a notificacao do toque subir em tela cheia por cima do bloqueio.
+   *  O som toca, a notificacao aparece e o botao "Estou bem" funciona mesmo assim --
+   *  o que se perde e a tela grande com quem esta chamando. Texto proprio: quem
+   *  aceita o toque pode nem usar o Modo Guarda. */
+  | "ringScreen"
   | "antifurtoLocation"
   /** ALERTAS DE ZONA (Geofencing API): ha zona valendo para este aparelho, mas a
    *  localizacao so vale "enquanto usa o app" -- o sistema so entrega a
@@ -148,6 +154,10 @@ export interface OpcoesDiagnostico {
   /** Ha cerca de zona planejada para este aparelho (useGeofenceStore). So entao o
    *  alerta de zona passa a depender da permissao de segundo plano. */
   zonasAtivas?: boolean;
+  /** Este aparelho pode ser tocado por um responsavel ("Sinal Alto"): e o aparelho
+   *  de uma crianca (`modoCrianca`) OU o titular ligou o consentimento "Status do
+   *  dispositivo". Vale para adulto tambem -- nao fica atras de `modoCrianca`. */
+  aceitaToque?: boolean;
 }
 
 /** Ordem importa: e a ordem em que aparecem para o usuario resolver. */
@@ -156,6 +166,7 @@ export async function diagnosticar({
   antifurtoArmado = false,
   emViagem = false,
   zonasAtivas = false,
+  aceitaToque = false,
 }: OpcoesDiagnostico = {}): Promise<Diagnostico> {
   const problemas: Problema[] = [];
   // Itens de protecao exclusivos do Android (acessibilidade, uso, sobreposicao,
@@ -356,6 +367,26 @@ export async function diagnosticar({
       if (!modoCrianca && !AppBlock.canScheduleExactAlarms()) {
         problemas.push({ id: "antifurtoRestart", severidade: "critica", resolver: AppBlock.requestScheduleExactAlarm });
       }
+    }
+
+    // --- "Sinal Alto" (toque remoto): a notificacao em tela cheia do toque.
+    //
+    // `degrada`: o que acontece DE FATO sem a permissao e que o som toca (sirene
+    // nativa, STREAM_ALARM), a notificacao heads-up aparece e o botao "Estou bem"
+    // funciona na tela bloqueada -- so a tela grande por cima do bloqueio some.
+    // Push e economia de bateria, de que o toque TAMBEM depende, ja sao cobrados
+    // abaixo/acima para qualquer perfil. Quando o Modo Guarda ja pede a MESMA
+    // permissao, nao repete a causa: um toque resolve os dois.
+    if (
+      (modoCrianca || aceitaToque) &&
+      !AppBlock.canUseFullScreenIntent() &&
+      !problemas.some((p) => p.id === "antifurtoScreen" || p.id === "antifurtoSos")
+    ) {
+      problemas.push({
+        id: "ringScreen",
+        severidade: "degrada",
+        resolver: AppBlock.requestFullScreenIntentPermission,
+      });
     }
 
     // --- Sobrevivencia em segundo plano (vale para qualquer perfil)

@@ -334,6 +334,13 @@
     }
   },
   "family": {
+    "inviteGuardian": {
+      "title": "Invita al otro responsable",
+      "body": "Cuídenlos juntos, cada uno desde su celular.",
+      "action": "Invitar responsable",
+      "dismiss": "Ahora no",
+      "dismissA11y": "Descartar la invitación al otro responsable"
+    },
     "title": "Familia",
     "subtitle": "Tu red familiar",
     "add": "Añadir miembro",
@@ -610,7 +617,22 @@
     "privacyPolicy": "Política de privacidad",
     "kidsNotice": "Aviso para niños",
     "contactUs": "Contáctanos",
-    "childLogoutHint": "Para cerrar sesión, pídeselo a tu responsable."
+    "childLogoutHint": "Para cerrar sesión, pídeselo a tu responsable.",
+    "shareApp": "Compartir WardYou",
+    "shareMessage": "Conoce WardYou: seguridad y tranquilidad para toda la familia, cada uno en su celular.",
+    "version": "Versión {{version}}",
+    "report": {
+      "title": "Reportar un problema",
+      "subtitle": "Envía un correo con datos técnicos del dispositivo",
+      "subject": "Problema en WardYou",
+      "bodyIntro": "Describe el problema (qué estabas haciendo y qué pasó):",
+      "diagHeader": "Datos técnicos (sin información personal):",
+      "diagApp": "Versión de la app",
+      "diagOs": "Sistema",
+      "diagDevice": "Dispositivo",
+      "diagLanguage": "Idioma",
+      "diagRole": "Perfil"
+    }
   },
   "consent": {
     "child": {
@@ -655,7 +677,7 @@
       },
       "DeviceStatus": {
         "title": "Estado del dispositivo",
-        "body": "Permite hacer sonar o localizar tu dispositivo de forma remota."
+        "body": "Permite que los responsables de tu familia hagan sonar tu dispositivo con volumen alto, incluso en silencio, para encontrarte."
       },
       "Notifications": {
         "title": "Notificaciones",
@@ -858,7 +880,10 @@
       "tempSubtitle": "La app funciona durante el período elegido y se vuelve a bloquear sola — incluso durante una pausa.",
       "tempHours_one": "{{count}} hora",
       "tempHours_other": "{{count}} horas",
-      "tempClear": "Quitar permiso temporal"
+      "tempClear": "Quitar permiso temporal",
+      "usedToday": "{{time}} hoy",
+      "todayOfLimit": "Hoy: {{used}} de {{limit}}",
+      "todayTotal": "Hoy: {{used}} de uso"
     },
     "category": {
       "Games": "Juegos",
@@ -1105,6 +1130,41 @@
     "protectionActiveTitle": "Protección activada",
     "protectionActiveBody": "Este dispositivo está protegido por tu familia."
   },
+  "ringDevice": {
+    "title": "Hacer sonar el teléfono",
+    "hint": "Hace que el dispositivo de {{name}} suene fuerte unos 30 segundos, incluso en silencio. Úsalo cuando {{name}} no contesta.",
+    "button": "Hacer sonar el teléfono",
+    "sending": "Enviando…",
+    "waitSeconds": "Espera {{seconds}} s para volver a sonar",
+    "waitingDevice": "Esperando que el dispositivo de {{name}} responda…",
+    "confirmTitle": "¿Hacer sonar el teléfono de {{name}}?",
+    "confirmBody": "El dispositivo sonará fuerte unos 30 segundos, incluso en silencio. {{name}} verá que fuiste tú.",
+    "confirmAction": "Hacer sonar",
+    "consentTitle": "¿Activar el sonido remoto?",
+    "consentBody": "Para hacer sonar el dispositivo de {{name}}, el consentimiento \"Estado del dispositivo\" debe estar activo. Como responsable, puedes activarlo por {{name}}.",
+    "consentConfirm": "Activar y sonar",
+    "resultRang": "Sonó en el dispositivo de {{name}} a las {{time}}.",
+    "resultAnswered": "{{name}} respondió \"Estoy bien\" a las {{time}}.",
+    "resultSilenced": "Sonó a las {{time}}, pero el dispositivo de {{name}} está en silencio total (ni las alarmas se oyen).",
+    "resultExpired": "El aviso llegó tarde al dispositivo de {{name}} y no sonó. Inténtalo de nuevo.",
+    "resultFailed": "El dispositivo de {{name}} no pudo sonar. Inténtalo de nuevo.",
+    "resultNoResponse": "Sin respuesta del dispositivo de {{name}}. Puede estar apagado, sin internet o con el ahorro de batería activo.",
+    "errCooldown": "Espera un minuto entre un aviso y otro.",
+    "errLimit": "Demasiados avisos seguidos. Inténtalo de nuevo en unos minutos.",
+    "errNoDevice": "{{name}} no tiene un dispositivo con notificaciones activas.",
+    "errPlatform": "El dispositivo de {{name}} es un iPhone. El sonido remoto solo funciona en Android.",
+    "errConsentAdult": "{{name}} debe activar \"Estado del dispositivo\" en Consentimientos, en su propio dispositivo, para que puedas hacerlo sonar.",
+    "errSend": "No se pudo enviar el aviso ahora. Inténtalo de nuevo.",
+    "notifTitle": "{{name}} te está llamando",
+    "notifTitleNoName": "Tu familia te está llamando",
+    "notifBody": "Toca para avisar que estás bien.",
+    "imOk": "Estoy bien",
+    "screenTitle": "{{name}} te está llamando",
+    "screenTitleNoName": "Tu familia te está llamando",
+    "screenBody": "Tu teléfono suena para que lo oigas. Toca \"Estoy bien\" para silenciarlo y avisar que lo viste.",
+    "screenEnded": "El aviso terminó.",
+    "close": "Cerrar"
+  },
   "blocked": {
     "title": "App bloqueada",
     "body": "{{app}} no está permitida ahora. Puedes pedírsela a tus responsables.",
@@ -1161,6 +1221,20 @@
       "subtitle": "Personas de tu familia en WardYou",
       "empty": "Todavía no hay nadie en tu familia.",
       "readOnly": "Solo quienes te cuidan pueden cambiar la familia."
+    }
+  },
+  "tasks": {
+    "templates": {
+      "label": "Modelos listos",
+      "a11y": "Usar el modelo {{title}}, sugiere {{min}} minutos",
+      "makeBed": "Hacer la cama",
+      "homework": "Hacer la tarea",
+      "read20": "Leer 20 minutos",
+      "brushTeeth": "Cepillarse los dientes",
+      "tidyToys": "Guardar los juguetes",
+      "dishes": "Ayudar a lavar los platos",
+      "shower": "Darse una ducha",
+      "exercise": "30 min de actividad física"
     }
   },
   "childTasks": {
@@ -1539,6 +1613,11 @@
       "antifurtoInsecure": {
         "title": "Teléfono sin bloqueo de pantalla",
         "body": "El Modo Guardia bloquea la pantalla, pero sin PIN, contraseña o patrón basta con deslizar para desbloquear. Configura un bloqueo de pantalla en los Ajustes del teléfono.",
+        "oemHint": ""
+      },
+      "ringScreen": {
+        "title": "La pantalla del aviso no aparece sobre el bloqueo",
+        "body": "Cuando un responsable haga sonar este dispositivo, el sonido suena y el botón \"Estoy bien\" aparece en la notificación, pero la pantalla con quién llama no se abre sobre el bloqueo. Permite las notificaciones a pantalla completa para WardYou.",
         "oemHint": ""
       }
     }

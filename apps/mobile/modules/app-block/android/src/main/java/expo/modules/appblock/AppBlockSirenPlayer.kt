@@ -90,6 +90,17 @@ object AppBlockSirenPlayer {
   @Volatile
   private var wanted = false
 
+  /** O som atual e o "Sinal Alto" (responsavel tocando o aparelho), nao o
+   *  antifurto. Muda DUAS coisas: o laco de 300 ms NAO briga com o botao de
+   *  volume (quem quer baixar o volume de um toque da familia pode; so o
+   *  antifurto -- um ladrao -- nao pode), e o fim por tempo/botao "Parar" so
+   *  vale enquanto este for o dono do player (AppBlockRing). Qualquer disparo
+   *  do antifurto (start/startDelayed) tira o player do modo toque. */
+  @Volatile
+  private var ringMode = false
+
+  fun isRingMode(): Boolean = ringMode && wanted
+
   /** Evita 3 logs/s se setStreamVolume ficar recusado no laco: uma linha por
    *  sequencia de falhas, e outra quando voltar a funcionar. */
   private var volumeFailLogged = false
@@ -103,7 +114,7 @@ object AppBlockSirenPlayer {
       try {
         val am = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
         val atual = am?.getStreamVolume(AudioManager.STREAM_ALARM) ?: maxAlarmVolume
-        if (am != null && atual < maxAlarmVolume) {
+        if (am != null && !ringMode && atual < maxAlarmVolume) {
           try {
             am.setStreamVolume(AudioManager.STREAM_ALARM, maxAlarmVolume, 0)
             // Prova de que a defesa contra o volume-down funciona: sem esta
@@ -268,6 +279,9 @@ object AppBlockSirenPlayer {
   fun startDelayed(context: Context, delayMs: Long): Boolean {
     val appContext = context.applicationContext
     lastContext = appContext
+    // O antifurto assume o player: um toque da familia em curso deixa de ser
+    // "dono" dele (ver ringMode) e o fim por tempo dele nao pode calar o alarme.
+    ringMode = false
     // Um teste em andamento NAO pode fazer a sirene real achar que ja toca
     // (playerIsPlaying) e ficar no volume reduzido: o disparo real assume.
     if (testMode) endTestLocked(restoreVolume = false)
@@ -299,11 +313,47 @@ object AppBlockSirenPlayer {
    */
   @Synchronized
   fun start(context: Context): Boolean {
+    // Disparo do antifurto: assume o player (ver ringMode).
+    ringMode = false
     // Um disparo novo comeca com o orcamento de reinicios zerado.
     reassertLogged = 0
     restartTimes.clear()
     restartLimitLogged = false
     return startLocked(context, restart = false)
+  }
+
+  /**
+   * "Sinal Alto": toca o MESMO asset no MESMO STREAM_ALARM (que o silencioso e o
+   * Nao perturbe comum nao mudam), no volume maximo, mas SEM brigar com o botao
+   * de volume (ver ringMode). O fim (por tempo ou "Parar") e de AppBlockRing.
+   * Resultado, para o JS/log dizerem o que de fato aconteceu:
+   *  - "playing": tocando.
+   *  - "silenced": tocando, mas o aparelho esta em silencio TOTAL (interruption
+   *    filter NONE) -- nesse modo nem alarme se ouve.
+   *  - "busy": ja ha um alarme do antifurto tocando/agendado; nao mexe nele.
+   *  - "failed": nao conseguiu tocar (o logcat diz por que).
+   */
+  @Synchronized
+  fun startRing(context: Context): String {
+    val appContext = context.applicationContext
+    if ((wanted && !ringMode) || pendingStart != null) return "busy"
+    reassertLogged = 0
+    restartTimes.clear()
+    restartLimitLogged = false
+    if (wanted && ringMode && playerIsPlaying()) return ringResult(appContext) // novo toque durante um toque
+    ringMode = true
+    val ok = startLocked(appContext, restart = false)
+    if (!ok) {
+      ringMode = false
+      return "failed"
+    }
+    return ringResult(appContext)
+  }
+
+  private fun ringResult(context: Context): String {
+    val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+    val mudo = nm?.currentInterruptionFilter == NotificationManager.INTERRUPTION_FILTER_NONE
+    return if (mudo) "silenced" else "playing"
   }
 
   /** `restart=true`: religando um player que morreu com a sirene ainda
@@ -516,6 +566,9 @@ object AppBlockSirenPlayer {
   @Synchronized
   fun stop(context: Context? = null) {
     if (context != null) lastContext = context.applicationContext
+    // So o stop PUBLICO tira o modo toque: stopInternal tambem roda no meio de
+    // um reinicio do player (startLocked), e ai o modo tem que sobreviver.
+    ringMode = false
     stopInternal(restoreVolume = true)
   }
 

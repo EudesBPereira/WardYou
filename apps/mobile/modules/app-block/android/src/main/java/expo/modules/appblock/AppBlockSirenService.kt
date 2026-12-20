@@ -54,6 +54,23 @@ class AppBlockSirenService : Service() {
       }
     }
 
+    private const val EXTRA_RING = "ring"
+
+    /** "Sinal Alto": sobe o MESMO service como foreground do toque (notificacao
+     *  do AppBlockRing, nao a do antifurto). false = o Android recusou -- quem
+     *  chama publica a notificacao direto e o som segue tocando. */
+    fun startRing(context: Context): Boolean {
+      val intent = Intent(context, AppBlockSirenService::class.java).putExtra(EXTRA_RING, true)
+      return try {
+        if (Build.VERSION.SDK_INT >= 26) context.startForegroundService(intent)
+        else context.startService(intent)
+        true
+      } catch (e: Exception) {
+        Log.w("wardyou-ring", "startForegroundService do toque recusado: " + e.javaClass.simpleName)
+        false
+      }
+    }
+
     fun stop(context: Context) {
       try {
         context.stopService(Intent(context, AppBlockSirenService::class.java))
@@ -69,6 +86,7 @@ class AppBlockSirenService : Service() {
   override fun onBind(intent: Intent?): IBinder? = null
 
   override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+    if (intent?.getBooleanExtra(EXTRA_RING, false) == true) return onStartRing()
     try {
       startForeground(NOTIFICATION_ID, buildNotification())
     } catch (e: Exception) {
@@ -87,6 +105,28 @@ class AppBlockSirenService : Service() {
     // notification alone is harmless in that case and the next explicit
     // AppBlock.startSiren() call from JS rebuilds everything from scratch.
     return START_STICKY
+  }
+
+  /** Foreground do "Sinal Alto". NAO e sticky: um restart sem intent traria de
+   *  volta uma notificacao de toque que ja acabou. */
+  private fun onStartRing(): Int {
+    val notification = AppBlockRing.buildNotification(this)
+    if (notification == null) {
+      // O toque terminou antes do service subir: nada a manter vivo, e o
+      // onDestroy nao pode calar um alarme do antifurto que tenha assumido.
+      foregroundFailed = true
+      stopSelf()
+      return START_NOT_STICKY
+    }
+    try {
+      startForeground(AppBlockRing.NOTIFICATION_ID, notification)
+    } catch (e: Exception) {
+      foregroundFailed = true // o toque segue tocando; so nao e foreground
+      Log.w("wardyou-ring", "startForeground do toque falhou: " + e.javaClass.simpleName)
+      AppBlockRing.notifyFallback(this)
+      stopSelf()
+    }
+    return START_NOT_STICKY
   }
 
   override fun onDestroy() {

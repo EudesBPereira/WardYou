@@ -72,7 +72,7 @@ function FamilyPermissions() {
   const has = (userId: string, type: ConsentTypeName) =>
     famConsents.some((c) => c.userId === userId && c.type === type && c.isActive);
 
-  const PERMS: ConsentTypeName[] = ["LocationSharing"];
+  const PERMS: ConsentTypeName[] = ["LocationSharing", "DeviceStatus"];
   const busy = grant.isPending || revoke.isPending;
 
   async function onRevoke(userId: string, type: ConsentTypeName) {

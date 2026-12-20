@@ -24,10 +24,15 @@ export type ConsentTypeName =
 // (LGPD data processing) are kept for product/legal reasons. The dead ones
 // (PreciseLocation → device-level, LiveLocation/DeviceStatus/Notifications →
 // not ported to the Node stack) are hidden to avoid redundant, no-op switches.
+//
+// DeviceStatus voltou em 2026-12-19: gateia o "Sinal Alto" (um responsavel toca o
+// aparelho em volume alto, ver apps/api/src/services/ringService.ts). Adulto
+// liga aqui; crianca recebe do responsavel (FamilyPermissions / "Tocar o celular").
 export const CONSENT_TYPES: ConsentTypeName[] = [
   "LocationSharing",
   "SosReceive",
   "DataAccess",
+  "DeviceStatus",
 ];
 
 /** Consentimentos que o IDOSO ve na tela dele (D6): localizacao propria + saude. */

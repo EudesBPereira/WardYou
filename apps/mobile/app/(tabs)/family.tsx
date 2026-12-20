@@ -24,6 +24,9 @@ import {
   type FamilyMemberVM,
 } from "@/features/family/queries";
 import { ProfileButton } from "@/components/ProfileButton";
+import { InviteGuardianCard } from "@/features/family/InviteGuardianCard";
+import { useMyProfile } from "@/features/profile/queries";
+import { useSession } from "@/stores/session";
 import { RoleSelectModal, type AssignableRole } from "@/features/family/RoleSelectModal";
 import { ApproveMemberModal } from "@/features/family/ApproveMemberModal";
 
@@ -123,6 +126,8 @@ export default function FamilyScreen() {
   const createFamily = useCreateFamily();
   const invite = useFamilyInvite();
   const join = useJoinFamily();
+  const { data: profile } = useMyProfile();
+  const myUserId = useSession((s) => s.session?.userId ?? null);
 
   const [createOpen, setCreateOpen] = useState(false);
   const [inviteRoleOpen, setInviteRoleOpen] = useState(false);
@@ -240,6 +245,18 @@ ${data.inviteLink}`);
           <Ionicons name={hasFamily ? "share-outline" : "chevron-forward"} size={20} color={colors["ink-subtle"]} />
         )}
       </Card>
+
+      {/* Convite do 2o responsavel (so aparece com crianca na familia e um unico
+          responsavel; dispensavel e lembrado). Abre o convite ja como "guardian". */}
+      {hasFamily ? (
+        <InviteGuardianCard
+          userId={myUserId}
+          appProfile={profile?.appProfile ?? "member"}
+          activeRoles={activeMembers.map((m) => m.role)}
+          loading={invite.isPending}
+          onInvite={() => void shareInvite("guardian")}
+        />
+      ) : null}
 
       {/* Join an existing family by pasting the invite code (child/member side). */}
       <Card

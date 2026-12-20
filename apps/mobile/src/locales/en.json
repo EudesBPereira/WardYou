@@ -334,6 +334,13 @@
     }
   },
   "family": {
+    "inviteGuardian": {
+      "title": "Invite the other guardian",
+      "body": "Take care together, each from their own phone.",
+      "action": "Invite guardian",
+      "dismiss": "Not now",
+      "dismissA11y": "Dismiss the invite for the other guardian"
+    },
     "title": "Family",
     "subtitle": "Your family network",
     "add": "Add member",
@@ -610,7 +617,22 @@
     "privacyPolicy": "Privacy Policy",
     "kidsNotice": "Notice for children",
     "contactUs": "Contact us",
-    "childLogoutHint": "To sign out, ask your guardian."
+    "childLogoutHint": "To sign out, ask your guardian.",
+    "shareApp": "Share WardYou",
+    "shareMessage": "Check out WardYou: safety and peace of mind for the whole family, each on their own phone.",
+    "version": "Version {{version}}",
+    "report": {
+      "title": "Report a problem",
+      "subtitle": "Sends an email with technical device info",
+      "subject": "WardYou problem",
+      "bodyIntro": "Describe the problem (what you were doing and what happened):",
+      "diagHeader": "Technical details (no personal information):",
+      "diagApp": "App version",
+      "diagOs": "System",
+      "diagDevice": "Device",
+      "diagLanguage": "Language",
+      "diagRole": "Profile"
+    }
   },
   "consent": {
     "child": {
@@ -655,7 +677,7 @@
       },
       "DeviceStatus": {
         "title": "Device status",
-        "body": "Lets others ring or locate your device remotely."
+        "body": "Lets your family's guardians ring your device loudly, even on silent, to find you."
       },
       "Notifications": {
         "title": "Notifications",
@@ -858,7 +880,10 @@
       "tempSubtitle": "The app works for the chosen period and re-blocks by itself — even during a pause.",
       "tempHours_one": "{{count}} hour",
       "tempHours_other": "{{count}} hours",
-      "tempClear": "Remove temporary allow"
+      "tempClear": "Remove temporary allow",
+      "usedToday": "{{time}} today",
+      "todayOfLimit": "Today: {{used}} of {{limit}}",
+      "todayTotal": "Today: {{used}} used"
     },
     "category": {
       "Games": "Games",
@@ -1105,6 +1130,41 @@
     "protectionActiveTitle": "Protection active",
     "protectionActiveBody": "This device is protected by your family."
   },
+  "ringDevice": {
+    "title": "Ring the phone",
+    "hint": "Makes {{name}}'s device ring loudly for about 30 seconds, even on silent. Use it when {{name}} doesn't answer.",
+    "button": "Ring the phone",
+    "sending": "Sending…",
+    "waitSeconds": "Wait {{seconds}} s to ring again",
+    "waitingDevice": "Waiting for {{name}}'s device to respond…",
+    "confirmTitle": "Ring {{name}}'s phone?",
+    "confirmBody": "The device will ring loudly for about 30 seconds, even on silent. {{name}} will see it was you.",
+    "confirmAction": "Ring",
+    "consentTitle": "Turn on remote ring?",
+    "consentBody": "To ring {{name}}'s device, the \"Device status\" consent must be on. As a guardian, you can turn it on for {{name}}.",
+    "consentConfirm": "Turn on and ring",
+    "resultRang": "Rang on {{name}}'s device at {{time}}.",
+    "resultAnswered": "{{name}} answered \"I'm OK\" at {{time}}.",
+    "resultSilenced": "Rang at {{time}}, but {{name}}'s device is on total silence (not even alarms are heard).",
+    "resultExpired": "The request reached {{name}}'s device too late and it did not ring. Try again.",
+    "resultFailed": "{{name}}'s device could not ring. Try again.",
+    "resultNoResponse": "No response from {{name}}'s device. It may be off, offline or have battery saving on.",
+    "errCooldown": "Wait a minute between rings.",
+    "errLimit": "Too many rings in a row. Try again in a few minutes.",
+    "errNoDevice": "{{name}} has no device with notifications on.",
+    "errPlatform": "{{name}}'s device is an iPhone. Remote ring only works on Android.",
+    "errConsentAdult": "{{name}} must turn on \"Device status\" under Consents, on their own device, before you can ring it.",
+    "errSend": "Couldn't send the ring right now. Try again.",
+    "notifTitle": "{{name}} is calling you",
+    "notifTitleNoName": "Your family is calling you",
+    "notifBody": "Tap to let them know you're OK.",
+    "imOk": "I'm OK",
+    "screenTitle": "{{name}} is calling you",
+    "screenTitleNoName": "Your family is calling you",
+    "screenBody": "Your phone is ringing so you can hear it. Tap \"I'm OK\" to silence it and let them know you saw it.",
+    "screenEnded": "The ring has ended.",
+    "close": "Close"
+  },
   "blocked": {
     "title": "App blocked",
     "body": "{{app}} isn't allowed right now. You can ask your guardians.",
@@ -1161,6 +1221,20 @@
       "subtitle": "People in your family on WardYou",
       "empty": "There's nobody in your family yet.",
       "readOnly": "Only the people who look after you can change the family."
+    }
+  },
+  "tasks": {
+    "templates": {
+      "label": "Ready-made templates",
+      "a11y": "Use the {{title}} template, suggests {{min}} minutes",
+      "makeBed": "Make the bed",
+      "homework": "Do homework",
+      "read20": "Read for 20 minutes",
+      "brushTeeth": "Brush teeth",
+      "tidyToys": "Put the toys away",
+      "dishes": "Help wash the dishes",
+      "shower": "Take a shower",
+      "exercise": "30 min of physical activity"
     }
   },
   "childTasks": {
@@ -1539,6 +1613,11 @@
       "antifurtoInsecure": {
         "title": "Phone has no screen lock",
         "body": "Guard Mode locks the screen, but without a PIN, password or pattern a swipe unlocks it. Set a screen lock in the phone's Settings.",
+        "oemHint": ""
+      },
+      "ringScreen": {
+        "title": "Ring screen won't show over the lock screen",
+        "body": "When a guardian rings this device, the sound plays and the \"I'm OK\" button appears in the notification, but the screen showing who is calling won't open over the lock screen. Allow full-screen notifications for WardYou.",
         "oemHint": ""
       }
     }

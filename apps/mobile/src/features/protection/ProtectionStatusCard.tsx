@@ -11,6 +11,7 @@ import { useLocationGrantNonce } from "@/services/location/locationService";
 import { usePushGrantNonce } from "@/services/push/pushService";
 import { pendingSteps } from "@/features/childSetup/setupRules";
 import { suppressNextRelock } from "@/stores/appLock";
+import { useConsents } from "@/features/consent/queries";
 import { diagnosticar, type Diagnostico, type NivelProtecao } from "./diagnostics";
 
 const ICONE: Record<NivelProtecao, keyof typeof Ionicons.glyphMap> = {
@@ -66,6 +67,10 @@ export function ProtectionStatusCard({ modoCrianca }: { modoCrianca: boolean }) 
   // Alertas de zona (Geofencing API) dependem de "localizacao o tempo todo" em
   // QUALQUER perfil -- ver diagnostics.ts "zonesBackground".
   const zonasAtivas = useGeofenceStore((s) => s.fenceCount > 0);
+  // "Sinal Alto": o adulto que ligou "Status do dispositivo" pode ser tocado e,
+  // portanto, depende da notificacao em tela cheia -- ver diagnostics.ts "ringScreen".
+  const { data: consents } = useConsents();
+  const aceitaToque = !!consents?.some((c) => c.type === "DeviceStatus" && c.isActive);
   const { t } = useTranslation();
   const [diag, setDiag] = useState<Diagnostico | null>(null);
 
@@ -75,9 +80,11 @@ export function ProtectionStatusCard({ modoCrianca }: { modoCrianca: boolean }) 
   const pushNonce = usePushGrantNonce((n) => n.nonce);
 
   const medir = useCallback(() => {
-    diagnosticar({ modoCrianca, antifurtoArmado: armado, zonasAtivas }).then(setDiag).catch(() => setDiag(null));
+    diagnosticar({ modoCrianca, antifurtoArmado: armado, zonasAtivas, aceitaToque })
+      .then(setDiag)
+      .catch(() => setDiag(null));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [modoCrianca, armado, zonasAtivas, locNonce, pushNonce]);
+  }, [modoCrianca, armado, zonasAtivas, aceitaToque, locNonce, pushNonce]);
 
   // Remede ao voltar do segundo plano E em intervalo fixo.
   //

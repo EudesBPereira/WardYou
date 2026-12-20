@@ -4,6 +4,7 @@ import { resumeTripTrackingFromPush } from "@/services/location/tripLocationTrac
 import { fullParentalSync } from "@/features/parental/enforcement";
 import { refreshGeofencesFromServer } from "@/services/location/geofenceSync";
 import { useSession } from "@/stores/session";
+import { handleRingPush } from "@/features/ring/ringDevice";
 
 // Headless handler for silent FCM data messages (no notification block). The
 // server sends `{ type: "trip-resume" }` when this member has an active trip
@@ -46,7 +47,15 @@ function extractType(raw: unknown): string | null {
 TaskManager.defineTask(TASK_NAME, async ({ data, error }) => {
   if (error) return;
   const type = extractType(data);
-  if (type === "trip-resume") {
+  if (type === "ring-device") {
+    // "Sinal Alto": um responsavel esta tocando este aparelho. Toca em volume
+    // alto (STREAM_ALARM) mesmo no silencioso e confirma ao servidor.
+    try {
+      await handleRingPush(data);
+    } catch {
+      /* o som ja foi tentado/logado la dentro; nada a fazer aqui */
+    }
+  } else if (type === "trip-resume") {
     await resumeTripTrackingFromPush();
   } else if (type === "parental-sync") {
     // Guardian changed the policy/rules: re-sync enforcement NOW, even with
