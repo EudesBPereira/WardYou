@@ -2028,12 +2028,24 @@ export async function getPendingCompletions(userId: string) {
 const alreadyReviewed = () =>
   new AppError("TaskCompletionAlreadyReviewed", "Esta conclusão já foi revisada.", 409);
 
-export async function approveCompletion(userId: string, completionId: string, parentNote?: string) {
-  const completion = await prisma.task_completions.findFirst({
-    where: { Id: completionId, Status: COMPLETION_STATUS.PendingApproval },
-  });
-  if (!completion) throw new AppError("NotFound", "Conclusão não encontrada ou já revisada.", 404);
+/**
+ * Le a conclusao pelo Id (SEM filtrar por pendente), confere a permissao e so
+ * entao diz se ja foi revisada. Filtrar por pendente aqui fazia quem perde a
+ * corrida receber 404 em vez de 409 sempre que a vencedora gravava antes desta
+ * leitura -- visto no e2e em 2026-12-20, quando API e banco passaram a ficar na
+ * mesma regiao. A permissao vem ANTES do 409 para nao revelar a quem nao e
+ * responsavel que o id existe.
+ */
+async function loadPendingCompletion(userId: string, completionId: string) {
+  const completion = await prisma.task_completions.findFirst({ where: { Id: completionId } });
+  if (!completion) throw new AppError("NotFound", "Conclusão não encontrada.", 404);
   await assertManagerOfChild(userId, completion.ChildUserId);
+  if (completion.Status !== COMPLETION_STATUS.PendingApproval) throw alreadyReviewed();
+  return completion;
+}
+
+export async function approveCompletion(userId: string, completionId: string, parentNote?: string) {
+  const completion = await loadPendingCompletion(userId, completionId);
   const task = await prisma.child_tasks.findFirst({ where: { Id: completion.ChildTaskId } });
   if (!task) throw new AppError("NotFound", "Tarefa associada não encontrada.", 404);
 
@@ -2083,11 +2095,7 @@ export async function approveCompletion(userId: string, completionId: string, pa
 }
 
 export async function rejectCompletion(userId: string, completionId: string, parentNote?: string) {
-  const completion = await prisma.task_completions.findFirst({
-    where: { Id: completionId, Status: COMPLETION_STATUS.PendingApproval },
-  });
-  if (!completion) throw new AppError("NotFound", "Conclusão não encontrada ou já revisada.", 404);
-  await assertManagerOfChild(userId, completion.ChildUserId);
+  const completion = await loadPendingCompletion(userId, completionId);
   const task = await prisma.child_tasks.findFirst({ where: { Id: completion.ChildTaskId } });
   if (!task) throw new AppError("NotFound", "Tarefa associada não encontrada.", 404);
   const claimed = await prisma.task_completions.updateMany({
