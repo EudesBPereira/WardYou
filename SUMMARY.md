@@ -15,6 +15,36 @@
 > **Todo o código acionável foi entregue** — o que resta é validação em aparelho (usuário) + ações externas
 > (Google OAuth público, LGPD, pagamentos, Play Store) — ver seções abaixo.
 
+## 🆕 2026-12-20 — bateria do modo criança em aparelho real (QA novo) + 3 bugs corrigidos
+
+Redmi `1166437c` = criança (`crianca@wardyou.test`), `eb2b48c0` = responsável (`responsavel@wardyou.test`),
+senha `Wardyou2026`, família "Familia QA" criada pela API no banco novo. Verificado por `dumpsys window`
+(foco/overlay) + logcat, sem screenshot. Scripts de apoio ficaram no scratchpad da sessão (não versionados).
+
+**Passou no aparelho:** login/perfil criança · heartbeat/online · localização em 2º plano · lista de apps (48) ·
+uso diário · cerca (armada 1s após criar a zona) · push · tarefa criar→concluir→aprovar (+15 min) ·
+Sinal Alto (tocou 1,6s após disparo) · firewall default-deny (app não liberado bloqueia) · liberar/bloquear app ·
+liberar por 1h · pausa remota (API **e** tela do pai) · horário de dormir · horário nomeado blockAll ·
+bloqueio de site no Chrome · limite diário por app · pedido de tempo extra (notificação no pai → aprovar na
+tela do pai → crédito) · pedido de acesso a app (notificação no pai → aprovar → app abre).
+
+**Bugs achados e corrigidos (todos verificados no aparelho):**
+1. `4d8a76c` — tela de bloqueio **não saía** quando o pai liberava o app (ficava por cima até do launcher
+   até o timer de 30s). Agora `setEnforcementState` reavalia o overlay: recolhido 174ms após o push.
+2. `c451e5f` — **R8 removia `RNHeadlessAppLoader`** (só referenciado por string no manifesto): todo job
+   headless com processo frio dava NPE em `TaskService.executeTask` → "WardYou parou" após update da Play,
+   e localização/push em 2º plano mortos com o app fechado. `-keep` no `wardyou-proguard-rules.pro`.
+   Verificado: job de localização com processo frio entregou posição sem crash.
+3. `24627df` — aviso "App liberado" mostrava `com.miui.calculator` em vez de "Calculadora". API no QA.
+
+**Não testado ainda (precisa do fundador):** sirenes (9 cenários restantes do Sinal Alto, antifurto), SOS
+(alarme no aparelho do pai), aprovar pela UI do pai com o App Lock (digital) ligado, limite diário total
+esgotado (o tempo extra já creditado hoje impede), alerta de app novo instalado, entrada/saída de cerca (exige
+deslocamento). **Lacuna de produto:** o pai recebe "⚠️ Proteção desativada" mas não recebe "proteção
+restabelecida" quando ela volta. **Limite conhecido:** com o app ainda bloqueado, HOME não recolhe a tela de
+bloqueio (o launcher já está por baixo, não há evento) — some pelo botão Fechar ou em 30s.
+⚠️ Instalar APK zera também o **Autostart do MIUI** (`appops set com.wardyou.app 10008 allow`), não só o overlay.
+
 ## 🆕 2026-12-19 — lacunas do Kids360 fechadas em código (NADA validado em aparelho)
 
 Conferência das recomendações de `docs/launch/03-ux.md` §4 e `04-concorrencia.md` §7 contra o código.
