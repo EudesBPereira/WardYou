@@ -92,6 +92,17 @@ await prisma.travel_invites.deleteMany({
 await prisma.travel_group_members.deleteMany({ where: { UserId: { in: ids } } });
 await prisma.travel_groups.deleteMany({ where: { CreatedByUserId: { in: ids } } });
 
+// Remaining references without ON DELETE: they made the final step fail and
+// leave every user behind (352 of them by 2026-12-21).
+await prisma.remote_commands.deleteMany({
+  where: { OR: [{ RequestedByUserId: { in: ids } }, { TargetUserId: { in: ids } }] },
+});
+await prisma.safety_zones.deleteMany({ where: { CreatedByUserId: { in: ids } } });
+await prisma.sos_events.updateMany({ where: { AcknowledgedByUserId: { in: ids } }, data: { AcknowledgedByUserId: null } });
+await prisma.sos_events.updateMany({ where: { ClosedByUserId: { in: ids } }, data: { ClosedByUserId: null } });
+await prisma.app_rules.updateMany({ where: { UpdatedByUserId: { in: ids } }, data: { UpdatedByUserId: null } });
+await prisma.travel_groups.updateMany({ where: { ClosedByUserId: { in: ids } }, data: { ClosedByUserId: null } });
+
 await prisma.users.deleteMany({ where: { Id: { in: ids } } });
 console.log(`removed ${users.length} e2e user(s) and their data`);
 await prisma.$disconnect();
