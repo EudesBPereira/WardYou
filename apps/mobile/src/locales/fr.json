@@ -436,6 +436,7 @@
       "title": "Rejoindre avec un code",
       "subtitle": "Collez le code d'invitation reçu.",
       "placeholder": "Code d'invitation",
+      "already": "Vous faites déjà partie de cette famille, ou votre demande a déjà été envoyée.",
       "invalid": "Code invalide ou expiré.",
       "success": "C'est fait ! Vous avez rejoint. Attendez l'approbation du responsable."
     }

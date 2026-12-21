@@ -436,6 +436,7 @@
       "title": "Join with a code",
       "subtitle": "Paste the invite code you received.",
       "placeholder": "Invite code",
+      "already": "You are already in this family, or your request was already sent.",
       "invalid": "Invalid or expired code.",
       "success": "Done! You've joined. Wait for the guardian to approve."
     }

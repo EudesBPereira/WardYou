@@ -436,6 +436,7 @@
       "title": "Unirse con un código",
       "subtitle": "Pega el código de invitación que recibiste.",
       "placeholder": "Código de invitación",
+      "already": "Ya formas parte de esta familia, o tu solicitud ya fue enviada.",
       "invalid": "Código inválido o expirado.",
       "success": "¡Listo! Te uniste. Espera la aprobación del responsable."
     }

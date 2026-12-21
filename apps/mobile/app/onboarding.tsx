@@ -7,6 +7,7 @@ import { ScreenContainer, Text, Card, Button, Logo, InputModal } from "@/compone
 import { colors } from "@/theme";
 import { useMyProfile } from "@/features/profile/queries";
 import { useJoinFamily } from "@/features/family/queries";
+import { joinErrorKey } from "@/features/family/joinError";
 import { useOnboardingStore } from "@/stores/onboarding";
 import { authApi } from "@/services/api/auth";
 import { useConsentGates } from "@/stores/consentGates";
@@ -57,8 +58,8 @@ export default function OnboardingScreen() {
       await join.mutateAsync({ inviteCode: code.trim().toUpperCase(), role: dependentChoice ?? undefined });
       setDependentChoice(null);
       // AuthGate reacts to the new "pending" profile and routes to /pending-approval.
-    } catch {
-      setJoinError(t("family.join.invalid"));
+    } catch (e) {
+      setJoinError(t(joinErrorKey(e)));
     }
   }
 

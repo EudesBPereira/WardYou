@@ -436,6 +436,7 @@
       "title": "Entrar por código",
       "subtitle": "Cole o código do convite que você recebeu.",
       "placeholder": "Código do convite",
+      "already": "Você já faz parte desta família, ou seu pedido já foi enviado.",
       "invalid": "Código inválido ou expirado.",
       "success": "Pronto! Você entrou. Aguarde o responsável aprovar."
     }

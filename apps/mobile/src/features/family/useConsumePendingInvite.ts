@@ -5,6 +5,7 @@ import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useSession } from "@/stores/session";
 import { apiClient } from "@/services/api/client";
 import { pendingInvite } from "./pendingInvite";
+import { joinErrorKey } from "./joinError";
 
 /**
  * The actual redemption, extracted so it can run from TWO places:
@@ -36,10 +37,14 @@ export async function consumeFamilyInvite(qc: QueryClient): Promise<void> {
     // perfil tem staleTime de 5 min; sem invalidar, o AuthGate mantinha o
     // usuario no onboarding mesmo com o servidor ja dizendo "pending".
     qc.invalidateQueries({ queryKey: ["profile"] });
-  } catch {
+  } catch (e) {
+    const key = joinErrorKey(e);
+    // The server never answered: the invite is still good, keep it for the next
+    // time the app opens instead of losing the link.
+    if (key === "common.genericError") await pendingInvite.set(code);
     // Antes era silencioso (M3): a pessoa tocava no link e caia na aba Familia
     // sem saber que o convite nao valeu.
-    Alert.alert(i18n.t("family.join.title"), i18n.t("family.join.invalid"));
+    Alert.alert(i18n.t("family.join.title"), i18n.t(key));
   }
 }
 

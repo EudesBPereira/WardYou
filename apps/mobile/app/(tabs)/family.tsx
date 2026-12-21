@@ -29,6 +29,7 @@ import { ProfileButton } from "@/components/ProfileButton";
 import { InviteGuardianCard } from "@/features/family/InviteGuardianCard";
 import { useMyProfile } from "@/features/profile/queries";
 import { useSession } from "@/stores/session";
+import { joinErrorKey } from "@/features/family/joinError";
 import { useConfirmExit } from "@/features/family/useConfirmExit";
 import { RoleSelectModal, type AssignableRole } from "@/features/family/RoleSelectModal";
 import { ApproveMemberModal } from "@/features/family/ApproveMemberModal";
@@ -221,8 +222,8 @@ ${data.inviteLink}`);
       await join.mutateAsync({ inviteCode: code.trim().toUpperCase() });
       setJoinOpen(false);
       Alert.alert(t("family.join.title"), t("family.join.success"));
-    } catch {
-      setJoinError(t("family.join.invalid"));
+    } catch (e) {
+      setJoinError(t(joinErrorKey(e)));
     }
   }
 
