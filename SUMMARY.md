@@ -15,6 +15,26 @@
 > **Todo o código acionável foi entregue** — o que resta é validação em aparelho (usuário) + ações externas
 > (Google OAuth público, LGPD, pagamentos, Play Store) — ver seções abaixo.
 
+## 🆕 2026-12-21 (5ª parte) — modos idoso e viajante no Xiaomi real
+
+Com autorização do fundador, o Android 14 do responsável (`eb2b48c0`) virou idoso e depois viajante
+(`pm clear` + `pm grant` das permissões; o app não é Device Admin ali e o Modo Guarda estava desarmado),
+e voltou para `responsavel@wardyou.test`, com a trava por digital padrão. Sem screenshot nesse aparelho:
+tudo por `uiautomator` (o `emu.py` agora aceita `EMU_SERIAL`).
+
+- **Idoso:** consentimentos pela tela; a cuidadora só passou a ver a posição depois de ligar. Remédio
+  apareceu na home; push "Hora do remédio" às 20:15; "Tomei" chegou à cuidadora; "Estou bem hoje";
+  SOS com posição, encerrado pelo idoso. **A presença do idoso não usa GPS**: nenhum pedido de GPS do
+  WardYou no `dumpsys location`, só Wi-Fi/rede a cada 12 min.
+- **Viajante:** trajeto criado pela tela; companheira (API) entrou e o push chegou; "Bateria baixa no
+  trajeto" (12%) e "Possível falta de bateria" (8%, ~10 min de silêncio) chegaram ao telefone; modo
+  parado às 20:23 com GPS desligado; SOS chegou à companheira com posição.
+- Diagnóstico da home: com o Autostart da MIUI caído após o `pm clear`, mostrou "Proteção limitada";
+  religado, voltou a "Proteção completa".
+- Lembrete de remédio usa o canal `wardyou_sos_v2` (vibração longa): de propósito, todo push
+  `highPriority` vai nele.
+- 57 contas de teste removidas do QA.
+
 ## 🆕 2026-12-21 (4ª parte) — GPS adaptativo no trajeto (bateria)
 
 Pedido do fundador: o celular do viajante não pode morrer no meio do trajeto. Commits `4f9727a`,
