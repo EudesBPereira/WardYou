@@ -51,6 +51,7 @@ export interface UpdateZoneInput extends CreateZoneInput {
 export function useUpdateZone() {
   const qc = useQueryClient();
   return useMutation({
+    meta: { tellFailure: true },
     mutationFn: ({ zoneId, ...body }: UpdateZoneInput) => apiClient.put<ZoneDto>(`/api/v1/zones/${zoneId}`, body),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["zones"] }),
   });
@@ -59,6 +60,7 @@ export function useUpdateZone() {
 export function useDeleteZone() {
   const qc = useQueryClient();
   return useMutation({
+    meta: { tellFailure: true },
     mutationFn: (zoneId: string) => apiClient.del(`/api/v1/zones/${zoneId}`),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["zones"] }),
   });

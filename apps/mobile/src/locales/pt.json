@@ -198,6 +198,8 @@
     "logout": "Sair"
   },
   "common": {
+    "notSavedTitle": "Não deu certo",
+    "notSaved": "Nada foi alterado. Verifique sua conexão e tente de novo.",
     "genericError": "Algo deu errado. Tente novamente.",
     "back": "Voltar",
     "comingSoon": "Em breve",
@@ -724,19 +726,26 @@
       "notifyExit": "Avisar ao sair",
       "members": "Membros desta zona",
       "membersBody": "Sem seleção, a zona vale para todos. Os avisos só chegam para quem compartilha a localização.",
-      "noMembers": "Nenhum membro na família."
+      "noMembers": "Nenhum membro na família.",
+      "location": "Local da zona",
+      "mapHint": "Toque no mapa para mudar o centro, ou busque um endereço.",
+      "searchAddress": "Buscar endereço",
+      "addressPlaceholder": "Rua, número, cidade",
+      "addressNotFound": "Endereço não encontrado. Tente com rua, número e cidade.",
+      "saveLocation": "Salvar novo local"
     },
     "title": "Zonas de segurança",
     "subtitle": "Lugares que importam",
     "empty": "Nenhuma zona criada ainda.",
     "add": "Nova zona",
     "needFamily": "Crie uma família primeiro para definir zonas.",
+    "needLocation": "Não conseguimos ler sua localização. Ligue a localização do aparelho e permita o acesso ao WardYou para criar a zona.",
     "radius": "{{m}} m de raio",
     "delete": "Excluir",
     "deleteConfirm": "Tem certeza que deseja excluir esta zona?",
     "create": {
       "title": "Nova zona",
-      "subtitle": "Usaremos sua localização atual como centro.",
+      "subtitle": "Usaremos sua localização atual como centro. Você pode mudar no mapa depois.",
       "placeholder": "Nome da zona (ex.: Casa)"
     }
   },

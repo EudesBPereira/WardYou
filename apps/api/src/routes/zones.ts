@@ -5,8 +5,8 @@ import * as zoneService from "../services/zoneService.js";
 const upsertSchema = z.object({
   familyId: z.string().uuid(),
   name: z.string().min(1),
-  latitude: z.number(),
-  longitude: z.number(),
+  latitude: z.number().min(-90).max(90),
+  longitude: z.number().min(-180).max(180),
   radiusMeters: z.number().int(),
   notifyOnEntry: z.boolean().default(true),
   notifyOnExit: z.boolean().default(true),

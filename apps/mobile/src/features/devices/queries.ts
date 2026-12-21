@@ -79,6 +79,7 @@ export function useCreateDevice() {
 export function useUpdateDevice() {
   const qc = useQueryClient();
   return useMutation({
+    meta: { tellFailure: true },
     mutationFn: ({ id, ...body }: { id: string; deviceName: string; sharePreciseLocation: boolean; isActive: boolean }) =>
       apiClient.put<DeviceDto>(`/api/v1/devices/${id}`, body),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["devices"] }),

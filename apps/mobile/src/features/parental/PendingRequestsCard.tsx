@@ -1,4 +1,4 @@
-import { View, ActivityIndicator, Alert } from "react-native";
+import { View, ActivityIndicator } from "react-native";
 import { useTranslation } from "react-i18next";
 import { Ionicons } from "@expo/vector-icons";
 import { Card, Text, Button, Badge } from "@/components/ui";
@@ -66,7 +66,6 @@ export function PendingRequestsCard({ childUserId, title, className }: PendingRe
                     // nao funciona" quando o primeiro toque ja tinha
                     // funcionado. Um alerta simples fecha essa lacuna sem
                     // fingir que a causa exata sempre e essa.
-                    { onError: () => Alert.alert(t("parental.requests.title"), t("common.genericError")) },
                   )
                 }
               />
@@ -78,7 +77,6 @@ export function PendingRequestsCard({ childUserId, title, className }: PendingRe
                 onPress={() =>
                   decideExtra.mutate(
                     { requestId: r.id, approve: false },
-                    { onError: () => Alert.alert(t("parental.requests.title"), t("common.genericError")) },
                   )
                 }
               />

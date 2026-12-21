@@ -172,6 +172,7 @@ export function useSetMemberAvatar() {
 export function useSetMemberNickname() {
   const qc = useQueryClient();
   return useMutation({
+    meta: { tellFailure: true },
     mutationFn: ({
       familyId,
       memberId,

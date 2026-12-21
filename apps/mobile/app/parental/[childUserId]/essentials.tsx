@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { View, ActivityIndicator, Pressable, Alert } from "react-native";
+import { View, ActivityIndicator, Pressable } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { Ionicons } from "@expo/vector-icons";
@@ -95,7 +95,6 @@ function EssentialsScreenImpl() {
       rules.map((r) => toInput(r, selected.has(r.appPackageName))),
       {
         onSuccess: () => router.back(),
-        onError: () => Alert.alert(t("parental.essentials.cardTitle"), t("common.genericError")),
       },
     );
   }

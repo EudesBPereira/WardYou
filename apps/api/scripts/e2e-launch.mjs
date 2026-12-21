@@ -284,6 +284,25 @@ check("oscilar na borda NAO gera saida/chegada", zEvents.length === 1, JSON.stri
 await childAt(600);  // saiu de verdade
 for (let i = 0; i < 20 && zEvents.length < 2; i++) await new Promise((r) => setTimeout(r, 250)); // o aviso pode atrasar na rede
 check("saida real avisa", zEvents.length === 2 && zEvents[1].entered === false, JSON.stringify(zEvents.map((e) => e.entered)));
+await childAt(50); // de volta a escola
+for (let i = 0; i < 20 && zEvents.length < 3; i++) await new Promise((r) => setTimeout(r, 250));
+const nAntes = zEvents.length;
+const movida = await api(`/api/v1/zones/${zone.json.id}`, {
+  method: "PUT", token: admin.token,
+  body: { familyId, name: "Escola E2E", ...northOf(5000), radiusMeters: 200, memberUserIds: [child.userId] },
+});
+check("responsavel muda a zona de lugar", movida.status === 200, `status=${movida.status}`);
+await childAt(50);
+await new Promise((r) => setTimeout(r, 1500));
+check("mudar a zona de lugar NAO inventa saida", nAntes === 3 && zEvents.length === 3, JSON.stringify(zEvents.map((e) => e.entered)));
+await childAt(5000);
+for (let i = 0; i < 20 && zEvents.length < 4; i++) await new Promise((r) => setTimeout(r, 250));
+check("...e a chegada no lugar novo avisa", zEvents.length === 4 && zEvents[3].entered === true, JSON.stringify(zEvents.map((e) => e.entered)));
+const foraDoMapa = await api(`/api/v1/zones/${zone.json.id}`, {
+  method: "PUT", token: admin.token,
+  body: { familyId, name: "Escola E2E", latitude: 999, longitude: 0, radiusMeters: 200 },
+});
+check("coordenada impossivel -> 400", foraDoMapa.status === 400, `status=${foraDoMapa.status}`);
 zSock.close();
 
 // --- 8. Exclusao da conta da CRIANCA pelo responsavel (K4)

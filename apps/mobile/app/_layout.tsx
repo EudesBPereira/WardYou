@@ -13,13 +13,13 @@ import "@/services/location/tripLocationTracking";
 import "@/services/location/presenceLocationTracking";
 
 import { useEffect, useState } from "react";
-import { View } from "react-native";
+import { Alert, View } from "react-native";
 import { Stack, useRouter, useSegments } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import * as SplashScreenNative from "expo-splash-screen";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
-import { QueryCache, QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useFonts, Sora_600SemiBold, Sora_700Bold } from "@expo-google-fonts/sora";
 import {
   Inter_400Regular,
@@ -28,7 +28,7 @@ import {
   Inter_700Bold,
 } from "@expo-google-fonts/inter";
 import { JetBrainsMono_500Medium } from "@expo-google-fonts/jetbrains-mono";
-import { loadPersistedLanguage } from "@/i18n";
+import i18n, { loadPersistedLanguage } from "@/i18n";
 import { useSession } from "@/stores/session";
 import { useOnboardingStore } from "@/stores/onboarding";
 import { useAntifurtoRemoteSync } from "@/features/sos/antifurtoRemote";
@@ -75,8 +75,25 @@ const queryClient = new QueryClient({
     },
     onSuccess: () => useConnection.getState().setHasError(false),
   }),
+  mutationCache: new MutationCache({
+    // Hooks marked with `meta: { tellFailure: true }` have no handler of their
+    // own. Without this a failed "block app" just flipped back, with no word.
+    // 409 = someone else already decided; the list refreshes and shows it.
+    onError: (error, _vars, _ctx, mutation) => {
+      if (!mutation.meta?.tellFailure) return;
+      if (error instanceof ApiError && error.status === 409) return;
+      Alert.alert(i18n.t("common.notSavedTitle"), i18n.t("common.notSaved"));
+    },
+  }),
   defaultOptions: {
+    // The default ("online") PAUSES a mutation while the phone looks offline:
+    // no error, an optimistic switch that stays on, and the change lost if the
+    // app closes. An SOS would sit in "sending". Fail at once and say so.
+    mutations: { networkMode: "always" },
     queries: {
+      // Same reason: a paused query is neither loading nor failed, so the
+      // screen showed "nothing here" instead of the connection banner.
+      networkMode: "always",
       retry: 2,
       staleTime: 30_000,
       // So passam a valer com o `wireQueryToAppLifecycle` acima.

@@ -198,6 +198,8 @@
     "logout": "Sign out"
   },
   "common": {
+    "notSavedTitle": "That didn't work",
+    "notSaved": "Nothing was changed. Check your connection and try again.",
     "genericError": "Something went wrong. Please try again.",
     "back": "Back",
     "comingSoon": "Coming soon",
@@ -724,19 +726,26 @@
       "notifyExit": "Notify on exit",
       "members": "Members in this zone",
       "membersBody": "With none selected, the zone applies to everyone. Alerts only reach you for people who share their location.",
-      "noMembers": "No family members."
+      "noMembers": "No family members.",
+      "location": "Zone location",
+      "mapHint": "Tap the map to move the center, or search for an address.",
+      "searchAddress": "Search address",
+      "addressPlaceholder": "Street, number, city",
+      "addressNotFound": "Address not found. Try street, number and city.",
+      "saveLocation": "Save new location"
     },
     "title": "Safety zones",
     "subtitle": "Places that matter",
     "empty": "No zones yet.",
     "add": "New zone",
     "needFamily": "Create a family first to set zones.",
+    "needLocation": "We couldn't read your location. Turn on location on this device and allow WardYou to use it to create the zone.",
     "radius": "{{m}} m radius",
     "delete": "Delete",
     "deleteConfirm": "Are you sure you want to delete this zone?",
     "create": {
       "title": "New zone",
-      "subtitle": "We'll use your current location as the center.",
+      "subtitle": "We'll use your current location as the center. You can move it on the map afterwards.",
       "placeholder": "Zone name (e.g. Home)"
     }
   },

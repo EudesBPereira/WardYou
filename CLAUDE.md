@@ -217,7 +217,8 @@ para esta subscription. Antes de limpar a subscription, confira `az group list` 
 - Redeploy: `powershell -File apps/api/scripts/deploy-qa.ps1` (da raiz do repo).
 - Segredos: `apps/api/.env.qa` (gitignored) + secrets do Container App, nao o repo.
 
-⚠️ `min-replicas 0` — o primeiro request sofre cold start. ⚠️ O `az acr build` **precisa** de um contexto
+⚠️ `min-replicas 0` — o primeiro request sofre cold start. ⚠️ **max 1 replica, de proposito**: o Socket.IO nao tem
+adaptador compartilhado, entao com duas replicas parte dos eventos em tempo real se perde. ⚠️ O `az acr build` **precisa** de um contexto
 limpo (o `deploy-qa.ps1` monta um): rodar da raiz estoura o MAX_PATH do Windows dentro de `node_modules`.
 ⚠️ O Norton desta maquina **interceptava** TLS e quebrava os downloads; resolvido em 2026-09-09
 desligando "Navegacao segura". Ver a secao "Norton AntiVirus interceptava TLS" abaixo se voltar.
@@ -365,3 +366,15 @@ ha BOM; um travessao ou acento dentro de string corrompe o parser dali em diante
 - Expo SDK 56 ships modules as **prebuilt AARs** (`node_modules/<pkg>/local-maven-repo`): patching a
   module's `.java` does nothing unless it is listed in `expo.autolinking.android.buildFromSource`
   (`apps/mobile/package.json`). Our `expo-task-manager` patch depends on it -- see SUMMARY.md 2026-12-21.
+- **Navigation (expo-router, Android)**: `replace`/`navigate` to a tab from a detail screen stacks a SECOND copy of
+  the tabs (seen as "asks the PIN twice"). Use `openTab()` (`src/services/navigation/openTab.ts`) from code that may run
+  anywhere, and `router.dismissTo()` only from screens known to be outside the tabs (it is ignored inside them).
+  A link opened while the process is alive but the activity is gone is dropped by expo-router; `useRelaunchLink` replays it.
+- **Anything that must work with the app closed goes through a native headless task**, not a JS timer: child requests from the
+  block panel and "Estou bem" on the ring notification both use `AppBlockRequestService` -> task `wardyou-block-requests`.
+  Notification ids are shared by the whole app: check the existing ones before picking a new one (4214 clashed once).
+- **`expo-local-authentication` keeps `isAuthenticating` stuck** after a refused prompt. Always go through
+  `src/services/auth/biometrics.ts`, which cancels the pending attempt first. Never gate "stop the siren" on biometrics only.
+- "Today" for limits, extra time and tasks is the **local day** (single timezone, `ELDER_TZ`), never the UTC day.
+- `uiautomator dump` suspends the accessibility service and makes the block panel vanish: on enforcement screens, take
+  screenshots only. An app-list or new-app test is only valid if the phone's list really changed (it is sent on change).

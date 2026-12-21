@@ -1,4 +1,4 @@
-import { Alert, View } from "react-native";
+import { View } from "react-native";
 import { useTranslation } from "react-i18next";
 import { Button, Card, Text, Avatar, Badge } from "@/components/ui";
 import {
@@ -27,7 +27,6 @@ export function AwaitingYouCard() {
   if (total === 0) return null;
 
   const childOf = (userId: string) => children.find((c) => c.userId === userId);
-  const fail = () => Alert.alert(t("home.awaiting.title", { count: total }), t("common.genericError"));
 
   return (
     <Card className="mt-2 gap-4 border border-warning/40">
@@ -56,7 +55,7 @@ export function AwaitingYouCard() {
                 fullWidth={false}
                 className="flex-1"
                 loading={decideExtra.isPending}
-                onPress={() => decideExtra.mutate({ requestId: r.id, approve: true }, { onError: fail })}
+                onPress={() => decideExtra.mutate({ requestId: r.id, approve: true })}
               />
               <Button
                 label={t("home.awaiting.decline")}
@@ -65,7 +64,7 @@ export function AwaitingYouCard() {
                 fullWidth={false}
                 className="flex-1"
                 disabled={decideExtra.isPending}
-                onPress={() => decideExtra.mutate({ requestId: r.id, approve: false }, { onError: fail })}
+                onPress={() => decideExtra.mutate({ requestId: r.id, approve: false })}
               />
             </View>
           </View>
@@ -98,7 +97,7 @@ export function AwaitingYouCard() {
                 fullWidth={false}
                 className="flex-1"
                 loading={decideCompletion.isPending}
-                onPress={() => decideCompletion.mutate({ completionId: c.id, approve: true }, { onError: fail })}
+                onPress={() => decideCompletion.mutate({ completionId: c.id, approve: true })}
               />
               <Button
                 label={t("home.awaiting.decline")}
@@ -107,7 +106,7 @@ export function AwaitingYouCard() {
                 fullWidth={false}
                 className="flex-1"
                 disabled={decideCompletion.isPending}
-                onPress={() => decideCompletion.mutate({ completionId: c.id, approve: false }, { onError: fail })}
+                onPress={() => decideCompletion.mutate({ completionId: c.id, approve: false })}
               />
             </View>
           </View>

@@ -84,7 +84,7 @@ export default function NotificationsScreen() {
       update.mutate({ id: device.id, deviceName: device.deviceName, sharePreciseLocation: value, isActive: device.isActive });
     } else {
       // No device yet → create one for this phone carrying the chosen precision.
-      create.mutate({ deviceName: `${thisPlatform()} ${t("devices.thisDevice")}`, platform: thisPlatform(), sharePreciseLocation: value });
+      create.mutate({ deviceName: `${thisPlatform()} ${t("devices.thisDevice")}`, platform: thisPlatform(), sharePreciseLocation: value }, { onError: () => Alert.alert(t("notifications.title"), t("common.genericError")) });
     }
   }
 

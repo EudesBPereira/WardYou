@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMocks } from "@/lib/env";
-import { apiClient } from "@/services/api/client";
+import { ApiError, apiClient } from "@/services/api/client";
 import type { SosEventDto, IncomingSosDto, TriggerSosRequest } from "@/services/api/types";
 
 /** The user's currently active SOS events (for showing an "active" banner). */
@@ -20,6 +20,10 @@ export function useTriggerSos() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (req: TriggerSosRequest) => apiClient.post<SosEventDto>("/api/v1/sos", req),
+    // A weak signal deserves two more quick tries before telling someone in
+    // danger that it did not go out. Safe to repeat: the server merges them.
+    retry: (failures, error) => failures < 2 && !(error instanceof ApiError && error.status < 500),
+    retryDelay: 1500,
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["sos"] });
     },

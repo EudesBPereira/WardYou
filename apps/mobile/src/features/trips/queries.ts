@@ -157,6 +157,7 @@ export function useTripMap(tripId: string | undefined, active = true) {
 export function useUpdateTrip() {
   const qc = useQueryClient();
   return useMutation({
+    meta: { tellFailure: true },
     mutationFn: ({ tripId, ...req }: UpdateTripRequest & { tripId: string }) =>
       apiClient.put<TripDto>(`/api/v1/travels/${tripId}`, req),
     onSuccess: (_data, vars) => {
@@ -169,6 +170,7 @@ export function useUpdateTrip() {
 export function useCloseTrip() {
   const qc = useQueryClient();
   return useMutation({
+    meta: { tellFailure: true },
     mutationFn: (tripId: string) => apiClient.post<TripDto>(`/api/v1/travels/${tripId}/close`),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["trips"] });
@@ -180,6 +182,7 @@ export function useCloseTrip() {
 export function useDeleteTrip() {
   const qc = useQueryClient();
   return useMutation({
+    meta: { tellFailure: true },
     mutationFn: (tripId: string) => apiClient.del(`/api/v1/travels/${tripId}`),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["trips"] });
@@ -190,6 +193,7 @@ export function useDeleteTrip() {
 export function useLeaveTrip() {
   const qc = useQueryClient();
   return useMutation({
+    meta: { tellFailure: true },
     mutationFn: (tripId: string) => apiClient.post(`/api/v1/travels/${tripId}/leave`),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["trips"] });

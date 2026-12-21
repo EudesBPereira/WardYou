@@ -163,6 +163,16 @@ export async function updateZone(userId: string, zoneId: string, input: UpsertZo
       UpdatedAt: new Date(),
     },
   });
+  // The area changed, not the people: the old inside/outside no longer means
+  // anything. Without this, moving "School" told the family everyone had left it.
+  // The next position of each member is the new baseline.
+  if (
+    zone.Latitude !== input.latitude ||
+    zone.Longitude !== input.longitude ||
+    zone.RadiusMeters !== input.radiusMeters
+  ) {
+    await prisma.safety_zone_occupancies.deleteMany({ where: { ZoneId: zoneId } });
+  }
   // Replace member restrictions.
   await prisma.safety_zone_members.deleteMany({ where: { ZoneId: zoneId } });
   await setMembers(zoneId, input.memberUserIds);

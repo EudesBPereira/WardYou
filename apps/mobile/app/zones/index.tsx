@@ -7,7 +7,7 @@ import { ScreenContainer, ScreenHeader, Card, Text, ListItem, InputModal } from 
 import { colors } from "@/theme";
 import { useMyFamilies } from "@/features/family/queries";
 import { useZones, useCreateZone } from "@/features/zones/queries";
-import { getCurrentPosition } from "@/services/location/locationService";
+import { getZoneCenter } from "@/services/location/locationService";
 
 const DEFAULT_RADIUS = 200;
 
@@ -18,11 +18,18 @@ export default function ZonesScreen() {
   const { data: zones = [], isLoading } = useZones(familyId);
   const createZone = useCreateZone();
   const [createOpen, setCreateOpen] = useState(false);
+  const [locating, setLocating] = useState(false);
 
   async function handleCreate(name: string) {
-    if (!familyId) return;
+    if (!familyId || !name.trim()) return;
+    setLocating(true);
+    const coords = await getZoneCenter();
+    setLocating(false);
+    if (!coords) {
+      Alert.alert(t("zones.title"), t("zones.needLocation"));
+      return;
+    }
     try {
-      const coords = (await getCurrentPosition()) ?? { latitude: -23.5505, longitude: -46.6333 };
       const created = await createZone.mutateAsync({
         familyId,
         name,
@@ -97,7 +104,7 @@ export default function ZonesScreen() {
         placeholder={t("zones.create.placeholder")}
         confirmLabel={t("zones.add")}
         autoCapitalize="words"
-        loading={createZone.isPending}
+        loading={locating || createZone.isPending}
         onConfirm={handleCreate}
         onClose={() => setCreateOpen(false)}
       />

@@ -112,6 +112,7 @@ export function usePolicy(childUserId: string | undefined) {
 export function useUpsertPolicy(childUserId: string) {
   const qc = useQueryClient();
   return useMutation({
+    meta: { tellFailure: true },
     // `entertainmentDailyLimitMinutes`: omitted = keep the stored value, null =
     // clear the limit (the server distinguishes the two).
     mutationFn: (input: {
@@ -150,6 +151,7 @@ export function useChildRequests(childUserId: string | undefined) {
 export function useDecideAppAccess(childUserId: string) {
   const qc = useQueryClient();
   return useMutation({
+    meta: { tellFailure: true },
     mutationFn: ({ packageName, approve, hours }: { packageName: string; approve: boolean; hours?: number }) =>
       apiClient.post(`/api/v1/parental/children/${childUserId}/requests/app-access`, {
         packageName,
@@ -191,6 +193,7 @@ export function usePendingExtraTime() {
 export function useDecideExtraTime() {
   const qc = useQueryClient();
   return useMutation({
+    meta: { tellFailure: true },
     mutationFn: ({ requestId, approve }: { requestId: string; approve: boolean }) =>
       apiClient.put<ExtraTimeDto>(`/api/v1/parental/extra-time/${requestId}/${approve ? "approve" : "reject"}`),
     // onSettled, nao onSuccess: se outro responsavel ja decidiu, a API responde 409
@@ -215,6 +218,7 @@ export function usePendingCompletions() {
 export function useDecideCompletion() {
   const qc = useQueryClient();
   return useMutation({
+    meta: { tellFailure: true },
     mutationFn: ({ completionId, approve }: { completionId: string; approve: boolean }) =>
       apiClient.put(`/api/v1/parental/tasks/completions/${completionId}/${approve ? "approve" : "reject"}`, {}),
     // onSettled: um 409 (outro responsavel ja revisou) tambem tira o item da lista.
@@ -260,6 +264,7 @@ export function useCreateTask(childUserId: string) {
 export function useDeleteTask(childUserId: string) {
   const qc = useQueryClient();
   return useMutation({
+    meta: { tellFailure: true },
     mutationFn: (taskId: string) => apiClient.del(`/api/v1/parental/children/${childUserId}/tasks/${taskId}`),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["parental", "tasks", childUserId] }),
   });
@@ -269,6 +274,7 @@ export function useDeleteTask(childUserId: string) {
 export function useRemoteAction(childUserId: string) {
   const qc = useQueryClient();
   return useMutation({
+    meta: { tellFailure: true },
     mutationFn: (input: { action: "Pause" | "Resume"; durationMinutes?: number }) =>
       apiClient.post<PolicyDto>(`/api/v1/parental/children/${childUserId}/remote-action`, input),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["parental", "policy", childUserId] }),
@@ -280,6 +286,7 @@ export function useRemoteAction(childUserId: string) {
 export function useTemporaryAllow(childUserId: string) {
   const qc = useQueryClient();
   return useMutation({
+    meta: { tellFailure: true },
     mutationFn: (input: { appPackageName: string; hours: number }) =>
       apiClient.post<AppRuleDto>(
         `/api/v1/parental/children/${childUserId}/apps/${encodeURIComponent(input.appPackageName)}/temporary-allow`,
@@ -326,6 +333,7 @@ export function useSaveAppRules(childUserId: string) {
   const qc = useQueryClient();
   const key = ["parental", "apps", childUserId];
   return useMutation({
+    meta: { tellFailure: true },
     mutationFn: (rules: AppRuleInput[]) =>
       apiClient.put<AppRuleDto[]>(`/api/v1/parental/children/${childUserId}/apps/rules`, { rules }),
     // Optimistic: flip the cached rows instantly so a toggle feels like a
@@ -398,6 +406,7 @@ export function useSleepSchedule(childUserId: string | undefined) {
 export function useSaveSleepSchedule(childUserId: string) {
   const qc = useQueryClient();
   return useMutation({
+    meta: { tellFailure: true },
     mutationFn: (input: Omit<SleepDto, "id">) =>
       apiClient.put<SleepDto>(`/api/v1/parental/children/${childUserId}/sleep-schedule`, input),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["parental", "sleep", childUserId] }),
@@ -429,6 +438,7 @@ export function useBlockSchedules(childUserId: string | undefined) {
 export function useSaveBlockSchedule(childUserId: string) {
   const qc = useQueryClient();
   return useMutation({
+    meta: { tellFailure: true },
     mutationFn: ({ id, ...input }: Omit<BlockDto, "id"> & { id?: string }) =>
       id
         ? apiClient.put<BlockDto>(`/api/v1/parental/children/${childUserId}/block-schedules/${id}`, input)
@@ -440,6 +450,7 @@ export function useSaveBlockSchedule(childUserId: string) {
 export function useDeleteBlockSchedule(childUserId: string) {
   const qc = useQueryClient();
   return useMutation({
+    meta: { tellFailure: true },
     mutationFn: (id: string) =>
       apiClient.del(`/api/v1/parental/children/${childUserId}/block-schedules/${id}`),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["parental", "blocks", childUserId] }),
@@ -486,6 +497,7 @@ export function useDailyUsage(childUserId: string | undefined) {
 export function useSaveBlockedWebsites(childUserId: string) {
   const qc = useQueryClient();
   return useMutation({
+    meta: { tellFailure: true },
     // blockAdultContent omitted = the API keeps the stored switch.
     mutationFn: (body: { domains: string[]; blockAdultContent?: boolean }) =>
       apiClient.put<PolicyDto>(`/api/v1/parental/children/${childUserId}/blocked-websites`, body),

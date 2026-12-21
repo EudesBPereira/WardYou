@@ -37,6 +37,7 @@ export function useMyParentalStatus(enabled = true) {
 export function useRequestExtraTime() {
   const qc = useQueryClient();
   return useMutation({
+    meta: { tellFailure: true },
     mutationFn: (requestedMinutes: number) => {
       const childUserId = useSession.getState().session?.userId;
       return apiClient.post("/api/v1/parental/extra-time/request", { childUserId, requestedMinutes });
@@ -49,6 +50,7 @@ export function useRequestExtraTime() {
  *  guardian decides on their apps screen; server throttles repeats to 5 min). */
 export function useRequestAppAccess() {
   return useMutation({
+    meta: { tellFailure: true },
     mutationFn: ({ packageName, label }: { packageName: string; label?: string }) =>
       apiClient.post("/api/v1/parental/request-app-access", { packageName, label }),
   });

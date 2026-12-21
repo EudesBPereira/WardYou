@@ -102,6 +102,33 @@ export async function getRecentPosition(): Promise<Coords | null> {
   }
 }
 
+/** Center for a new safety zone: the position the phone already has, or a new
+ *  fix within 12 s. null when neither exists — the caller must SAY so; it used
+ *  to fall back to downtown São Paulo and the zone was silently useless. */
+export async function getZoneCenter(): Promise<Coords | null> {
+  const recent = await getRecentPosition();
+  if (recent) return recent;
+  return Promise.race([
+    getPositionSafe(),
+    new Promise<null>((resolve) => setTimeout(() => resolve(null), 12_000)),
+  ]);
+}
+
+/** Address typed by the person → coordinates, by the phone's own geocoder.
+ *  null when nothing matches or the service is unavailable. */
+export async function findAddress(address: string): Promise<Coords | null> {
+  if (Platform.OS === "web") return null;
+  try {
+    const Location = require("expo-location");
+    // The geocoder needs the location permission on Android.
+    if (!(await ensureNativePermission())) return null;
+    const [hit] = await Location.geocodeAsync(address);
+    return hit ? { latitude: hit.latitude, longitude: hit.longitude } : null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Position for an EMERGENCY alert: never throws. `getCurrentPosition` above
  * can, and does — `Location.getCurrentPositionAsync({})` rejects when location

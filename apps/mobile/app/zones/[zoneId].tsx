@@ -7,6 +7,8 @@ import { ScreenContainer, ScreenHeader, Card, Text, Toggle, ListItem, Avatar, Bu
 import { colors } from "@/theme";
 import { useMyFamilies, useFamilyMembers } from "@/features/family/queries";
 import { useZones, useUpdateZone, useDeleteZone, type ZoneDto } from "@/features/zones/queries";
+import { ZoneMap } from "@/features/zones/ZoneMap";
+import { findAddress } from "@/services/location/locationService";
 
 const RADIUS_STEP = 50;
 const RADIUS_MIN = 50;
@@ -22,23 +24,43 @@ export default function ZoneEditScreen() {
   const update = useUpdateZone();
   const del = useDeleteZone();
   const [nameOpen, setNameOpen] = useState(false);
+  /** New center picked on the map or by address, waiting for "save". */
+  const [picked, setPicked] = useState<{ latitude: number; longitude: number } | null>(null);
+  const [addressOpen, setAddressOpen] = useState(false);
+  const [searching, setSearching] = useState(false);
+  const [addressError, setAddressError] = useState<string | null>(null);
 
   const zone = zones.find((z) => z.id === zoneId) as ZoneDto | undefined;
   const members = allMembers.filter((m) => m.familyId === zone?.familyId && m.userId);
 
-  function save(patch: Partial<Pick<ZoneDto, "name" | "radiusMeters" | "notifyOnEntry" | "notifyOnExit" | "memberUserIds">>) {
+  function save(patch: Partial<Pick<ZoneDto, "name" | "latitude" | "longitude" | "radiusMeters" | "notifyOnEntry" | "notifyOnExit" | "memberUserIds">>) {
     if (!zone) return;
-    update.mutate({
+    const input = {
       zoneId: zone.id,
       familyId: zone.familyId,
       name: patch.name ?? zone.name,
-      latitude: zone.latitude,
-      longitude: zone.longitude,
+      latitude: patch.latitude ?? zone.latitude,
+      longitude: patch.longitude ?? zone.longitude,
       radiusMeters: patch.radiusMeters ?? zone.radiusMeters,
       notifyOnEntry: patch.notifyOnEntry ?? zone.notifyOnEntry,
       notifyOnExit: patch.notifyOnExit ?? zone.notifyOnExit,
       memberUserIds: patch.memberUserIds ?? zone.memberUserIds,
-    });
+    };
+    update.mutate(input, { onSuccess: () => patch.latitude != null && setPicked(null) });
+  }
+
+  async function searchAddress(address: string) {
+    if (!address.trim()) return;
+    setSearching(true);
+    setAddressError(null);
+    const hit = await findAddress(address.trim());
+    setSearching(false);
+    if (!hit) {
+      setAddressError(t("zones.edit.addressNotFound"));
+      return;
+    }
+    setPicked({ latitude: hit.latitude, longitude: hit.longitude });
+    setAddressOpen(false);
   }
 
   function toggleMember(userId: string) {
@@ -77,6 +99,37 @@ export default function ZoneEditScreen() {
               <Text variant="title">{zone.name}</Text>
             </View>
             <Ionicons name="create-outline" size={20} color={colors["ink-subtle"]} />
+          </Card>
+
+          {/* Where it is */}
+          <Card className="mt-4">
+            <Text variant="title">{t("zones.edit.location")}</Text>
+            <Text variant="caption" color="muted" className="mb-3 mt-1">
+              {t("zones.edit.mapHint")}
+            </Text>
+            <ZoneMap
+              latitude={picked?.latitude ?? zone.latitude}
+              longitude={picked?.longitude ?? zone.longitude}
+              radiusMeters={zone.radiusMeters}
+              onPick={setPicked}
+            />
+            {picked ? (
+              <View className="mt-3 gap-2">
+                <Button label={t("zones.edit.saveLocation")} icon="checkmark" onPress={() => save(picked)} loading={update.isPending} />
+                <Button label={t("common.cancel")} variant="ghost" onPress={() => setPicked(null)} />
+              </View>
+            ) : (
+              <Button
+                label={t("zones.edit.searchAddress")}
+                variant="secondary"
+                icon="search"
+                className="mt-3"
+                onPress={() => {
+                  setAddressError(null);
+                  setAddressOpen(true);
+                }}
+              />
+            )}
           </Card>
 
           {/* Radius */}
@@ -163,6 +216,17 @@ export default function ZoneEditScreen() {
           setNameOpen(false);
         }}
         onClose={() => setNameOpen(false)}
+      />
+      <InputModal
+        visible={addressOpen}
+        title={t("zones.edit.searchAddress")}
+        placeholder={t("zones.edit.addressPlaceholder")}
+        confirmLabel={t("zones.edit.searchAddress")}
+        autoCapitalize="words"
+        loading={searching}
+        error={addressError}
+        onConfirm={searchAddress}
+        onClose={() => setAddressOpen(false)}
       />
     </ScreenContainer>
   );
