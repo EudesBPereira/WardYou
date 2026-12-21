@@ -440,7 +440,8 @@ check("4 registros simultaneos do mesmo aparelho -> um device", new Set(devs.map
 
 // O mesmo celular com dois registros (reinstalou, ou o app se registrou de novo) nao cobra em dobro.
 {
-  const day = (await api(`/api/v1/parental/children/${child.userId}/usage-summary`, { token: admin.token })).json.usageDate;
+  // `survivor`: a corrida dos admins acima pode ter rebaixado o `admin`.
+  const day = (await api(`/api/v1/parental/children/${child.userId}/usage-summary`, { token: survivor.token })).json.usageDate;
   const before = (await api("/api/v1/parental/my-status", { token: child.token })).json.usedMinutesToday;
   const send = async (deviceName, usedMinutes) => {
     const d = await api("/api/v1/devices", { method: "POST", token: child.token, body: { deviceName, platform: "Android" } });
@@ -450,8 +451,9 @@ check("4 registros simultaneos do mesmo aparelho -> um device", new Set(devs.map
     });
   };
   const sent = [await send("Redmi Dobro", 10), await send("Redmi Dobro", 12), await send("Tablet Dobro", 5)];
-  const sum = (await api(`/api/v1/parental/children/${child.userId}/usage-summary`, { token: admin.token })).json;
-  const rows = sum.items.filter((i) => i.appPackageName === "com.e2e.dobro");
+  const sumRes = await api(`/api/v1/parental/children/${child.userId}/usage-summary`, { token: survivor.token });
+  const rows = (sumRes.json?.items ?? []).filter((i) => i.appPackageName === "com.e2e.dobro");
+  if (!sumRes.json?.items) console.log("usage-summary inesperado:", sumRes.status, JSON.stringify(sumRes.json).slice(0, 300));
   const after = (await api("/api/v1/parental/my-status", { token: child.token })).json.usedMinutesToday;
   check("uso: mesmo celular registrado 2x conta 1x, outro celular soma", rows.length === 1 && rows[0].usedMinutes === 17 && after - before === 17,
     `status=${sent.map((r) => r.status)} linhas=${JSON.stringify(rows)} delta=${after - before}`);
