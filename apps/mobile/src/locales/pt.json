@@ -518,7 +518,9 @@
     "activeTitle": "SOS ativo",
     "activeBody": "Quando estiver em segurança, encerre o alerta.",
     "cancelActive": "Cancelar SOS",
-    "cancelConfirm": "Cancelar o alerta de emergência ativo?",
+    "cancelConfirm": "Encerrar o alerta de emergência? Faça isso só quando estiver em segurança.",
+    "keepActive": "Manter alerta",
+    "endActive": "Encerrar alerta",
     "config": {
       "soundMode": "Modo de alerta sonoro"
     },
@@ -741,6 +743,7 @@
     "taskPendingApproval": "Aguardando aprovação",
     "weekdays": "S,T,Q,Q,S,S,D",
     "weekdaysFull": "Segunda,Terça,Quarta,Quinta,Sexta,Sábado,Domingo",
+    "weekdaysShort": "seg,ter,qua,qui,sex,sáb,dom",
     "pendingNote": "Nota: {{note}}",
     "picker": {
       "hour": "Hora",
@@ -771,6 +774,8 @@
     "a11y": {
       "limitDown": "Diminuir o limite diário",
       "limitUp": "Aumentar o limite diário",
+      "entertainmentDown": "Diminuir o limite de entretenimento",
+      "entertainmentUp": "Aumentar o limite de entretenimento",
       "allowApp": "Liberar {{app}}",
       "removeApp": "Remover {{app}} da lista",
       "removeAppBody": "O app sai da lista e fica bloqueado no celular da criança até você decidir de novo."
@@ -927,16 +932,26 @@
       "title": "Tempo de tela",
       "limit": "Limite diário",
       "enabled": "Controle parental ativo",
-      "enabledBody": "Aplica limites e bloqueios no aparelho."
+      "enabledBody": "Aplica limites e bloqueios no aparelho.",
+      "entertainmentLimit": "Limite de entretenimento",
+      "entertainmentBody": "Jogos, vídeos e redes sociais somados. Ao atingir, esses apps bloqueiam até o dia virar.",
+      "entertainmentNone": "Sem limite"
     },
     "tasks": "Tarefas",
     "tasksAdd": "Nova tarefa",
     "tasksEmpty": "Nenhuma tarefa criada ainda.",
+    "taskRepeat": {
+      "once": "Uma vez",
+      "daily": "Todo dia",
+      "days": "Dias da semana",
+      "pickDay": "Escolha pelo menos um dia."
+    },
     "taskCreate": {
       "title": "Nova tarefa",
       "subtitle": "A criança ganha tempo extra ao concluir.",
       "placeholder": "Título da tarefa",
-      "rewardLabel": "Recompensa"
+      "rewardLabel": "Recompensa",
+      "repeatLabel": "Repetição"
     },
     "addChild": {
       "title": "Como adicionar uma criança",
@@ -1252,7 +1267,19 @@
     "recent": "Enviadas recentemente",
     "noteSubtitle": "Quer contar como foi? (opcional)",
     "notePlaceholder": "Ex.: Terminei o dever de matemática",
-    "send": "Enviar para aprovação"
+    "send": "Enviar para aprovação",
+    "nextDay": "Volta {{day}}",
+    "notDueToday": "Esta tarefa não vale hoje.",
+    "parentNote": "Recado: “{{note}}”"
+  },
+  "taskScore": {
+    "today": "Hoje",
+    "week": "Semana",
+    "streak": "Sequência",
+    "minutes": "+{{n}} min",
+    "days_one": "{{count}} dia",
+    "days_other": "{{count}} dias",
+    "keepStreak": "Conclua uma tarefa hoje para manter a sequência!"
   },
   "language": {
     "pt": "Português",

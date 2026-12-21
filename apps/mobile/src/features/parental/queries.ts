@@ -54,7 +54,25 @@ export interface TaskDto {
    *  de "tarefa recorrente, paga de novo amanha" -- ver isAlreadyCredited em
    *  app/(tabs)/tasks.tsx. */
   isRecurring: boolean;
+  /** Bitmask de dias (bit0 = seg ... bit6 = dom; 127 = todos) -- a MESMA
+   *  convencao de `daysOfWeek` dos horarios. So vale se `isRecurring`; 0 em uma
+   *  recorrente legada significa "todo dia". */
+  recurringDays: number;
   isActive: boolean;
+  /** So em GET /tasks/my (visao da crianca): a tarefa vale hoje (dia local da
+   *  familia)? Ausente em respostas antigas = vale. */
+  isDueToday?: boolean;
+  /** So em /tasks/my: proximo dia (0 = seg ... 6 = dom) em que volta a valer. */
+  nextDueDay?: number | null;
+}
+
+/** Placar: "pontos" = minutos de verdade creditados por tarefas aprovadas. */
+export interface TaskScoreDto {
+  todayMinutes: number;
+  weekMinutes: number;
+  streakDays: number;
+  bestStreakDays: number;
+  doneToday: boolean;
 }
 
 export interface CompletionDto {
@@ -92,7 +110,13 @@ export function usePolicy(childUserId: string | undefined) {
 export function useUpsertPolicy(childUserId: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (input: { dailyScreenTimeLimitMinutes: number; isEnabled: boolean }) =>
+    // `entertainmentDailyLimitMinutes`: omitted = keep the stored value, null =
+    // clear the limit (the server distinguishes the two).
+    mutationFn: (input: {
+      dailyScreenTimeLimitMinutes: number;
+      isEnabled: boolean;
+      entertainmentDailyLimitMinutes?: number | null;
+    }) =>
       apiClient.put<PolicyDto>(`/api/v1/parental/children/${childUserId}/policy`, input),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["parental", "policy", childUserId] }),
   });
@@ -192,7 +216,19 @@ export function useDecideCompletion() {
     mutationFn: ({ completionId, approve }: { completionId: string; approve: boolean }) =>
       apiClient.put(`/api/v1/parental/tasks/completions/${completionId}/${approve ? "approve" : "reject"}`, {}),
     // onSettled: um 409 (outro responsavel ja revisou) tambem tira o item da lista.
-    onSettled: () => qc.invalidateQueries({ queryKey: ["parental", "completions", "pending"] }),
+    onSettled: () => {
+      qc.invalidateQueries({ queryKey: ["parental", "completions", "pending"] });
+      // Aprovar muda o placar da crianca (minutos de hoje/semana e sequencia).
+      qc.invalidateQueries({ queryKey: ["parental", "tasks"] });
+    },
+  });
+}
+
+export function useChildTaskScore(childUserId: string | undefined) {
+  return useQuery({
+    queryKey: ["parental", "tasks", childUserId, "score"],
+    enabled: !!childUserId && !useMocks,
+    queryFn: () => apiClient.get<TaskScoreDto>(`/api/v1/parental/children/${childUserId}/tasks/score`),
   });
 }
 
@@ -207,7 +243,13 @@ export function useChildTasks(childUserId: string | undefined) {
 export function useCreateTask(childUserId: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (input: { title: string; rewardMinutes: number; category?: string }) =>
+    mutationFn: (input: {
+      title: string;
+      rewardMinutes: number;
+      category?: string;
+      isRecurring?: boolean;
+      recurringDays?: number;
+    }) =>
       apiClient.post<TaskDto>(`/api/v1/parental/children/${childUserId}/tasks`, input),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["parental", "tasks", childUserId] }),
   });

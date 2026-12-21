@@ -65,6 +65,57 @@ object AppBlockTimeRules {
     return until > 0L && nowMillis < until
   }
 
+  /**
+   * Packages of the whitelist that a CATEGORY schedule ("bloquear jogos/redes/
+   * video" between two times) blocks right now: those whose category is in the
+   * union of the categories of every window active at `nowMillis`.
+   *
+   * Windows: `[{"s":1080,"e":1260,"d":127,"c":["Games","Video"]}]` (same s/e/d
+   * as hardBlockWindows); categories: `{"com.pkg":"Games"}`. Both shipped by
+   * enforcement.ts. Returns empty on any parse problem - a parsing bug must
+   * never block apps nobody asked to block. Temporary allows are NOT handled
+   * here: the service tests them before reading the whitelist, so a "liberar
+   * por N horas" pierces a category schedule exactly like it pierces a hard
+   * block.
+   */
+  fun categoryBlockedPackages(context: Context, nowMillis: Long = System.currentTimeMillis()): Set<String> {
+    return try {
+      val windows = JSONArray(AppBlockPrefs.categoryWindows(context))
+      if (windows.length() == 0) return emptySet()
+      val cal = Calendar.getInstance().apply { timeInMillis = nowMillis }
+      val nowMinutes = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE)
+      val todayBit = dayBit(cal.get(Calendar.DAY_OF_WEEK))
+      val yesterdayBit = dayBit(Calendar.getInstance().apply { timeInMillis = nowMillis - 24 * 60 * 60 * 1000L }.get(Calendar.DAY_OF_WEEK))
+      val active = HashSet<String>()
+      for (i in 0 until windows.length()) {
+        val w = windows.optJSONObject(i) ?: continue
+        val start = w.optInt("s", -1)
+        val end = w.optInt("e", -1)
+        val days = w.optInt("d", 0)
+        if (start < 0 || end < 0 || start == end) continue
+        val on = if (start < end) {
+          (days and todayBit) != 0 && nowMinutes >= start && nowMinutes < end
+        } else {
+          ((days and todayBit) != 0 && nowMinutes >= start) || ((days and yesterdayBit) != 0 && nowMinutes < end)
+        }
+        if (!on) continue
+        val cats = w.optJSONArray("c") ?: continue
+        for (j in 0 until cats.length()) active.add(cats.optString(j))
+      }
+      if (active.isEmpty()) return emptySet()
+      val byPkg = JSONObject(AppBlockPrefs.packageCategories(context))
+      val out = HashSet<String>()
+      val keys = byPkg.keys()
+      while (keys.hasNext()) {
+        val pkg = keys.next()
+        if (active.contains(byPkg.optString(pkg))) out.add(pkg)
+      }
+      out
+    } catch (e: Exception) {
+      emptySet()
+    }
+  }
+
   /** Packages whose temporary allow is STILL valid at `nowMillis`. */
   fun activeTempAllows(context: Context, nowMillis: Long = System.currentTimeMillis()): Set<String> {
     return try {

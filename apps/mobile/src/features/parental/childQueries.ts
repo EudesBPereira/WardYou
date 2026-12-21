@@ -9,7 +9,7 @@ import { useSession } from "@/stores/session";
 import { getAccessibilityStatus, isUsageAccessEnabled } from "./enforcement";
 import { consumeAdminDisabledFlag } from "@modules/app-block";
 import { getBatteryPercent } from "@/services/location/locationService";
-import type { TaskDto, CompletionDto } from "./queries";
+import type { TaskDto, CompletionDto, TaskScoreDto } from "./queries";
 
 export interface MyParentalStatusDto {
   hasPolicy: boolean;
@@ -57,6 +57,7 @@ export function useRequestAppAccess() {
 export interface MyTasksDto {
   tasks: TaskDto[];
   completions: (CompletionDto & { parentNote: string | null; childTaskId: string })[];
+  score?: TaskScoreDto;
 }
 
 export function useMyTasks(enabled = true) {

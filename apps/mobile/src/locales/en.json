@@ -518,7 +518,9 @@
     "activeTitle": "SOS active",
     "activeBody": "When you're safe, end the alert.",
     "cancelActive": "Cancel SOS",
-    "cancelConfirm": "Cancel the active emergency alert?",
+    "cancelConfirm": "End the emergency alert? Only do this once you are safe.",
+    "keepActive": "Keep alert",
+    "endActive": "End alert",
     "config": {
       "soundMode": "Sound alarm mode"
     },
@@ -741,6 +743,7 @@
     "taskPendingApproval": "Awaiting approval",
     "weekdays": "M,T,W,T,F,S,S",
     "weekdaysFull": "Monday,Tuesday,Wednesday,Thursday,Friday,Saturday,Sunday",
+    "weekdaysShort": "Mon,Tue,Wed,Thu,Fri,Sat,Sun",
     "pendingNote": "Note: {{note}}",
     "picker": {
       "hour": "Hour",
@@ -771,6 +774,8 @@
     "a11y": {
       "limitDown": "Decrease the daily limit",
       "limitUp": "Increase the daily limit",
+      "entertainmentDown": "Decrease the entertainment limit",
+      "entertainmentUp": "Increase the entertainment limit",
       "allowApp": "Allow {{app}}",
       "removeApp": "Remove {{app}} from the list",
       "removeAppBody": "The app leaves the list and stays blocked on the child's phone until you decide again."
@@ -927,16 +932,26 @@
       "title": "Screen time",
       "limit": "Daily limit",
       "enabled": "Parental control on",
-      "enabledBody": "Applies limits and blocks on the device."
+      "enabledBody": "Applies limits and blocks on the device.",
+      "entertainmentLimit": "Entertainment limit",
+      "entertainmentBody": "Games, video and social apps added together. Once reached, those apps stay blocked until the day rolls over.",
+      "entertainmentNone": "No limit"
     },
     "tasks": "Tasks",
     "tasksAdd": "New task",
     "tasksEmpty": "No tasks yet.",
+    "taskRepeat": {
+      "once": "Once",
+      "daily": "Every day",
+      "days": "Days of the week",
+      "pickDay": "Pick at least one day."
+    },
     "taskCreate": {
       "title": "New task",
       "subtitle": "The child earns extra time on completion.",
       "placeholder": "Task title",
-      "rewardLabel": "Reward"
+      "rewardLabel": "Reward",
+      "repeatLabel": "Repeat"
     },
     "addChild": {
       "title": "How to add a child",
@@ -1252,7 +1267,19 @@
     "recent": "Recently submitted",
     "noteSubtitle": "Want to tell them how it went? (optional)",
     "notePlaceholder": "e.g. Finished my math homework",
-    "send": "Send for approval"
+    "send": "Send for approval",
+    "nextDay": "Back on {{day}}",
+    "notDueToday": "This task isn't available today.",
+    "parentNote": "Note: “{{note}}”"
+  },
+  "taskScore": {
+    "today": "Today",
+    "week": "This week",
+    "streak": "Streak",
+    "minutes": "+{{n}} min",
+    "days_one": "{{count}} day",
+    "days_other": "{{count}} days",
+    "keepStreak": "Finish a task today to keep your streak!"
   },
   "language": {
     "pt": "Português",

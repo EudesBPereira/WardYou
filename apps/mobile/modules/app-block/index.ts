@@ -11,6 +11,8 @@ export interface EnforcementState {
   tempAllowsJson?: string;
   pauseUntilMillis?: string;
   blockedWebsites?: string[];
+  categoryWindowsJson?: string;
+  packageCategoriesJson?: string;
 }
 
 export interface UsageItem {
@@ -22,6 +24,11 @@ export interface UsageItem {
 export interface InstalledApp {
   packageName: string;
   label: string;
+  /** ApplicationInfo.category mapped to the app's vocabulary: "Games" | "Social"
+   *  | "Video" (these drive category schedules / the entertainment limit) |
+   *  "Audio" | "Image" | "News" | "Maps" | "Productivity" | "Accessibility" |
+   *  "Other". Absent on an APK built before 2026-12-20. */
+  category?: string;
 }
 
 export type AccessibilityStatus =

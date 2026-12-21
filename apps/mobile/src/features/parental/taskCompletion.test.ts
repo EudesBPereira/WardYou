@@ -12,6 +12,7 @@ function task(overrides: Partial<TaskDto> = {}): TaskDto {
     category: "Household",
     rewardMinutes: 15,
     isRecurring: false,
+    recurringDays: 0,
     isActive: true,
     ...overrides,
   };
@@ -73,4 +74,14 @@ test("recurring, approved YESTERDAY: available again today", () => {
   const now = new Date(2026, 6, 9, 8, 0);
   const approvedYesterday = completion({ status: "Approved", reviewedAt: new Date(2026, 6, 8, 20, 0).toISOString() });
   assert.equal(isTaskAvailable(task({ isRecurring: true }), [approvedYesterday], now), true);
+});
+
+// --- recurring with chosen weekdays ---------------------------------------
+
+test("recurring but NOT due today (server says isDueToday=false): not available", () => {
+  assert.equal(isTaskAvailable(task({ isRecurring: true, recurringDays: 1, isDueToday: false, nextDueDay: 0 }), []), false);
+});
+
+test("recurring and due today: available as usual", () => {
+  assert.equal(isTaskAvailable(task({ isRecurring: true, recurringDays: 127, isDueToday: true }), []), true);
 });

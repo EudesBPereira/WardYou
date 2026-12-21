@@ -1,6 +1,15 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { isWithinWindow, computeEnforcementState, pauseDeadlineMillis, WARDYOU_PACKAGE } from "./enforcementLogic.ts";
+import {
+  isWithinWindow,
+  computeEnforcementState,
+  pauseDeadlineMillis,
+  categoryBlockWindows,
+  packageCategoriesFor,
+  isUncountedPackage,
+  countableUsage,
+  WARDYOU_PACKAGE,
+} from "./enforcementLogic.ts";
 import type { PolicyDto, AppRuleDto, SleepDto, BlockDto } from "./queries.ts";
 
 // --- isWithinWindow ----------------------------------------------------
@@ -84,7 +93,7 @@ test("policy disabled → nothing blocked, WardYou still whitelisted", () => {
     { policy: disabledPolicy, appRules: [], sleepSchedule: null, blockSchedules: [], remainingMinutes: 60 },
     now,
   );
-  assert.deepEqual(result, { enabled: false, blockAll: false, blockedPackages: [], whitelistedPackages: [WARDYOU_PACKAGE] });
+  assert.deepEqual(result, { enabled: false, blockAll: false, blockedPackages: [], whitelistedPackages: [WARDYOU_PACKAGE], windowBlockedPackages: [] });
 });
 
 test("policy enabled, remote pause → blockAll regardless of schedules", () => {
@@ -338,4 +347,177 @@ test("daily limit exhausted also collapses the whitelist (except temp allows)", 
   );
   assert.ok(!result.whitelistedPackages.includes("com.allowed.app"));
   assert.ok(result.whitelistedPackages.includes("com.duolingo"));
+});
+
+// --- category schedules in FIREWALL mode (child model) ---
+
+function categorySchedule(over: Partial<BlockDto> = {}): BlockDto {
+  return {
+    id: "b1",
+    name: "Hora do estudo",
+    isEnabled: true,
+    startTime: "14:00",
+    endTime: "16:00", // `now` (15:00) is inside
+    daysOfWeek: 0b0111_1111,
+    blockAll: false,
+    blockGames: false,
+    blockSocial: false,
+    blockVideo: false,
+    ...over,
+  } as BlockDto;
+}
+
+const firewallPolicy: PolicyDto = { ...disabledPolicy, isEnabled: true };
+const inOneHourIso = new Date(now.getTime() + 60 * 60_000).toISOString();
+
+test("firewall + horario blockGames: jogo LIBERADO sai da whitelist durante o horario", () => {
+  const rules = [
+    appRule({ appPackageName: "com.game", appCategory: "Games", isWhitelisted: true }),
+    appRule({ appPackageName: "com.docs", appCategory: "Productivity", isWhitelisted: true }),
+  ];
+  const r = computeEnforcementState(
+    { policy: firewallPolicy, appRules: rules, sleepSchedule: null, blockSchedules: [categorySchedule({ blockGames: true })], remainingMinutes: 60, firewall: true },
+    now,
+  );
+  assert.ok(!r.whitelistedPackages.includes("com.game"));
+  assert.ok(r.whitelistedPackages.includes("com.docs"));
+  // ...e vai para a lista que o nativo reavalia pelo relogio.
+  assert.deepEqual(r.windowBlockedPackages, ["com.game"]);
+});
+
+test("firewall + horario fora da janela: jogo liberado continua liberado", () => {
+  const rules = [appRule({ appPackageName: "com.game", appCategory: "Games", isWhitelisted: true })];
+  const outside = categorySchedule({ blockGames: true, startTime: "18:00", endTime: "20:00" });
+  const r = computeEnforcementState(
+    { policy: firewallPolicy, appRules: rules, sleepSchedule: null, blockSchedules: [outside], remainingMinutes: 60, firewall: true },
+    now,
+  );
+  assert.ok(r.whitelistedPackages.includes("com.game"));
+  assert.deepEqual(r.windowBlockedPackages, []);
+});
+
+test("firewall + horario blockVideo/blockSocial so atinge a propria categoria", () => {
+  const rules = [
+    appRule({ appPackageName: "com.yt", appCategory: "Video", isWhitelisted: true }),
+    appRule({ appPackageName: "com.ig", appCategory: "Social", isWhitelisted: true }),
+    appRule({ appPackageName: "com.game", appCategory: "Games", isWhitelisted: true }),
+  ];
+  const r = computeEnforcementState(
+    { policy: firewallPolicy, appRules: rules, sleepSchedule: null, blockSchedules: [categorySchedule({ blockVideo: true })], remainingMinutes: 60, firewall: true },
+    now,
+  );
+  assert.ok(!r.whitelistedPackages.includes("com.yt"));
+  assert.ok(r.whitelistedPackages.includes("com.ig"));
+  assert.ok(r.whitelistedPackages.includes("com.game"));
+});
+
+test("liberacao temporaria fura o horario de categoria (decisao: igual a um hard block)", () => {
+  const rules = [appRule({ appPackageName: "com.game", appCategory: "Games", isWhitelisted: false, allowedUntil: inOneHourIso })];
+  const r = computeEnforcementState(
+    { policy: firewallPolicy, appRules: rules, sleepSchedule: null, blockSchedules: [categorySchedule({ blockGames: true })], remainingMinutes: 60, firewall: true },
+    now,
+  );
+  assert.ok(r.whitelistedPackages.includes("com.game"));
+  assert.deepEqual(r.windowBlockedPackages, []);
+});
+
+test("windowBlockedPackages nao inclui app que ja estava fora (nao liberado)", () => {
+  const rules = [appRule({ appPackageName: "com.game", appCategory: "Games", isWhitelisted: false })];
+  const r = computeEnforcementState(
+    { policy: firewallPolicy, appRules: rules, sleepSchedule: null, blockSchedules: [categorySchedule({ blockGames: true })], remainingMinutes: 60, firewall: true },
+    now,
+  );
+  assert.deepEqual(r.windowBlockedPackages, []);
+});
+
+test("categoryBlockWindows / packageCategoriesFor montam o que o nativo avalia", () => {
+  const blocks = [
+    categorySchedule({ blockGames: true, blockVideo: true }),
+    categorySchedule({ id: "b2", blockAll: true, blockGames: true }), // vai por hardBlockWindows
+    categorySchedule({ id: "b3", isEnabled: false, blockGames: true }),
+    categorySchedule({ id: "b4" }), // sem categoria
+  ];
+  assert.deepEqual(categoryBlockWindows(blocks), [{ s: 840, e: 960, d: 127, c: ["Games", "Video"] }]);
+  assert.deepEqual(
+    packageCategoriesFor([
+      appRule({ appPackageName: "a", appCategory: "Games" }),
+      appRule({ appPackageName: "b", appCategory: "Other" }),
+      appRule({ appPackageName: "c", appCategory: "Audio" }),
+    ]),
+    { a: "Games" },
+  );
+});
+
+// --- entertainment daily limit ---
+
+const entPolicy: PolicyDto = { ...firewallPolicy, entertainmentDailyLimitMinutes: 60 };
+const entRules = () => [
+  appRule({ appPackageName: "com.game", appCategory: "Games", isWhitelisted: true }),
+  appRule({ appPackageName: "com.yt", appCategory: "Video", isWhitelisted: true }),
+  appRule({ appPackageName: "com.docs", appCategory: "Productivity", isWhitelisted: true }),
+];
+
+test("limite de entretenimento: soma Games+Video+Social >= limite bloqueia essas categorias", () => {
+  const r = computeEnforcementState(
+    { policy: entPolicy, appRules: entRules(), sleepSchedule: null, blockSchedules: [], remainingMinutes: 60, firewall: true, usageByPackage: { "com.game": 40, "com.yt": 20, "com.docs": 300 } },
+    now,
+  );
+  assert.ok(!r.whitelistedPackages.includes("com.game"));
+  assert.ok(!r.whitelistedPackages.includes("com.yt"));
+  assert.ok(r.whitelistedPackages.includes("com.docs")); // nao e entretenimento
+  assert.deepEqual(r.windowBlockedPackages, []); // e por uso, nao por janela de horario
+});
+
+test("limite de entretenimento: abaixo do limite nada muda; sem limite (null) nunca bloqueia", () => {
+  const under = computeEnforcementState(
+    { policy: entPolicy, appRules: entRules(), sleepSchedule: null, blockSchedules: [], remainingMinutes: 60, firewall: true, usageByPackage: { "com.game": 40, "com.yt": 19 } },
+    now,
+  );
+  assert.ok(under.whitelistedPackages.includes("com.game") && under.whitelistedPackages.includes("com.yt"));
+  const none = computeEnforcementState(
+    { policy: firewallPolicy, appRules: entRules(), sleepSchedule: null, blockSchedules: [], remainingMinutes: 60, firewall: true, usageByPackage: { "com.game": 900 } },
+    now,
+  );
+  assert.ok(none.whitelistedPackages.includes("com.game"));
+});
+
+test("limite de entretenimento: liberacao temporaria fura o limite", () => {
+  const rules = [appRule({ appPackageName: "com.game", appCategory: "Games", isWhitelisted: false, allowedUntil: inOneHourIso })];
+  const r = computeEnforcementState(
+    { policy: entPolicy, appRules: rules, sleepSchedule: null, blockSchedules: [], remainingMinutes: 60, firewall: true, usageByPackage: { "com.game": 500 } },
+    now,
+  );
+  assert.ok(r.whitelistedPackages.includes("com.game"));
+});
+
+test("limite de entretenimento tambem vale no modo blocklist (sem firewall)", () => {
+  const rules = [
+    appRule({ appPackageName: "com.game", appCategory: "Games" }),
+    appRule({ appPackageName: "com.docs", appCategory: "Productivity" }),
+  ];
+  const r = computeEnforcementState(
+    { policy: entPolicy, appRules: rules, sleepSchedule: null, blockSchedules: [], remainingMinutes: 60, usageByPackage: { "com.game": 61 } },
+    now,
+  );
+  assert.deepEqual(r.blockedPackages, ["com.game"]);
+});
+
+// --- tempo de tela: launcher & cia nao contam (bug de campo 2026-12-20) ---
+
+test("launcher, Configuracoes, systemui e WardYou nao contam como tempo de tela", () => {
+  for (const p of ["com.miui.home", "com.android.launcher3", "com.sec.android.app.launcher", "com.google.android.apps.nexuslauncher", "com.android.settings", "com.android.systemui", "android", WARDYOU_PACKAGE]) {
+    assert.equal(isUncountedPackage(p), true, p);
+  }
+  for (const p of ["com.google.android.youtube", "com.miui.calculator", "com.android.chrome", "com.supercell.clashofclans"]) {
+    assert.equal(isUncountedPackage(p), false, p);
+  }
+});
+
+test("caso do campo: 93 min no Redmi (90 launcher + 2 settings + 1 calculadora) viram 1 min", () => {
+  const usage = [
+    { packageName: "com.miui.home", minutes: 90 },
+    { packageName: "com.android.settings", minutes: 2 },
+    { packageName: "com.miui.calculator", minutes: 1 },
+  ];
+  assert.equal(countableUsage(usage).reduce((s, u) => s + u.minutes, 0), 1);
 });

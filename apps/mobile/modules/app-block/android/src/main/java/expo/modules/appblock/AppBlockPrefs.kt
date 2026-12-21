@@ -33,8 +33,12 @@ object AppBlockPrefs {
     tempAllowsJson: String = "{}",
     pauseUntilMillis: String = "0",
     blockedWebsites: List<String> = emptyList(),
+    categoryWindowsJson: String = "[]",
+    packageCategoriesJson: String = "{}",
   ) {
     prefs(context).edit()
+      .putString(KEY_CATEGORY_WINDOWS, categoryWindowsJson)
+      .putString(KEY_PACKAGE_CATEGORIES, packageCategoriesJson)
       .putBoolean(KEY_ENABLED, enabled)
       .putBoolean(KEY_BLOCK_ALL, blockAll)
       .putString(KEY_BLOCKED_PACKAGES, JSONArray(blockedPackages).toString())
@@ -75,8 +79,30 @@ object AppBlockPrefs {
   fun blockedPackages(context: Context): Set<String> =
     toSet(prefs(context).getString(KEY_BLOCKED_PACKAGES, null))
 
-  fun whitelistedPackages(context: Context): Set<String> =
-    toSet(prefs(context).getString(KEY_WHITELISTED_PACKAGES, null))
+  /**
+   * The guardian-allowed apps, MINUS any whose category is blocked by a
+   * category schedule active RIGHT NOW (device clock). Doing the subtraction
+   * here, where the service reads the list, is what lets a "bloquear jogos
+   * 18h-21h" schedule start and end with the RN app closed - and it needs no
+   * change in the AccessibilityService's own predicate. A live temporary allow
+   * still wins: the service checks it before consulting this list.
+   */
+  fun whitelistedPackages(context: Context): Set<String> {
+    val base = toSet(prefs(context).getString(KEY_WHITELISTED_PACKAGES, null))
+    if (base.isEmpty()) return base
+    val blocked = AppBlockTimeRules.categoryBlockedPackages(context)
+    return if (blocked.isEmpty()) base else base - blocked
+  }
+
+  // Category-block schedules + each rule's category (see AppBlockTimeRules).
+  private const val KEY_CATEGORY_WINDOWS = "category_block_windows"
+  private const val KEY_PACKAGE_CATEGORIES = "package_categories"
+
+  fun categoryWindows(context: Context): String =
+    prefs(context).getString(KEY_CATEGORY_WINDOWS, null) ?: "[]"
+
+  fun packageCategories(context: Context): String =
+    prefs(context).getString(KEY_PACKAGE_CATEGORIES, null) ?: "{}"
 
   /** Domains to block inside a recognized browser (see
    *  AppBlockAccessibilityService.checkBlockedWebsite / AppBlockWebsiteRules). */

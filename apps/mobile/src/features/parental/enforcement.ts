@@ -4,9 +4,23 @@ import { storage } from "@/lib/storage";
 import * as AppBlock from "@modules/app-block";
 import { isDisclosureAccepted } from "@/features/disclosure/disclosureStore";
 import type { PolicyDto, AppRuleDto, SleepDto, BlockDto } from "./queries";
-import { computeEnforcementState, pauseDeadlineMillis, WARDYOU_PACKAGE } from "./enforcementLogic";
+import {
+  computeEnforcementState,
+  pauseDeadlineMillis,
+  categoryBlockWindows,
+  packageCategoriesFor,
+  countableUsage,
+  WARDYOU_PACKAGE,
+} from "./enforcementLogic";
 
-export { isWithinWindow, computeEnforcementState, pauseDeadlineMillis, WARDYOU_PACKAGE } from "./enforcementLogic";
+export {
+  isWithinWindow,
+  computeEnforcementState,
+  pauseDeadlineMillis,
+  countableUsage,
+  isUncountedPackage,
+  WARDYOU_PACKAGE,
+} from "./enforcementLogic";
 export type { EnforcementDecision, EnforcementInput } from "./enforcementLogic";
 
 /** "HH:MM" → minutes since midnight (the shape the native side evaluates). */
@@ -16,8 +30,9 @@ function toMinutes(hhmm: string): number {
 }
 
 /** Windows that mean "hard block" (sleep + block-all schedules), for native
- *  re-evaluation while the app is closed. Category-specific schedules stay in
- *  the JS decision — they need the per-app category the native side lacks. */
+ *  re-evaluation while the app is closed. Category-specific schedules ship
+ *  separately (categoryBlockWindows + packageCategoriesFor, enforcementLogic.ts):
+ *  native evaluates those by clock too, against the per-app category map. */
 function hardBlockWindows(
   sleep: SleepDto | null,
   blocks: BlockDto[],
@@ -79,7 +94,9 @@ export async function reportUsage(childUserId: string): Promise<void> {
   try {
     const deviceId = await storage.getItem(`wardyou_push_device_${childUserId}`);
     if (!deviceId) return; // no registered device yet → nothing to attribute usage to
-    const items = AppBlock.getUsageToday()
+    // countableUsage: launcher/Settings/systemui/WardYou are not screen time
+    // (native already skips them; this covers an older APK).
+    const items = countableUsage(AppBlock.getUsageToday())
       .filter((i) => i.packageName !== WARDYOU_PACKAGE && i.minutes > 0)
       .map((i) => ({
         appPackageName: i.packageName,
@@ -128,7 +145,7 @@ export async function syncEnforcement(childUserId: string, remainingMinutes: num
     ]);
     // Per-app usage today, so per-app time budgets enforce.
     const usageByPackage: Record<string, number> = {};
-    for (const u of AppBlock.getUsageToday()) usageByPackage[u.packageName] = u.minutes;
+    for (const u of countableUsage(AppBlock.getUsageToday())) usageByPackage[u.packageName] = u.minutes;
     // Firewall / default-deny is the child model: block everything except what
     // the guardian allowed.
     const state = computeEnforcementState({
@@ -154,7 +171,15 @@ export async function syncEnforcement(childUserId: string, remainingMinutes: num
     // `IsRemotelyPaused` the next time something queries the policy).
     const pauseUntil = pauseDeadlineMillis(policy);
     AppBlock.setEnforcementState({
-      ...state,
+      enabled: state.enabled,
+      blockAll: state.blockAll,
+      blockedPackages: state.blockedPackages,
+      // The windowBlocked apps go back in: native subtracts them by the device
+      // clock while a category schedule is active (and ONLY then), so the
+      // window starts and ends with the app closed.
+      whitelistedPackages: [...state.whitelistedPackages, ...state.windowBlockedPackages],
+      categoryWindowsJson: JSON.stringify(categoryBlockWindows(blockSchedules)),
+      packageCategoriesJson: JSON.stringify(packageCategoriesFor(appRules)),
       hardBlockWindowsJson: JSON.stringify(hardBlockWindows(sleepSchedule, blockSchedules)),
       tempAllowsJson: JSON.stringify(tempAllowDeadlines(appRules)),
       pauseUntilMillis: pauseUntil != null ? String(pauseUntil) : "0",
@@ -169,6 +194,7 @@ export async function syncEnforcement(childUserId: string, remainingMinutes: num
     AppBlock.nativeLog(
       PARENTAL_LOG,
       `syncEnforcement aplicado enabled=${state.enabled} whitelist=${state.whitelistedPackages.length} ` +
+        `janelaCategoria=${state.windowBlockedPackages.length} ` +
         `tempAllows=${Object.keys(tempAllowDeadlines(appRules)).length} remaining=${remainingMinutes}`,
     );
   } catch (e) {
@@ -191,7 +217,13 @@ export async function reportInstalledApps(): Promise<void> {
   // ter sido aceita na versao atual do texto -- Play, GP-22.
   if (!(await isDisclosureAccepted("usageAccess"))) return;
   try {
-    const apps = AppBlock.getInstalledApps().map((a) => ({ packageName: a.packageName, label: a.label }));
+    // `category` comes from ApplicationInfo.category (native); the server only
+    // fills it in rules still "Other", so a guardian's choice is never overwritten.
+    const apps = AppBlock.getInstalledApps().map((a) => ({
+      packageName: a.packageName,
+      label: a.label,
+      category: a.category,
+    }));
     if (apps.length === 0) return;
     await apiClient.post("/api/v1/parental/my-apps", { apps });
   } catch {

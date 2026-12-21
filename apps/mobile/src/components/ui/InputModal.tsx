@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
-import { Keyboard, Modal, Platform, Pressable, TextInput, View, type KeyboardTypeOptions } from "react-native";
+import { Modal, Pressable, ScrollView, TextInput, View, type KeyboardTypeOptions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 import { colors } from "@/theme";
 import { cn } from "@/lib/cn";
+import { useKeyboardHeight } from "@/lib/useKeyboardHeight";
 import { Text } from "./Text";
 import { Button } from "./Button";
 
@@ -64,23 +65,7 @@ export function InputModal({
   // 2026-09-11). KeyboardAvoidingView tambem nao resolve dentro de Modal no
   // Android; medir o teclado e reservar o espaco e o caminho que funciona nas
   // duas plataformas.
-  const [alturaTeclado, setAlturaTeclado] = useState(0);
-  useEffect(() => {
-    if (!visible) return;
-    const aoMostrar = Keyboard.addListener(
-      Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow",
-      (e) => setAlturaTeclado(e.endCoordinates.height),
-    );
-    const aoEsconder = Keyboard.addListener(
-      Platform.OS === "ios" ? "keyboardWillHide" : "keyboardDidHide",
-      () => setAlturaTeclado(0),
-    );
-    return () => {
-      aoMostrar.remove();
-      aoEsconder.remove();
-      setAlturaTeclado(0);
-    };
-  }, [visible]);
+  const alturaTeclado = useKeyboardHeight(visible);
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
@@ -95,6 +80,16 @@ export function InputModal({
           onPress={() => {}}
         >
           <View className="mb-4 h-1 w-10 self-center rounded-full bg-border" />
+          {/* "handled": com o teclado aberto, o 1o toque num botao dispara o
+              botao em vez de so fechar o teclado (campo, 2026-12-20: "Enviar
+              para aprovacao" exigia dois toques). flexGrow 0 mantem a folha
+              colada ao conteudo. */}
+          <ScrollView
+            keyboardShouldPersistTaps="handled"
+            bounces={false}
+            showsVerticalScrollIndicator={false}
+            style={{ flexGrow: 0 }}
+          >
           <Text variant="h2">{title}</Text>
           {subtitle ? (
             <Text variant="body" color="muted" className="mt-1">
@@ -140,6 +135,7 @@ export function InputModal({
             />
             <Button label={t("common.cancel")} variant="ghost" onPress={onClose} disabled={loading} />
           </View>
+          </ScrollView>
         </Pressable>
       </Pressable>
     </Modal>

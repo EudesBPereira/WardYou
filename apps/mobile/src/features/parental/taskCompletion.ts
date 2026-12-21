@@ -24,6 +24,9 @@ export function isTaskAvailable(
   completions: CompletionDto[],
   now: Date = new Date(),
 ): boolean {
+  // Recorrente fora dos dias marcados (so GET /tasks/my informa): nao da pra
+  // concluir hoje. O servidor tambem recusa (409 TaskNotDueToday).
+  if (task.isDueToday === false) return false;
   const forThisTask = completions.filter((c) => c.childTaskId === task.id);
   if (forThisTask.some((c) => c.status === "PendingApproval")) return false;
   const approvedDates = forThisTask

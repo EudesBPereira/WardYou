@@ -518,7 +518,9 @@
     "activeTitle": "SOS actif",
     "activeBody": "Une fois en sécurité, mettez fin à l'alerte.",
     "cancelActive": "Annuler le SOS",
-    "cancelConfirm": "Annuler l'alerte d'urgence active ?",
+    "cancelConfirm": "Mettre fin à l’alerte d’urgence ? Faites-le seulement une fois en sécurité.",
+    "keepActive": "Garder l’alerte",
+    "endActive": "Mettre fin à l’alerte",
     "config": {
       "soundMode": "Mode alarme sonore"
     },
@@ -741,6 +743,7 @@
     "taskPendingApproval": "En attente d'approbation",
     "weekdays": "L,M,M,J,V,S,D",
     "weekdaysFull": "Lundi,Mardi,Mercredi,Jeudi,Vendredi,Samedi,Dimanche",
+    "weekdaysShort": "lun,mar,mer,jeu,ven,sam,dim",
     "pendingNote": "Note : {{note}}",
     "picker": {
       "hour": "Heure",
@@ -771,6 +774,8 @@
     "a11y": {
       "limitDown": "Réduire la limite quotidienne",
       "limitUp": "Augmenter la limite quotidienne",
+      "entertainmentDown": "Réduire la limite de divertissement",
+      "entertainmentUp": "Augmenter la limite de divertissement",
       "allowApp": "Autoriser {{app}}",
       "removeApp": "Retirer {{app}} de la liste",
       "removeAppBody": "L'appli quitte la liste et reste bloquée sur le téléphone de l'enfant jusqu'à ce que vous décidiez à nouveau."
@@ -927,16 +932,26 @@
       "title": "Temps d'écran",
       "limit": "Limite quotidienne",
       "enabled": "Contrôle parental activé",
-      "enabledBody": "Applique limites et blocages sur l'appareil."
+      "enabledBody": "Applique limites et blocages sur l'appareil.",
+      "entertainmentLimit": "Limite de divertissement",
+      "entertainmentBody": "Jeux, vidéos et réseaux sociaux cumulés. Une fois atteinte, ces apps restent bloquées jusqu'à la fin de la journée.",
+      "entertainmentNone": "Aucune limite"
     },
     "tasks": "Tâches",
     "tasksAdd": "Nouvelle tâche",
     "tasksEmpty": "Aucune tâche pour le moment.",
+    "taskRepeat": {
+      "once": "Une fois",
+      "daily": "Tous les jours",
+      "days": "Jours de la semaine",
+      "pickDay": "Choisissez au moins un jour."
+    },
     "taskCreate": {
       "title": "Nouvelle tâche",
       "subtitle": "L'enfant gagne du temps supplémentaire en la terminant.",
       "placeholder": "Titre de la tâche",
-      "rewardLabel": "Récompense"
+      "rewardLabel": "Récompense",
+      "repeatLabel": "Répétition"
     },
     "addChild": {
       "title": "Comment ajouter un enfant",
@@ -1252,7 +1267,19 @@
     "recent": "Envoyées récemment",
     "noteSubtitle": "Tu veux raconter comment ça s'est passé ? (facultatif)",
     "notePlaceholder": "Ex. : J'ai fini mes devoirs de maths",
-    "send": "Envoyer pour approbation"
+    "send": "Envoyer pour approbation",
+    "nextDay": "Revient {{day}}",
+    "notDueToday": "Cette tâche n'est pas disponible aujourd'hui.",
+    "parentNote": "Message : « {{note}} »"
+  },
+  "taskScore": {
+    "today": "Aujourd'hui",
+    "week": "Semaine",
+    "streak": "Série",
+    "minutes": "+{{n}} min",
+    "days_one": "{{count}} jour",
+    "days_other": "{{count}} jours",
+    "keepStreak": "Terminez une tâche aujourd'hui pour garder votre série !"
   },
   "language": {
     "pt": "Português",

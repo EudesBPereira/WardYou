@@ -6,7 +6,7 @@ import { ApiError } from "@/services/api/client";
 import { router, useLocalSearchParams } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { Ionicons } from "@expo/vector-icons";
-import { ScreenContainer, ScreenHeader, Card, Text, Toggle, ListItem, Button, Badge } from "@/components/ui";
+import { ScreenContainer, ScreenHeader, Card, Text, Toggle, ListItem, Button, Badge, DayPicker } from "@/components/ui";
 import { colors } from "@/theme";
 import {
   useChildren,
@@ -15,12 +15,23 @@ import {
   useUpsertPolicy,
   useRemoteAction,
   useChildTasks,
+  useChildTaskScore,
   useCreateTask,
   useDeleteTask,
   usePendingCompletions,
   useDecideCompletion,
 } from "@/features/parental/queries";
 import { TASK_TEMPLATES } from "@/features/parental/taskTemplates";
+import {
+  ALL_DAYS,
+  WEEKDAYS_MON_FRI,
+  daysToIndexes,
+  describeRecurrence,
+  repeatPayload,
+  type RepeatMode,
+} from "@/features/parental/taskRecurrence";
+import { TaskScoreCard } from "@/features/parental/TaskScoreCard";
+import { useKeyboardHeight } from "@/lib/useKeyboardHeight";
 import { PendingRequestsCard } from "@/features/parental/PendingRequestsCard";
 import { protectionKey, PROTECTION_TONE, type ProtectionTone } from "@/features/parental/protectionState";
 import { confirmDelete } from "@/lib/confirmDelete";
@@ -57,6 +68,7 @@ export default function ChildDetailScreen() {
   const deleteChild = useDeleteChildAccount();
   const queryClient = useQueryClient();
   const { data: tasks = [] } = useChildTasks(childUserId);
+  const { data: taskScore } = useChildTaskScore(childUserId);
   const createTask = useCreateTask(childUserId);
   const deleteTask = useDeleteTask(childUserId);
   // Task completions awaiting this guardian's approval, across all their
@@ -70,7 +82,12 @@ export default function ChildDetailScreen() {
   const [taskReward, setTaskReward] = useState(TASK_REWARD_OPTIONS[1]);
   // Modelo pronto escolhido (so para destacar o chip; titulo e minutos seguem editaveis).
   const [templateId, setTemplateId] = useState<string | null>(null);
+  // Repeticao da tarefa: uma vez / todo dia / dias escolhidos (bitmask seg..dom).
+  const [taskRepeat, setTaskRepeat] = useState<RepeatMode>("once");
+  const [taskDays, setTaskDays] = useState(WEEKDAYS_MON_FRI);
   const { height: windowHeight } = useWindowDimensions();
+  // O Modal do Android nao encolhe com o teclado: reserva o espaco dele.
+  const keyboardHeight = useKeyboardHeight(taskOpen);
   const [pausePickerOpen, setPausePickerOpen] = useState(false);
 
   useEffect(() => {
@@ -78,6 +95,8 @@ export default function ChildDetailScreen() {
       setTaskTitle("");
       setTaskReward(TASK_REWARD_OPTIONS[1]);
       setTemplateId(null);
+      setTaskRepeat("once");
+      setTaskDays(WEEKDAYS_MON_FRI);
     }
   }, [taskOpen]);
 
@@ -107,6 +126,18 @@ export default function ChildDetailScreen() {
     });
   }
 
+  // Limite de entretenimento (Jogos + Video + Social somados). null = sem limite;
+  // "-" no menor passo volta para "sem limite", "+" a partir dele comeca em 30 min.
+  function saveEntertainment(next: number | null) {
+    if (!policy) return;
+    upsert.mutate({
+      dailyScreenTimeLimitMinutes: policy.dailyScreenTimeLimitMinutes,
+      isEnabled: policy.isEnabled,
+      entertainmentDailyLimitMinutes: next,
+    });
+  }
+  const entLimit = policy?.entertainmentDailyLimitMinutes ?? null;
+
   // 180 min -> "3 h", 90 -> "1 h 30 min", 45 -> "45 min".
   function formatLimit(min: number): string {
     if (min < 60) return t("parental.minutes", { n: min });
@@ -121,12 +152,30 @@ export default function ChildDetailScreen() {
     setTemplateId(id);
     setTaskTitle(t(`tasks.templates.${id}`));
     setTaskReward(tpl.rewardMinutes);
+    const rec = describeRecurrence({ isRecurring: tpl.recurringDays !== undefined, recurringDays: tpl.recurringDays ?? 0 });
+    setTaskRepeat(rec.mode);
+    if (rec.mode === "days") setTaskDays(rec.days);
   }
 
+  // "Todo dia" / "Seg, qua, sex" para a lista de tarefas.
+  function repeatLabel(task: { isRecurring: boolean; recurringDays: number }): string | null {
+    const rec = describeRecurrence(task);
+    if (rec.mode === "once") return null;
+    if (rec.mode === "daily") return t("parental.taskRepeat.daily");
+    const names = t("parental.weekdaysShort").split(",");
+    return daysToIndexes(rec.days).map((i) => names[i]).join(", ");
+  }
+
+  const repeatInvalid = taskRepeat === "days" && (taskDays & ALL_DAYS) === 0;
+
   async function handleCreateTask() {
-    if (!taskTitle.trim()) return;
+    if (!taskTitle.trim() || repeatInvalid) return;
     try {
-      await createTask.mutateAsync({ title: taskTitle.trim(), rewardMinutes: taskReward });
+      await createTask.mutateAsync({
+        title: taskTitle.trim(),
+        rewardMinutes: taskReward,
+        ...repeatPayload(taskRepeat, taskDays),
+      });
       setTaskOpen(false);
     } catch {
       /* keep modal open */
@@ -288,6 +337,39 @@ export default function ChildDetailScreen() {
 
             <View className="h-px bg-border" />
 
+            {/* Limite de entretenimento (jogos + video + social): aplicado no aparelho. */}
+            <View>
+              <Text variant="title">{t("parental.policy.entertainmentLimit")}</Text>
+              <Text variant="caption" color="muted">
+                {t("parental.policy.entertainmentBody")}
+              </Text>
+              <View className="mt-2 flex-row items-center justify-between">
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={t("parental.a11y.entertainmentDown")}
+                  disabled={upsert.isPending || entLimit == null}
+                  onPress={() => saveEntertainment(entLimit != null && entLimit > STEP ? entLimit - STEP : null)}
+                  className="h-11 w-11 items-center justify-center rounded-2xl bg-surface-alt active:opacity-70"
+                >
+                  <Ionicons name="remove" size={22} color={colors.ink} />
+                </Pressable>
+                <Text variant="h2">
+                  {entLimit == null ? t("parental.policy.entertainmentNone") : formatLimit(entLimit)}
+                </Text>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={t("parental.a11y.entertainmentUp")}
+                  disabled={upsert.isPending}
+                  onPress={() => saveEntertainment(entLimit == null ? 2 * STEP : entLimit + STEP)}
+                  className="h-11 w-11 items-center justify-center rounded-2xl bg-brand-50 active:opacity-70"
+                >
+                  <Ionicons name="add" size={22} color={colors.brand[500]} />
+                </Pressable>
+              </View>
+            </View>
+
+            <View className="h-px bg-border" />
+
             {/* Remote pause/resume (pause optionally timed — auto-lifts) */}
             <View className="flex-row items-center justify-between">
               <View className="flex-1 pr-3">
@@ -354,6 +436,8 @@ export default function ChildDetailScreen() {
             </Pressable>
           </View>
 
+          {taskScore ? <TaskScoreCard score={taskScore} className="mt-3" /> : null}
+
           {tasks.length === 0 ? (
             <Card className="mt-3">
               <Text variant="body" color="muted">
@@ -371,7 +455,9 @@ export default function ChildDetailScreen() {
                       icon="checkbox"
                       iconTone={completion ? "warning" : "safe"}
                       title={task.title}
-                      subtitle={t("parental.taskReward", { n: task.rewardMinutes })}
+                      subtitle={[t("parental.taskReward", { n: task.rewardMinutes }), repeatLabel(task)]
+                        .filter(Boolean)
+                        .join(" · ")}
                       trailing={
                         completion ? (
                           <View className="items-end gap-1.5">
@@ -412,6 +498,11 @@ export default function ChildDetailScreen() {
                         )
                       }
                     />
+                    {completion?.childNote ? (
+                      <Text variant="caption" color="muted" className="-mt-1 mb-3 italic">
+                        {t("parental.pendingNote", { note: completion.childNote })}
+                      </Text>
+                    ) : null}
                   </View>
                 );
               })}
@@ -444,10 +535,11 @@ export default function ChildDetailScreen() {
       <Modal visible={taskOpen} transparent animationType="fade" onRequestClose={() => setTaskOpen(false)}>
         <Pressable
           className="flex-1 items-center justify-center bg-black/40 px-6"
+          style={{ paddingBottom: keyboardHeight }}
           onPress={() => (createTask.isPending ? undefined : setTaskOpen(false))}
         >
           <Pressable className="w-full" onPress={() => {}}>
-            <Card className="gap-3" style={{ maxHeight: windowHeight * 0.88 }}>
+            <Card className="gap-3" style={{ maxHeight: windowHeight * 0.88 - keyboardHeight }}>
              <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 12 }}>
               <Text variant="title">{t("parental.taskCreate.title")}</Text>
               <Text variant="caption" color="muted">
@@ -524,10 +616,47 @@ export default function ChildDetailScreen() {
                 ))}
               </View>
 
+              <Text variant="label" color="muted" className="mt-1">
+                {t("parental.taskCreate.repeatLabel")}
+              </Text>
+              <View className="flex-row flex-wrap gap-2">
+                {(["once", "daily", "days"] as const).map((mode) => (
+                  <Pressable
+                    key={mode}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: taskRepeat === mode }}
+                    disabled={createTask.isPending}
+                    onPress={() => setTaskRepeat(mode)}
+                    className={`rounded-full border px-4 py-2 active:opacity-70 ${
+                      taskRepeat === mode ? "border-brand-500 bg-brand-50" : "border-border bg-surface"
+                    }`}
+                  >
+                    <Text variant="label" color={taskRepeat === mode ? "brand" : "default"}>
+                      {t(`parental.taskRepeat.${mode}`)}
+                    </Text>
+                  </Pressable>
+                ))}
+              </View>
+              {taskRepeat === "days" ? (
+                <>
+                  <DayPicker
+                    value={taskDays}
+                    onChange={setTaskDays}
+                    labels={t("parental.weekdays").split(",")}
+                    disabled={createTask.isPending}
+                  />
+                  {repeatInvalid ? (
+                    <Text variant="caption" color="danger">
+                      {t("parental.taskRepeat.pickDay")}
+                    </Text>
+                  ) : null}
+                </>
+              ) : null}
+
               <Button
                 label={t("parental.tasksAdd")}
                 loading={createTask.isPending}
-                disabled={!taskTitle.trim()}
+                disabled={!taskTitle.trim() || repeatInvalid}
                 onPress={handleCreateTask}
                 className="mt-2"
               />

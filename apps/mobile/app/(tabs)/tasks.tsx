@@ -18,6 +18,7 @@ import { useMyTasks, useCompleteTask } from "@/features/parental/childQueries";
 import { ProfileButton } from "@/components/ProfileButton";
 import type { TaskDto } from "@/features/parental/queries";
 import { isTaskAvailable } from "@/features/parental/taskCompletion";
+import { TaskScoreCard } from "@/features/parental/TaskScoreCard";
 
 const CATEGORY_ICONS: Record<string, keyof typeof Ionicons.glyphMap> = {
   Educational: "book",
@@ -42,7 +43,13 @@ export default function TasksScreen() {
   // voltar exatamente como estava, sem nenhum aviso do porque nada aconteceu.
   useEffect(() => {
     if (complete.isError) {
-      Alert.alert(t("childTasks.title"), (complete.error as Error)?.message || t("common.genericError"));
+      const err = complete.error as (Error & { code?: string }) | null;
+      // Codigo estavel traduzido localmente; o resto cai na mensagem do servidor.
+      const message =
+        err?.code === "TaskNotDueToday"
+          ? t("childTasks.notDueToday")
+          : err?.message || t("common.genericError");
+      Alert.alert(t("childTasks.title"), message);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [complete.isError]);
@@ -74,6 +81,8 @@ export default function TasksScreen() {
 
       {isLoading ? <ActivityIndicator className="mt-8" color={colors.brand[500]} /> : null}
 
+      {data?.score ? <TaskScoreCard score={data.score} className="mt-4" /> : null}
+
       {!isLoading && tasks.length === 0 ? (
         <Card className="mt-4 items-center gap-2 py-10">
           <View className="h-16 w-16 items-center justify-center rounded-full bg-surface-alt">
@@ -88,7 +97,9 @@ export default function TasksScreen() {
 
       {tasks.map((task) => {
         const waiting = pendingTaskIds.has(task.id);
-        const credited = !waiting && !isTaskAvailable(task, completions);
+        const notDue = task.isDueToday === false;
+        const credited = !waiting && !notDue && !isTaskAvailable(task, completions);
+        const dayNames = t("parental.weekdaysFull").split(",");
         return (
           <Card key={task.id} className="mt-4 gap-3">
             <View className="flex-row items-center gap-3">
@@ -114,6 +125,15 @@ export default function TasksScreen() {
                 <Ionicons name="hourglass" size={18} color={colors["ink-muted"]} />
                 <Text variant="caption" color="muted">
                   {t("childTasks.waitingReview")}
+                </Text>
+              </View>
+            ) : notDue ? (
+              <View className="flex-row items-center gap-2 rounded-2xl bg-surface-alt px-3 py-2.5">
+                <Ionicons name="calendar-outline" size={18} color={colors["ink-muted"]} />
+                <Text variant="caption" color="muted">
+                  {task.nextDueDay != null
+                    ? t("childTasks.nextDay", { day: dayNames[task.nextDueDay] ?? "" })
+                    : t("childTasks.notDueToday")}
                 </Text>
               </View>
             ) : credited ? (
@@ -164,6 +184,11 @@ export default function TasksScreen() {
                             ? c.parentNote || t("childTasks.rejected")
                             : t("childTasks.waitingReview")}
                       </Text>
+                      {approved && c.parentNote ? (
+                        <Text variant="caption" color="muted" className="italic">
+                          {t("childTasks.parentNote", { note: c.parentNote })}
+                        </Text>
+                      ) : null}
                     </View>
                   </View>
                 </View>

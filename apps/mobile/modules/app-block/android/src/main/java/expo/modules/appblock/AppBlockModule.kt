@@ -40,6 +40,13 @@ class EnforcementStateRecord(
    *  normalized host strings from the server (see parentalService.ts
    *  normalizeDomain); this side just persists and matches them. */
   @Field var blockedWebsites: List<String> = emptyList(),
+  /** `[{"s":1080,"e":1260,"d":127,"c":["Games","Video"]}]` category-block
+   *  schedule windows ("bloquear jogos das 18h as 21h"), evaluated natively
+   *  against the device clock together with `packageCategoriesJson` - see
+   *  AppBlockTimeRules.categoryBlockedPackages. */
+  @Field var categoryWindowsJson: String = "[]",
+  /** `{"com.pkg": "Games"}` category of each rule, from the guardian's list. */
+  @Field var packageCategoriesJson: String = "{}",
 ) : Record, Serializable
 
 /**
@@ -182,6 +189,8 @@ class AppBlockModule : Module() {
         state.tempAllowsJson,
         state.pauseUntilMillis,
         state.blockedWebsites,
+        state.categoryWindowsJson,
+        state.packageCategoriesJson,
       )
       // Result, not intent: what was ACTUALLY persisted, as the native side will
       // read it. Native Log on purpose -- console.* vanishes in the headless
@@ -192,6 +201,8 @@ class AppBlockModule : Module() {
         "setEnforcementState gravado enabled=${state.enabled} blockAll=${state.blockAll} " +
           "whitelist=${state.whitelistedPackages.size} blocked=${state.blockedPackages.size} " +
           "tempAllows=$tempCount sites=${state.blockedWebsites.size} " +
+          "catWindows=${try { JSONArray(state.categoryWindowsJson).length() } catch (e: Exception) { -1 }} " +
+          "catBloqueadosAgora=${AppBlockTimeRules.categoryBlockedPackages(context).size} " +
           "overlay=${AppBlockOverlay.currentPackage() ?: "-"}",
       )
       // New rules may have just liberated the package whose "blocked" panel is
@@ -602,6 +613,9 @@ class AppBlockModule : Module() {
     Function("openHibernationSettings") {
       val context = appContext.reactContext ?: return@Function Unit
       val pkg = context.packageName
+      // Pagina do proprio app: a guarda das Configuracoes confia ~60s (so a
+      // tela; o dialogo de forcar parada/limpar dados continua barrado).
+      AppBlockAccessibilityService.trustAppInfoShortcut()
       try {
         val intent = Intent(Intent.ACTION_AUTO_REVOKE_PERMISSIONS, android.net.Uri.fromParts("package", pkg, null)).apply {
           addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -621,6 +635,10 @@ class AppBlockModule : Module() {
 
     Function("openAppSettings") {
       val context = appContext.reactContext ?: return@Function Unit
+      // Atalho do proprio app para conceder permissao: a guarda das
+      // Configuracoes deixa a pagina passar por ~60s (o dialogo de forcar
+      // parada/limpar dados continua barrado). Ver AppBlockSettingsGuard.decide.
+      AppBlockAccessibilityService.trustAppInfoShortcut()
       try {
         val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
           data = android.net.Uri.parse("package:${context.packageName}")
@@ -802,6 +820,13 @@ class AppBlockModule : Module() {
     return spaced.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
   }
 
+  private fun categoryOfPackage(pm: android.content.pm.PackageManager, pkg: String): String =
+    try {
+      AppBlockCategories.categoryOf(pm.getApplicationInfo(pkg, 0))
+    } catch (e: Exception) {
+      "Other"
+    }
+
   private fun getInstalledAppsJson(): String {
     val context = appContext.reactContext ?: return "[]"
     val pm = context.packageManager
@@ -818,7 +843,10 @@ class AppBlockModule : Module() {
       val pkg = ri.activityInfo?.packageName ?: continue
       if (pkg == context.packageName) continue
       if (!seen.add(pkg)) continue
-      arr.put(JSONObject().put("packageName", pkg).put("label", resolveLabel(pm, pkg)))
+      arr.put(
+        JSONObject().put("packageName", pkg).put("label", resolveLabel(pm, pkg))
+          .put("category", AppBlockCategories.categoryOf(ri.activityInfo?.applicationInfo)),
+      )
     }
 
     // Keyboards (IMEs) commonly have NO launcher activity of their own — Gboard's
@@ -833,7 +861,10 @@ class AppBlockModule : Module() {
       for (imi in imm?.enabledInputMethodList ?: emptyList()) {
         val pkg = imi.packageName
         if (pkg == context.packageName || !seen.add(pkg)) continue
-        arr.put(JSONObject().put("packageName", pkg).put("label", resolveLabel(pm, pkg)))
+        arr.put(
+          JSONObject().put("packageName", pkg).put("label", resolveLabel(pm, pkg))
+            .put("category", categoryOfPackage(pm, pkg)),
+        )
       }
     } catch (e: Exception) {
       // best-effort — worst case the IME stays missing from the list, same as before
@@ -873,7 +904,12 @@ class AppBlockModule : Module() {
     }
     val pm = context.packageManager
     val arr = JSONArray()
+    // Launcher / WardYou / systemui / Settings are not screen time (see
+    // AppBlockCategories.uncountedPackages): the blocker parks the child on Home,
+    // and that idle time used to eat the daily limit.
+    val uncounted = AppBlockCategories.uncountedPackages(context)
     for ((pkg, ms) in totals) {
+      if (uncounted.contains(pkg)) continue
       val minutes = (ms / 60000L).toInt()
       if (minutes > 0) {
         // Resolve the friendly name HERE, same as getInstalledAppsJson (see

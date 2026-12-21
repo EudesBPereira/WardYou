@@ -26,6 +26,13 @@ export interface EnforcementState {
    *  reliably (unverified on-device), an in-app webview (e.g. a link opened
    *  inside Instagram), or a browser this heuristic fails to recognize. */
   blockedWebsites?: string[];
+  /** `[{s,e,d,c:["Games",...]}]` category-block schedule windows, evaluated
+   *  natively by the device clock (AppBlockTimeRules.categoryBlockedPackages):
+   *  while one is active, the whitelisted apps of those categories are not
+   *  allowed. Absent on an older APK. */
+  categoryWindowsJson?: string;
+  /** `{"com.pkg":"Games"}` category of each rule, for the windows above. */
+  packageCategoriesJson?: string;
 }
 
 export interface UsageItem {
@@ -40,6 +47,11 @@ export interface UsageItem {
 export interface InstalledApp {
   packageName: string;
   label: string;
+  /** ApplicationInfo.category mapped to the app's vocabulary: "Games" | "Social"
+   *  | "Video" (these drive category schedules / the entertainment limit) |
+   *  "Audio" | "Image" | "News" | "Maps" | "Productivity" | "Accessibility" |
+   *  "Other". Absent on an APK built before 2026-12-20. */
+  category?: string;
 }
 
 /**

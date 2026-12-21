@@ -30,7 +30,7 @@ import {
   canDrawOverlays,
   isDeviceAdminActive,
 } from "@modules/app-block";
-import { WARDYOU_PACKAGE } from "@/features/parental/enforcementLogic";
+import { countableUsage } from "@/features/parental/enforcementLogic";
 import { isTaskAvailable } from "@/features/parental/taskCompletion";
 import { storage } from "@/lib/storage";
 import { SHIELD_SETUP_DONE_KEY } from "../../../app/protection-setup";
@@ -95,11 +95,11 @@ export function ChildHome() {
       setOverlayOn(Platform.OS !== "android" || canDrawOverlays());
       setAdminOn(Platform.OS !== "android" || isDeviceAdminActive());
       if (Platform.OS === "android") {
-        // Same filter as reportUsage — WardYou itself doesn't consume the budget.
+        // Same filter as reportUsage — WardYou, the launcher, Settings and
+        // system UI don't consume the budget (time parked on Home after a block
+        // used to count: 90 of 93 min on a real device, 2026-12-20).
         setLocalUsedMinutes(
-          getUsageToday()
-            .filter((u) => u.packageName !== WARDYOU_PACKAGE)
-            .reduce((sum, u) => sum + u.minutes, 0),
+          countableUsage(getUsageToday()).reduce((sum, u) => sum + u.minutes, 0),
         );
       }
       if (userId) {
@@ -398,6 +398,14 @@ export function ChildHome() {
               ))}
             </View>
             {requestExtra.isPending ? <ActivityIndicator className="mt-3" color={colors.brand[500]} /> : null}
+            {/* Fechar tambem: tocar fora (fundo) e o botao voltar ja fecham. */}
+            <Button
+              label={t("common.cancel")}
+              variant="ghost"
+              className="mt-3"
+              disabled={requestExtra.isPending}
+              onPress={() => setAskOpen(false)}
+            />
           </Pressable>
         </Pressable>
       </Modal>
