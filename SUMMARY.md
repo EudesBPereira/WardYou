@@ -15,6 +15,41 @@
 > **Todo o código acionável foi entregue** — o que resta é validação em aparelho (usuário) + ações externas
 > (Google OAuth público, LGPD, pagamentos, Play Store) — ver seções abaixo.
 
+## 🆕 2026-12-21 (3ª parte) — todos os modos testados; inventário em `docs/RECURSOS.md`
+
+**Lista completa de recursos com a marca de teste de cada um: [docs/RECURSOS.md](docs/RECURSOS.md)**
+(149 recursos: 52 em aparelho real, 81 no emulador, 14 só em teste automático, 2 não testados).
+Commits `7f6a48f`..`9b9029c` (branch `qa-environment`). Último APK nos dois telefones e no emulador.
+
+Testes: app 241/241, API 224/224, typecheck limpo; e2e no QA: crianças 87/87, lançamento 69/69,
+trajetos 18/18, antifurto 37/37, aprovação 9/9, modos 95/95.
+
+**Defeitos achados e corrigidos nesta parte (todos verificados):**
+- `091d68a` **tempo da criança contado em dobro**: o app esquecia o próprio registro de aparelho em
+  qualquer falha do `PUT /devices/push-token` (uma abertura sem internet bastava) e criava outro; o
+  servidor somava os dois e a criança era bloqueada antes da hora. Agora só esquece com 403/404, e o
+  servidor conta cada celular uma vez (`usagePerPhone`, mesmo nome + plataforma, vale o maior relatório).
+- `a6a6328` item "O Android pode pausar o WardYou" **impossível de resolver**: com acessibilidade ligada ou
+  administrador do dispositivo o próprio Android isenta o app e a chave fica cinza
+  (`HibernationPolicy.ExemptServicesLiveData`, igual do Android 12 ao 16). Isenção de bateria NÃO conta.
+- `3315564` app abria em branco sem internet (agora: último perfil, `lastProfile.ts`; telas vazias com
+  `useEmptyText` dizem que não carregaram) · trava do app aparece em telefone só com PIN.
+- `2ab2e45` pausar agia só no próximo ciclo; diálogos do sistema (compartilhar, escolher foto, senhas,
+  portal de Wi-Fi) eram bloqueados e contados — lista em 3 lugares: `AppBlockCategories.kt`,
+  `enforcementLogic.ts`, `apps/api/src/lib/usageCounting.ts`.
+- `e0d6d3b` painel de bloqueio, avisos fixos e sirene no idioma do app (`AppBlockLang.kt`).
+- `cd7c6da`/`ef1d25c` convites: motivo certo, não se perdem sem rede, idoso e criança vão para a própria tela.
+- `c8b676e` sair da família e remover membro; o celular da criança é liberado na hora.
+- `9b9029c` botão "Desbloquear" da trava do app centralizado.
+- `fa4ff6e` limpeza de contas e2e do QA (352 removidas).
+
+**Não testado:** cancelar o alarme nos 5 s com PIN (a tela trava 2 s após o arranque, sobram ~2,5 s);
+antifurto 30 min com tela apagada + bateria; login Google (escondido); e-mail de troca de senha (QA sem
+ACS); iPhone. Limites conhecidos: ver `docs/RECURSOS.md`.
+
+**Decisão registrada:** a lista de remédios do idoso NÃO fica em cache offline (sem saber o que já foi
+tomado, o app poderia mandar repetir uma dose).
+
 ## 🆕 2026-12-21 — bateria da criança, 2ª parte: filtro adulto, teclado, guarda de Configurações
 
 Mesmos aparelhos e contas da rodada de 2026-12-20. Commits `2f73eb1`..`22bbdf1` (branch `qa-environment`).

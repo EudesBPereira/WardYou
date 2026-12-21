@@ -1,0 +1,351 @@
+# WardYou: recursos e testes
+
+Situação em 2026-12-21. Lista de tudo o que o sistema faz, com a marca do que foi testado e como.
+
+O app Android está pronto para o teste fechado da Play: todos os modos (criança, responsável, idoso,
+viajante e dois adultos com consentimento) foram exercitados de ponta a ponta, e os defeitos achados
+foram corrigidos. O que impede o lançamento está fora do código: produção, empresa, textos legais, conta
+na Play, DNS e e-mail.
+
+## Como ler as marcas
+
+| Marca | Significa |
+| --- | --- |
+| Aparelho real | Testado num dos dois telefones de QA: Redmi Note 10 (Android 12, criança) ou o Android 14 do responsável |
+| Emulador | Testado no emulador Android 14, com telas e toques reais, sem telefone físico |
+| Teste automático | Coberto pelos testes de ponta a ponta contra o servidor de QA ou por testes unitários, sem tela |
+| Não testado | Existe no código e não foi exercitado |
+
+Baterias automáticas, todas passando no QA em 2026-12-21: crianças 87/87, lançamento 69/69, trajetos
+18/18, antifurto 37/37, aprovação em tempo real 9/9, modos 95/95. Testes unitários: app 241/241, servidor 224/224.
+
+## Resumo
+
+| Área | Recursos | Aparelho real | Emulador | Só automático | Não testado |
+| --- | --- | --- | --- | --- | --- |
+| Conta e acesso | 9 | 2 | 5 | 1 | 1 |
+| Família | 10 | 2 | 8 | 0 | 0 |
+| Mapa e localização | 6 | 3 | 3 | 0 | 0 |
+| Zonas de segurança | 5 | 1 | 4 | 0 | 0 |
+| SOS | 8 | 3 | 5 | 0 | 0 |
+| Antifurto (Modo Guarda) | 10 | 5 | 3 | 1 | 1 |
+| Sinal Alto | 5 | 1 | 4 | 0 | 0 |
+| Criança: configuração do aparelho | 8 | 4 | 4 | 0 | 0 |
+| Criança: regras e bloqueios | 16 | 15 | 1 | 0 | 0 |
+| Criança: pedidos, tempo extra e tarefas | 9 | 7 | 2 | 0 | 0 |
+| Painel do responsável | 7 | 3 | 3 | 1 | 0 |
+| Modo idoso | 9 | 0 | 9 | 0 | 0 |
+| Modo viajante | 10 | 0 | 9 | 1 | 0 |
+| Dois adultos e consentimento | 5 | 0 | 4 | 1 | 0 |
+| Privacidade e LGPD | 8 | 0 | 5 | 3 | 0 |
+| Notificações, ajustes e idiomas | 8 | 2 | 6 | 0 | 0 |
+| Sem internet | 4 | 1 | 3 | 0 | 0 |
+| Diagnóstico de proteção | 6 | 3 | 3 | 0 | 0 |
+| Servidor e operação | 6 | 0 | 0 | 6 | 0 |
+| **Total** | **149** | **52** | **81** | **14** | **2** |
+
+## Conta e acesso
+
+| Recurso | O que faz | Marca | Evidência |
+| --- | --- | --- | --- |
+| Cadastro | Nome, e-mail, senha, ano de nascimento e aceite dos Termos; a idade define o caminho (criança, adulto, idoso) | Emulador | Cadastro de criança (2016), idoso e viajante pela tela |
+| Login e saída | E-mail e senha; sair pede o PIN quando o Modo Guarda está armado | Aparelho real | Telefones de QA; saída com PIN no emulador |
+| Escolha do tipo de aparelho | "Este aparelho é de uma criança", "de um idoso" ou "Sou viajante" leva à tela certa | Emulador | Os três caminhos percorridos |
+| Esqueci a senha | Pede o e-mail; sem internet mostra erro em vez de dizer que enviou | Emulador | Tela e erro sem rede. O e-mail não sai: o QA não tem serviço de e-mail |
+| Trava do app | Pede digital, rosto ou PIN do telefone ao abrir; ligada por padrão; aparece também em telefone só com PIN | Emulador | Abre com PIN; desligar pede o PIN |
+| Aceite de Termos registrado no servidor | Guarda a versão aceita e a divulgação de permissões | Teste automático | Bateria de lançamento |
+| Login com Google | Botão escondido até o consentimento do Google ser publicado | Não testado | Decisão de lançamento (D14) |
+| Renovação de sessão | Token vence e renova sozinho; tempo real reconecta com o token novo | Aparelho real | Uso contínuo de horas nos telefones |
+| Exclusão de conta | O próprio adulto ou o responsável pela criança apaga a conta e os dados | Emulador | Criança apagada pelo responsável: aparelho liberado por push com o app em segundo plano |
+
+## Família
+
+| Recurso | O que faz | Marca | Evidência |
+| --- | --- | --- | --- |
+| Criar família e código de convite | Gera código e link `wardyou://join/...` | Emulador | Criado pela tela |
+| Entrar por código ou link | O link abre o cadastro se a pessoa não tem conta; quem já é membro recebe o aviso certo; idoso e criança vão para a própria tela | Emulador | Os três casos |
+| Pedido de entrada ao vivo | O pedido aparece para o administrador sem recarregar | Emulador | Tempo real |
+| Aprovar com papel | Responsável, membro, criança ou idoso; criança exige consentimento parental e PIN | Aparelho real | Crianca QA aprovada; recusa sem consentimento (400) |
+| Aviso de transparência à criança | Tela "O que seu responsável consegue ver e não consegue" ao ser aprovada | Aparelho real | Redmi e emulador |
+| Remover membro | Administrador remove; pede PIN | Emulador | Pela tela |
+| Sair da família | Adulto sai sem aprovação, com PIN; os administradores são avisados | Emulador | Pela tela: saiu na hora e voltou à escolha de modo; aviso coberto pela bateria de modos |
+| Celular da criança liberado ao sair | Removida da família ou com a conta apagada, o celular deixa de bloquear na hora | Emulador | Liberado em menos de 1 s com o app em segundo plano; Chrome abre |
+| Convidar o outro responsável | Cartão na aba Família quando há criança e um só responsável | Emulador | Cartão visto |
+| Primeiros passos | Guia de 3 passos na home do responsável | Emulador | Visto e conferido |
+
+## Mapa e localização
+
+| Recurso | O que faz | Marca | Evidência |
+| --- | --- | --- | --- |
+| Mapa da família | Posição, bateria e "visto há" de cada membro que compartilha | Aparelho real | Responsável viu a criança no mesmo segundo |
+| Localização em segundo plano | Envia a posição a cada 12 min com o app fechado | Aparelho real | Redmi: primeiro envio com processo frio e outro 15 min depois |
+| Online e offline | Selo verde enquanto o último sinal tem menos de 15 min | Aparelho real | Telefones de QA |
+| Ocultar quem não compartilha | Sem consentimento, a posição não sai do servidor | Emulador | Adulto sem consentimento aparece sem posição |
+| Mapa em tela cheia | Abre o mapa grande com os membros | Emulador | Visto |
+| Bateria junto da posição | Bateria segue a mesma regra da localização | Emulador | Recusa respeitada no servidor |
+
+## Zonas de segurança
+
+| Recurso | O que faz | Marca | Evidência |
+| --- | --- | --- | --- |
+| Criar zona | Na posição atual, com círculo no mapa e raio ajustável | Emulador | Criada e salva |
+| Mover o centro | Toque no mapa ou busca de endereço | Emulador | Os dois caminhos |
+| Aviso de chegada e saída | Push para a família ao entrar e sair, com o app fechado | Emulador | Entrada e saída simuladas; servidor registrou na hora |
+| Cerca armada no aparelho | O celular passa a vigiar a zona logo após ela ser criada | Aparelho real | Redmi armou 1 s após criar |
+| Erro visível | Alterar sem internet mostra "Não deu certo" | Emulador | Testado |
+
+## SOS
+
+| Recurso | O que faz | Marca | Evidência |
+| --- | --- | --- | --- |
+| Segurar para SOS | 4 s segurando envia posição, bateria e aviso à família | Aparelho real | Redmi: chegou ao responsável |
+| SOS sem GPS | Envia sem posição e completa quando a posição chega | Emulador | Posição anexada cerca de 50 s depois |
+| "Estou indo" | Quem recebe avisa que viu; quem pediu recebe push | Aparelho real | Push "Alguém viu seu SOS" |
+| Encerrar alerta | Quem pediu encerra; a família encerra um alerta já atendido, com confirmação | Aparelho real | Criança encerrou; cuidador encerrou o do idoso |
+| Números de emergência | 190, 192 e 193 na tela de SOS | Emulador | Visíveis também sem internet |
+| SOS sem internet | Diz que falhou e orienta ligar para a emergência | Emulador | Testado |
+| SOS do companheiro de viagem | Quem não é da família, mas está no trajeto, recebe e atende | Emulador | Push, cartão e "Estou indo" |
+| Card do SOS recebido | Endereço, tempo e ações na home de quem recebe | Emulador | Visto pelo cuidador |
+
+## Antifurto (Modo Guarda)
+
+| Recurso | O que faz | Marca | Evidência |
+| --- | --- | --- | --- |
+| Detecção de arranque | Acelerômetro com confirmação de picos | Aparelho real | 2026-12-07, Android 14 do responsável, aprovado pelo fundador |
+| SOS automático | O próprio serviço avisa a família, sem abrir o app | Aparelho real | SOS em 66 ms; no emulador em menos de 1 s |
+| Trava da tela | Via administrador do dispositivo | Aparelho real | 1,9 s no telefone; 2,2 s no emulador |
+| Sirene após 5 s | Volume de alarme no máximo, ignora "Não perturbe" | Aparelho real | 15/15 com som no telefone |
+| Desligar só com o dono | PIN ou digital do telefone; PIN errado não cala | Emulador | Testado, volume do dono restaurado |
+| Desarmar e sair pedem PIN | Ninguém desarma o Modo Guarda sem autenticar | Emulador | Testado |
+| Testar sirene | 3 s em volume baixo | Aparelho real | Redmi |
+| Posição durante o furto | Envia a cada 20 s à família | Emulador | Recebida pelo companheiro |
+| SOS sem rede | Tenta por 30 min e envia quando a rede volta | Teste automático | Bateria do antifurto; a falha original foi medida no telefone em 2026-12-07 |
+| Cancelar nos 5 s ("Alarme falso") | O dono desbloqueia e cancela antes da sirene | Não testado | A tela trava 2 s após o arranque; sobram cerca de 2,5 s, curtos demais para o emulador. Sem PIN no telefone, o botão desliga direto (testado) |
+
+## Sinal Alto (tocar o telefone)
+
+| Recurso | O que faz | Marca | Evidência |
+| --- | --- | --- | --- |
+| Tocar o telefone | Toca 30 s em volume de alarme, mesmo no silencioso | Aparelho real | Redmi tocou 1,6 s após o pedido |
+| Consentimento | Só toca se a pessoa permitiu | Emulador | Recusado sem consentimento (403) |
+| Tela apagada | Toca e mostra aviso de tela cheia | Emulador | Menos de 1 s |
+| "Estou bem" | Pela notificação ou pela tela cheia; avisa quem chamou | Emulador | Chegou ao servidor |
+| Limite de uso | 60 s entre toques e no máximo 5 em 10 min | Emulador | Testado |
+
+## Criança: configuração do aparelho
+
+| Recurso | O que faz | Marca | Evidência |
+| --- | --- | --- | --- |
+| Assistente de configuração | Uma permissão por tela, com "2 de 7" e detecção ao voltar dos Ajustes | Emulador | Percorrido até a revisão final |
+| Acessibilidade | Liga a proteção que enxerga o app aberto | Aparelho real | Redmi |
+| Acesso de uso | Lê o tempo de cada app | Aparelho real | Redmi |
+| Administrador do dispositivo | Impede desinstalar escondido | Emulador | Ativado pelo assistente |
+| Pausa do Android (hibernação) | Pede desligar "Pausar atividade do app"; some quando o sistema já isenta o app | Emulador | Passo abre a tela certa; corrigido hoje |
+| Proteção do MIUI | Início automático e economia de bateria da Xiaomi | Aparelho real | Atalhos abrem a Segurança do MIUI |
+| Divulgação antes das permissões | Explica o que será usado antes de cada pedido | Emulador | Vista no assistente |
+| Lista de apps | O celular envia os apps instalados; o pai vê nome e categoria | Aparelho real | Redmi: 46 apps, os mesmos da tela inicial |
+
+## Criança: regras e bloqueios
+
+| Recurso | O que faz | Marca | Evidência |
+| --- | --- | --- | --- |
+| Bloqueio por padrão | App não liberado abre o painel de bloqueio | Aparelho real | Redmi |
+| Liberar e bloquear app | O pai decide app por app | Aparelho real | Redmi, efeito em cerca de 1 s |
+| Liberar por 1 hora | Libera por tempo; ao cancelar, o app fecha | Aparelho real | Fechou em 4 s |
+| Limite diário total | Ao acabar, painel "Tempo de hoje acabou" | Emulador | Testado com pedido de 30 min |
+| Limite por app | Fecha o app no meio do uso quando acaba | Aparelho real | YouTube fechou em cerca de 16 s |
+| Limite de entretenimento | Soma jogos, vídeo e redes sociais | Aparelho real | YouTube fechou ao acabar e ao baixar o limite |
+| Categorias de app | Jogos, vídeo, social, comunicação, navegador | Aparelho real | WhatsApp e Instagram em Social; Mensagens e Gmail em Comunicação |
+| Horário de dormir | Bloqueia tudo no horário | Aparelho real | Começou 8 s após o horário, com YouTube aberto |
+| Horários nomeados | "Escola", por categoria ou bloqueio total | Aparelho real | Só vídeo bloqueado; Chrome livre |
+| Pausar agora | Tudo para na hora, menos o WardYou | Aparelho real | App aberto fechou em 1,5 s; retomar em 1 s |
+| Sites bloqueados | O pai digita o domínio; o Chrome bloqueia | Aparelho real | `example.com` nos dois sentidos |
+| Filtro de conteúdo adulto | Um botão; 952 mil domínios e buscas digitadas | Aparelho real | Domínios e "videos porno" bloqueados; busca comum livre |
+| Guarda dos Ajustes | Bloqueia desligar a acessibilidade, forçar parada e limpar dados | Aparelho real | Forçar parada recusado; serviço intacto |
+| Teclado e diálogos do sistema | Teclado, compartilhar e escolher foto nunca são bloqueados nem contados | Aparelho real | Teclado digita; compartilhar não bloqueia (parcial: o pacote separado do Android 14 não foi exercitado) |
+| Funciona sem internet | Regras guardadas no aparelho | Aparelho real | Bloqueio com Wi-Fi e dados desligados |
+| Painel no idioma do app | Painel, avisos e sirene seguem o idioma escolhido | Aparelho real | Português e espanhol |
+
+## Criança: pedidos, tempo extra e tarefas
+
+| Recurso | O que faz | Marca | Evidência |
+| --- | --- | --- | --- |
+| Pedir liberação de app | Botão no painel; chega ao pai mesmo com o app fechado | Aparelho real | Chegou ao responsável em cerca de 1 s |
+| Pedir mais tempo | 15, 30 ou 60 min; com botão Cancelar | Aparelho real | Pedido, aprovação e crédito ao vivo |
+| Aprovar ou recusar | Pela notificação ou pela tela do pai | Aparelho real | Aprovação na tela do responsável |
+| Tempo extra aumenta o entretenimento | O extra também vale para o limite de jogos e vídeo | Aparelho real | +30 min reabriu o YouTube |
+| Tarefas | O pai cria; a criança conclui com nota; o pai aprova e o tempo entra | Aparelho real | Criar, concluir e aprovar (+10 e +15 min) |
+| Tarefas recorrentes | Todo dia ou em dias da semana | Emulador | Criada pela tela, vista no Redmi |
+| Pontos e sequência | Pontos = minutos ganhos; sequência de dias | Aparelho real | +30 pontos, sequência de 2 dias |
+| Nota do pai | A criança vê o comentário da tarefa aprovada | Aparelho real | "Muito bem!" |
+| Modelos de tarefa | 8 sugestões prontas | Emulador | Visto |
+
+## Painel do responsável
+
+| Recurso | O que faz | Marca | Evidência |
+| --- | --- | --- | --- |
+| Uso de hoje por app | Tempo de cada app no dia | Aparelho real | 17 min de YouTube chegaram ao pai |
+| Gráfico da semana | Total por dia e apps mais usados | Emulador | Tela "Uso" |
+| Contagem certa | Tela inicial, Ajustes e o próprio WardYou não contam; o mesmo celular não conta em dobro | Aparelho real | Corrigido em 2026-12-20 e hoje |
+| Aviso de app novo | Push quando a criança instala um app | Emulador | Chegou no ciclo seguinte de 12 min |
+| App desinstalado sai da lista | Se não tem regra do pai | Teste automático | Bateria de lançamento; no Redmi só por simulação |
+| Proteção desligada | Push quando a proteção da criança cai | Aparelho real | Recebido |
+| Tela da criança | Limite, pausa, apps, horários, uso, sites, tarefas | Emulador | Todas abertas com dados reais do Redmi |
+
+## Modo idoso
+
+| Recurso | O que faz | Marca | Evidência |
+| --- | --- | --- | --- |
+| Cadastro e entrada | "Este aparelho é de um idoso", código, liberação automática após aprovação | Emulador | Percorrido |
+| Consentimento do idoso | Localização e saúde começam desligadas; o idoso decide | Emulador | Tela vista |
+| Home simples | Remédios, "Preciso de ajuda", SOS | Emulador | Vista |
+| Remédios do cuidador | O cuidador cadastra horários; aparecem ao vivo | Emulador | Testado |
+| "Tomei" | Marca a dose; dose depois do horário não aparece atrasada | Emulador | Testado |
+| Lembrete de remédio | Push no minuto certo, uma vez só, com o app fechado | Emulador | 12:51 em ponto; auditoria do servidor |
+| Dose atrasada | Faixa vermelha | Emulador | Vista |
+| "Estou bem hoje" | Check-in diário; lembrete uma vez por idoso | Emulador | Testado |
+| SOS do idoso | Mesmo SOS, com posição quando o GPS volta | Emulador | Testado |
+
+## Modo viajante
+
+| Recurso | O que faz | Marca | Evidência |
+| --- | --- | --- | --- |
+| Cadastro "Sou viajante" | Home própria com trajetos | Emulador | Percorrido |
+| Criar trajeto | Agora ou agendado; o agendado só compartilha na hora | Emulador | Testado |
+| Rastreamento rápido | Compartilha por um tempo definido | Emulador | Testado |
+| Convite por link ou código | Quem não é da família entra no trajeto | Emulador | Push "entrou no trajeto" |
+| Consentimento do companheiro | Escolhe o que compartilhar; recusa de bateria respeitada | Emulador | Conferido no servidor |
+| Mapa do trajeto | Posição e bateria dos participantes | Emulador | Visto |
+| SOS no trajeto | Chega aos companheiros, que podem dizer "Estou indo" | Emulador | Testado |
+| Sair do trajeto | Para de compartilhar na hora | Emulador | Testado |
+| Encerrar trajeto | O organizador encerra para todos | Emulador | Testado |
+| Retomar após reiniciar | Push silencioso religa o envio de posição | Teste automático | Bateria de trajetos |
+
+## Dois adultos e consentimento
+
+| Recurso | O que faz | Marca | Evidência |
+| --- | --- | --- | --- |
+| Adulto decide a própria localização | Cada adulto liga e desliga o que compartilha | Emulador | Ligar mostra em segundos; desligar esconde na hora |
+| Pedido e aceite mútuo | Um adulto pede, o outro aceita | Emulador | Testado com duas contas |
+| Ninguém decide por outro adulto | Responsável não concede por outro adulto | Teste automático | 403 `ADULT_OWN_CONSENT_REQUIRED` |
+| Texto honesto | "Fulano não está compartilhando a localização com você" | Emulador | Visto |
+| Aprovação como responsável | Segundo adulto aprovado pela tela | Emulador | Testado |
+
+## Privacidade e LGPD
+
+| Recurso | O que faz | Marca | Evidência |
+| --- | --- | --- | --- |
+| Tela de consentimentos | Liga e desliga cada tipo | Emulador | Aberta e usada |
+| Exportar meus dados | Arquivo com tudo o que o servidor guarda | Emulador | Arquivo gerado |
+| Revogar tudo | Um botão revoga todos os consentimentos | Teste automático | Bateria de lançamento |
+| Apagar conta | Apaga de verdade, inclusive no servidor | Emulador | Criança apagada pelo responsável |
+| Retenção | Localização 30 dias, uso 90 dias, auditoria 12 meses | Teste automático | 7/7 em 2026-12-11, local; não repetido hoje |
+| Auditoria | Ações sensíveis gravadas | Teste automático | Lembretes e SOS conferidos na tabela |
+| Aviso de transparência | A criança vê o que é e não é visto | Emulador | Visto |
+| Divulgação em destaque | Antes de acessibilidade, uso e localização em segundo plano | Emulador | Vista; aceite gravado no servidor |
+
+## Notificações, ajustes e idiomas
+
+| Recurso | O que faz | Marca | Evidência |
+| --- | --- | --- | --- |
+| Push | SOS, pedidos, tarefas, zonas, remédios, app novo | Aparelho real | Recebidos nos telefones |
+| Tocar no aviso abre a tela certa | Cada push leva onde se resolve | Emulador | Testado |
+| Tempo real | Listas e mapa atualizam sem recarregar | Aparelho real | Pedidos e aprovações ao vivo |
+| Perfil e foto | Nome e avatar | Emulador | Tela aberta |
+| Ajustes | Notificações, privacidade, ajuda, reportar problema, compartilhar, versão | Emulador | Telas abertas |
+| Quatro idiomas | Português, inglês, espanhol e francês | Emulador | Telas em português e inglês; os 4 em 2026-12-11 |
+| Criança não sai da conta sozinha | "Para sair da conta, peça ao seu responsável" | Emulador | Visto hoje |
+| Recursos premium escondidos | Nada cobrado no lançamento | Emulador | Nenhum aviso de pagamento |
+
+## Sem internet
+
+| Recurso | O que faz | Marca | Evidência |
+| --- | --- | --- | --- |
+| Abrir sem internet | Mostra o último perfil conhecido e a faixa "Não foi possível carregar" | Emulador | Adulto, idoso, viajante e criança |
+| Telas vazias honestas | Sem dados, dizem que não carregou em vez de "nenhum item" | Emulador | Listas conferidas |
+| Bloqueios sem internet | Regras da criança valem offline | Aparelho real | Redmi com Wi-Fi e dados desligados |
+| Volta sozinho | Ao voltar a rede, tudo recarrega | Emulador | Testado |
+
+## Diagnóstico de proteção
+
+| Recurso | O que faz | Marca | Evidência |
+| --- | --- | --- | --- |
+| Cartão na home | "Proteção completa" só quando tudo o que importa está ativo | Aparelho real | Redmi verde com tudo ligado |
+| Itens críticos e de degradação | 25 verificações: acessibilidade, uso, sobreposição, bateria, alarmes, localização, push e outras | Emulador | Itens aparecem e somem ao resolver |
+| Aviso no telefone do pai | "A proteção no celular de Beto está desligada" | Emulador | Visto hoje |
+| Autostart da Xiaomi | Lido do sistema; crítico para criança e Modo Guarda | Aparelho real | Redmi |
+| Tela cheia (Android 14) | Avisa quando o SOS e o Sinal Alto não podem abrir por cima | Aparelho real | Android 14 do responsável |
+| Pausa do Android | Só cobra quando o sistema não isenta | Emulador | Corrigido hoje |
+
+## Servidor e operação
+
+| Recurso | O que faz | Marca | Evidência |
+| --- | --- | --- | --- |
+| API de QA | 102 rotas, uma réplica, Brazil South | Teste automático | Seis baterias passando |
+| Compatibilidade de senha | Mesmo formato do sistema antigo | Teste automático | Testes unitários |
+| Limite de tentativas | Login, cadastro, convite e esqueci a senha | Teste automático | Bateria de lançamento |
+| Lembretes agendados | Remédios, check-in e trajetos, uma vez cada | Teste automático | Bateria de modos com agendador |
+| Corridas e duplicidade | Pedidos simultâneos não criam crédito em dobro | Teste automático | Bateria de crianças |
+| Limpeza das contas de teste | Script apaga contas de teste e tudo ligado a elas | Teste automático | 352 contas removidas hoje |
+
+## Defeitos achados e corrigidos em 2026-12-21
+
+| Defeito | Efeito para o usuário | Commit |
+| --- | --- | --- |
+| Tempo de uso contado em dobro | Uma abertura sem internet criava outro "aparelho" e a criança era bloqueada antes da hora | `091d68a` |
+| Pausa do Android impossível de resolver | Com acessibilidade ligada, o item da home pedia algo que a tela do Android não deixa fazer | `a6a6328` |
+| Botão "Desbloquear" à esquerda | Na trava do app o botão ficava fora do centro | `9b9029c` |
+| App não abria sem internet | Tela branca; agora mostra o último perfil | `3315564` |
+| Pausar não agia no app aberto | Só no ciclo seguinte; agora na hora | `2ab2e45` |
+| Compartilhar bloqueado no Android 14 | O diálogo do sistema caía no bloqueio e contava como uso | `2ab2e45` |
+| Painel de bloqueio no idioma do telefone | Agora segue o idioma do app | `e0d6d3b` |
+| Convite para quem já é membro | Dizia "código inválido" | `cd7c6da` |
+| Link de convite do idoso e da criança | Levava à aba Família de adulto | `ef1d25c` |
+| Limpeza do QA falhava | Deixava todas as contas de teste no banco | `fa4ff6e` |
+
+## Não testado e limites conhecidos
+
+Não testado:
+
+- Cancelar o alarme do Modo Guarda nos 5 s com PIN (a janela real é de cerca de 2,5 s depois da trava).
+- Antifurto com a tela apagada por 30 min, e o gasto de bateria disso.
+- Login com Google (escondido) e o e-mail de troca de senha (o QA não tem serviço de e-mail).
+- iPhone: nada foi testado; o plano é Android primeiro.
+- Tarefas, Sinal Alto e sirene repetidos nos telefones físicos com o APK final (passaram no emulador).
+- O pacote separado de compartilhar do Android 14 no celular da criança.
+
+Limites conhecidos:
+
+- Os textos dos pushes enviados pelo servidor e a notificação de trajeto em segundo plano saem só em português.
+- Um único fuso horário para "hoje" (limites, tarefas, remédios).
+- Dois celulares de criança com o mesmo nome contam como um.
+- O organizador não remove um participante do trajeto.
+- O pai vê nomes de pacote em alguns apps sem rótulo.
+- Senha mínima de 6 caracteres no cadastro.
+- Links de convite usam `wardyou://` até existirem o DNS e o `assetlinks.json` de `app.wardyou.com`.
+- O filtro adulto começa desligado para uma criança nova.
+- Aba anônima e navegadores dentro de outros apps não passam pelo bloqueio de sites; o Chrome mostra só o domínio na barra.
+- A tela do alarme diz "Enviando o alerta…" mesmo depois de enviado.
+- Com a trava do app ligada, calar a sirene pede o PIN mais de uma vez.
+- Telas de zonas e convites usam só a primeira família da pessoa.
+- A criança não apaga a própria conta; só o responsável.
+- Um celular de criança já deslogado quando ela é removida só é liberado no próximo login.
+- Arrastar sobre o mapa da zona move o mapa.
+- A lista de remédios do idoso não fica guardada para uso sem internet, de propósito: sem saber o que já foi tomado, o app poderia mandar repetir uma dose.
+
+## O que falta fora do código
+
+| Item | Quem resolve | Situação |
+| --- | --- | --- |
+| Ambiente de produção (Brazil South, uma réplica fixa) | Fundador aprova o custo; script `deploy-prod.ps1` pronto | Não existe |
+| Empresa: razão social, CNPJ, endereço | Fundador | Pendente (D2) |
+| Encarregado de dados (DPO) e e-mail de privacidade | Fundador | Pendente (D3) |
+| Revisão jurídica de Termos e Política | Advogado | Rascunhos em `docs/legal/` |
+| Conta de desenvolvedor na Play e ficha da loja | Fundador | Textos prontos em `docs/launch/02b-play-console-rascunhos.md` |
+| Teste fechado com 12 testadores por 14 dias | Fundador, se a conta for pessoal | Pendente (D1) |
+| AAB assinado com a chave de upload | Engenharia, após a conta | Script `build-aab.ps1` pronto |
+| DNS de `app.wardyou.com` e `assetlinks.json` | Fundador | Arquivos em `docs/deeplinks/` |
+| Serviço de e-mail (ACS) para troca de senha | Fundador cria; engenharia configura | Sem isso o e-mail não sai |
+| Consentimento do Google publicado | Fundador | Botão escondido até lá |
+| Caixa `contato@wardyou.com` | Fundador | Confirmar que existe |
+| Publicar o site `apps/website` | Fundador | Pronto, não publicado |
