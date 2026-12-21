@@ -1375,15 +1375,37 @@ export async function decideAppAccess(
     metadata: { packageName: pkg, approved: input.approve, byUserId: userId, hours: input.hours ?? null },
   });
 
+  // The child reads the app's NAME, not its package id ("liberaram
+  // com.miui.calculator" on the device, 2026-12-20). The rule row carries the
+  // label the child's phone synced; fall back to the package only if absent.
+  const label = await appLabelFor(childUserId, pkg);
+
   emitToUser(childUserId, "AppAccessDecided", { packageName: pkg, approved: input.approve });
   pushToUser(childUserId, {
     title: input.approve ? "App liberado" : "Pedido não aprovado",
     body: input.approve
-      ? `Seus responsáveis liberaram ${pkg}.`
-      : `Seus responsáveis não liberaram ${pkg} agora.`,
+      ? `Seus responsáveis liberaram ${label}.`
+      : `Seus responsáveis não liberaram ${label} agora.`,
     data: { type: "app-access-decided", packageName: pkg },
   });
   return { ok: true };
+}
+
+/** Display name of an app on this child's device, from the synced rule row.
+ *  Falls back to the package id (never throws: it only labels a push). */
+async function appLabelFor(childUserId: string, pkg: string): Promise<string> {
+  try {
+    const policy = await prisma.child_device_policies.findFirst({ where: { ChildUserId: childUserId } });
+    if (!policy) return pkg;
+    const rule = await prisma.app_rules.findFirst({
+      where: { ChildDevicePolicyId: policy.Id, AppPackageName: pkg },
+      select: { AppDisplayName: true },
+    });
+    const name = rule?.AppDisplayName?.trim();
+    return name && name !== pkg ? name : pkg;
+  } catch {
+    return pkg;
+  }
 }
 
 async function getManagedChildIds(userId: string): Promise<string[]> {
