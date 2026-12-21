@@ -1,0 +1,5 @@
+# Dados binarios: nunca converter fim de linha (core.autocrlf=true nesta maquina).
+*.bin binary
+*.aar binary
+*.jar binary
+*.keystore binary

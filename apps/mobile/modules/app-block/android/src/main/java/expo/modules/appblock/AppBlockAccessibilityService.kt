@@ -293,6 +293,9 @@ class AppBlockAccessibilityService : AccessibilityService() {
     super.onServiceConnected()
     instance = this
     bootstrapKeepAlive()
+    // Adult list decoded in the background as soon as the service is up, so the
+    // first browser visit already has it (never decoded on this thread).
+    if (AppBlockPrefs.isBlockAdult(applicationContext)) AppBlockAdultFilter.preload(applicationContext)
   }
 
   /**
@@ -468,7 +471,7 @@ class AppBlockAccessibilityService : AccessibilityService() {
     // "blocked"): it is justified for as long as enforcement is on.
     if (AppBlockOverlay.currentIsGuard()) return true
     if (AppBlockOverlay.currentIsWebsite()) {
-      return AppBlockPrefs.blockedWebsites(applicationContext).isNotEmpty()
+      return AppBlockPrefs.hasWebsiteFiltering(applicationContext)
     }
     return isPackageBlockedNow(pkg)
   }
@@ -833,7 +836,8 @@ class AppBlockAccessibilityService : AccessibilityService() {
     fromRecheck: Boolean = false,
   ): Boolean {
     val blocked = AppBlockPrefs.blockedWebsites(applicationContext)
-    if (blocked.isEmpty()) return false
+    val adult = AppBlockPrefs.isBlockAdult(applicationContext)
+    if (blocked.isEmpty() && !adult) return false
     val now = System.currentTimeMillis()
     // See the comment on lastWebsiteCheckAt above: only a check that actually
     // read a host last time pays the full debounce. A prior empty read gets
@@ -859,6 +863,15 @@ class AppBlockAccessibilityService : AccessibilityService() {
         return false
       }
       val host = AppBlockWebsiteRules.extractHost(barText)
+      if (host == null && adult && AppBlockAdultFilter.isAdultSearch(barText)) {
+        // Typed search words (Chrome shows the query in the bar): no host to
+        // look up, but the search itself is explicit.
+        lastWebsiteCheckReadHost = true
+        websiteFailRetries = 0
+        Log.i(LOG_TAG, "website BLOCK motivo=adulto-busca pkg=$packageName")
+        showBlockedOverlay(packageName, website = true) { performGlobalAction(GLOBAL_ACTION_HOME) }
+        return true
+      }
       if (host == null) {
         // barText itself is NOT logged (personal data -- could be a real URL
         // typed/visited); length is a harmless shape signal for diagnosis --
@@ -869,12 +882,22 @@ class AppBlockAccessibilityService : AccessibilityService() {
       }
       lastWebsiteCheckReadHost = true
       websiteFailRetries = 0
-      val isBlocked = AppBlockWebsiteRules.isHostBlocked(host, blocked)
+      val motivo = when {
+        blocked.isNotEmpty() && AppBlockWebsiteRules.isHostBlocked(host, blocked) -> "lista"
+        adult && AppBlockAdultFilter.isAdultHost(applicationContext, host) -> "adulto-dominio"
+        adult && AppBlockAdultFilter.isAdultSearch(barText) -> "adulto-busca"
+        else -> null
+      }
+      val isBlocked = motivo != null
       // Never log `host` or `barText` -- the visited site is personal data.
-      // matched=true/false is the diagnostic signal that matters here.
-      Log.d(LOG_TAG, "website read=ok matched=$isBlocked pkg=$packageName recheck=$fromRecheck")
+      // matched=true/false (and the reason) is the diagnostic signal here.
+      Log.d(
+        LOG_TAG,
+        "website read=ok matched=$isBlocked pkg=$packageName recheck=$fromRecheck" +
+          (if (adult) " adulto=${if (AppBlockAdultFilter.isReady()) "pronto" else "carregando"}" else ""),
+      )
       if (!isBlocked) return false
-      Log.i(LOG_TAG, "website BLOCK pkg=$packageName")
+      Log.i(LOG_TAG, "website BLOCK motivo=$motivo pkg=$packageName")
       showBlockedOverlay(packageName, website = true) { performGlobalAction(GLOBAL_ACTION_HOME) }
       return true
     } finally {

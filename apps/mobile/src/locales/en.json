@@ -921,6 +921,8 @@
     },
     "websites": {
       "subtitle": "Sites blocked in the browser",
+      "adultTitle": "Block adult content",
+      "adultBody": "Blocks about 950,000 pornography sites and explicit searches (like \"porn\" on Google). The list ships inside the app, so nothing the child visits is sent anywhere.",
       "empty": "No blocked sites.",
       "addTitle": "Block site",
       "addSubtitle": "Enter the domain (e.g. example.com).",

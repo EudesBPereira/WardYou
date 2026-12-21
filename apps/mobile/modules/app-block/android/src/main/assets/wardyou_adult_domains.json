@@ -1,0 +1,8 @@
+{
+  "source": "The Block List Project - porn-nl.txt (https://github.com/blocklistproject/Lists)",
+  "license": "Unlicense (public domain); list header also states MIT",
+  "sourceLastModified": "2026-07-18 01:36:51 UTC",
+  "generatedAt": "2026-12-21T02:38:59.346Z",
+  "fingerprints": 952250,
+  "format": "WYA1 | u32 BE count | LEB128 deltas of sorted 40-bit FNV-1a-64 fingerprints"
+}

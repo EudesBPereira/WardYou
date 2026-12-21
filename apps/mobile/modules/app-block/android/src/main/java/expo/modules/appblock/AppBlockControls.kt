@@ -33,7 +33,7 @@ object AppBlockControls {
         ) {
           ids.add(R.string.app_block_control_apps)
         }
-        if (AppBlockPrefs.blockedWebsites(context).isNotEmpty()) {
+        if (AppBlockPrefs.hasWebsiteFiltering(context)) {
           ids.add(R.string.app_block_control_sites)
         }
         if (AppBlockPrefs.hasHardBlockWindows(context)) {

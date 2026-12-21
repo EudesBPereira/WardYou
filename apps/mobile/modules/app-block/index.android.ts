@@ -26,6 +26,9 @@ export interface EnforcementState {
    *  reliably (unverified on-device), an in-app webview (e.g. a link opened
    *  inside Instagram), or a browser this heuristic fails to recognize. */
   blockedWebsites?: string[];
+  /** "Bloquear conteudo adulto": ~950k domains shipped in the APK plus
+   *  explicit-search detection (AppBlockAdultFilter.kt). Absent on an older APK. */
+  blockAdultContent?: boolean;
   /** `[{s,e,d,c:["Games",...]}]` category-block schedule windows, evaluated
    *  natively by the device clock (AppBlockTimeRules.categoryBlockedPackages):
    *  while one is active, the whitelisted apps of those categories are not

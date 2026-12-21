@@ -47,6 +47,8 @@ class EnforcementStateRecord(
   @Field var categoryWindowsJson: String = "[]",
   /** `{"com.pkg": "Games"}` category of each rule, from the guardian's list. */
   @Field var packageCategoriesJson: String = "{}",
+  /** "Bloquear conteudo adulto" switch -- see AppBlockAdultFilter. */
+  @Field var blockAdultContent: Boolean = false,
 ) : Record, Serializable
 
 /**
@@ -191,7 +193,9 @@ class AppBlockModule : Module() {
         state.blockedWebsites,
         state.categoryWindowsJson,
         state.packageCategoriesJson,
+        state.blockAdultContent,
       )
+      if (state.enabled && state.blockAdultContent) AppBlockAdultFilter.preload(context)
       // Result, not intent: what was ACTUALLY persisted, as the native side will
       // read it. Native Log on purpose -- console.* vanishes in the headless
       // push task, and this is the line that proves the sync reached the device.
@@ -200,7 +204,7 @@ class AppBlockModule : Module() {
         AppBlockAccessibilityService.PARENTAL_LOG,
         "setEnforcementState gravado enabled=${state.enabled} blockAll=${state.blockAll} " +
           "whitelist=${state.whitelistedPackages.size} blocked=${state.blockedPackages.size} " +
-          "tempAllows=$tempCount sites=${state.blockedWebsites.size} " +
+          "tempAllows=$tempCount sites=${state.blockedWebsites.size} adulto=${state.blockAdultContent} " +
           "catWindows=${try { JSONArray(state.categoryWindowsJson).length() } catch (e: Exception) { -1 }} " +
           "catBloqueadosAgora=${AppBlockTimeRules.categoryBlockedPackages(context).size} " +
           "overlay=${AppBlockOverlay.currentPackage() ?: "-"}",

@@ -1,3 +1,4 @@
+import { parseBlockedWebsites, serializeBlockedWebsites } from "../lib/websiteList.js";
 import { randomUUID } from "node:crypto";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "../db.js";
@@ -222,7 +223,8 @@ function mapPolicy(p: PolicyRow) {
     blockAppInstall: p.BlockAppInstall,
     entertainmentDailyLimitMinutes: p.EntertainmentDailyLimitMinutes,
     isRemotelyPaused: p.IsRemotelyPaused,
-    blockedWebsites: p.BlockedWebsites ? p.BlockedWebsites.split(",").filter(Boolean) : [],
+    blockedWebsites: parseBlockedWebsites(p.BlockedWebsites).domains,
+    blockAdultContent: parseBlockedWebsites(p.BlockedWebsites).blockAdultContent,
     createdAt: p.CreatedAt.toISOString(),
     updatedAt: p.UpdatedAt?.toISOString() ?? null,
   };
@@ -466,8 +468,17 @@ export function normalizeDomain(raw: string): string | null {
   return d;
 }
 
-/** Replace the child's blocked-website list (host-based, deduped, max 200). */
-export async function upsertBlockedWebsites(userId: string, childUserId: string, domains: string[]) {
+/**
+ * Replace the child's blocked-website list (host-based, deduped, max 200).
+ * `blockAdultContent` undefined keeps the stored switch: an older client that
+ * only knows about domains must not silently turn the adult filter off.
+ */
+export async function upsertBlockedWebsites(
+  userId: string,
+  childUserId: string,
+  domains: string[],
+  blockAdultContent?: boolean,
+) {
   await requireTutorChild(userId, childUserId);
   const policy = await getOrCreatePolicy(childUserId, userId);
   const entries = (domains ?? []).map((d) => d.trim()).filter((d) => d.length > 0);
@@ -487,7 +498,10 @@ export async function upsertBlockedWebsites(userId: string, childUserId: string,
     where: { Id: policy.Id },
     data: {
       ManagedByUserId: userId,
-      BlockedWebsites: clean.length === 0 ? null : clean.join(","),
+      BlockedWebsites: serializeBlockedWebsites({
+        domains: clean,
+        blockAdultContent: blockAdultContent ?? parseBlockedWebsites(policy.BlockedWebsites).blockAdultContent,
+      }),
       UpdatedAt: new Date(),
     },
   });
@@ -841,7 +855,7 @@ export async function getMyStatus(userId: string) {
     usedMinutesToday,
     remainingMinutes: Math.max(0, allowance - usedMinutesToday),
     blockedAppsCount: blockedApps,
-    blockedWebsitesCount: policy.BlockedWebsites ? policy.BlockedWebsites.split(",").filter(Boolean).length : 0,
+    blockedWebsitesCount: parseBlockedWebsites(policy.BlockedWebsites).domains.length,
     pendingExtraRequest: pending ? mapExtraTime(pending) : null,
     sleep: sleep
       ? {

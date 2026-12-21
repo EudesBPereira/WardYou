@@ -11,6 +11,9 @@ export interface EnforcementState {
   tempAllowsJson?: string;
   pauseUntilMillis?: string;
   blockedWebsites?: string[];
+  /** "Bloquear conteudo adulto": ~950k domains shipped in the APK plus
+   *  explicit-search detection (AppBlockAdultFilter.kt). Absent on an older APK. */
+  blockAdultContent?: boolean;
   categoryWindowsJson?: string;
   packageCategoriesJson?: string;
 }

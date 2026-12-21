@@ -1,6 +1,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { extractHost, isHostBlocked } from "./websiteBlocking.ts";
+import {
+  adultHostHash,
+  extractHost,
+  hostHasAdultKeyword,
+  hostLookupKeys,
+  isAdultSearch,
+  isHostBlocked,
+  normalizeListDomain,
+} from "./websiteBlocking.ts";
 
 // --- extractHost ---------------------------------------------------------
 
@@ -136,4 +144,53 @@ test("isHostBlocked: www. + subdominio + caixa, ponta a ponta com extractHost", 
   const host = extractHost("HTTPS://WWW.Example.COM/medium/@x")!;
   assert.equal(isHostBlocked(host, ["example.com"]), true);
   assert.equal(isHostBlocked("notexample.com", ["example.com"]), false);
+});
+
+// --- filtro de conteudo adulto --------------------------------------------
+
+test("adultHostHash: vetores fixos (o Kotlin confere os mesmos no autoteste)", () => {
+  assert.equal(adultHostHash("pornhub.com"), 770578754079);
+  assert.equal(adultHostHash("example.com"), 375411598158);
+  assert.equal(adultHostHash("xvideos.com"), 200739464425);
+  assert.equal(adultHostHash("g1.globo.com"), 227433090647);
+});
+
+test("hostLookupKeys: host e dominios-pai, sem www", () => {
+  assert.deepEqual(hostLookupKeys("www.m.site.com.br"), ["m.site.com.br", "site.com.br", "com.br"]);
+  assert.deepEqual(hostLookupKeys("site.com"), ["site.com"]);
+  assert.deepEqual(hostLookupKeys("localhost"), []);
+});
+
+test("normalizeListDomain: comentarios e lixo fora", () => {
+  assert.equal(normalizeListDomain("# Title: x"), null);
+  assert.equal(normalizeListDomain(" WWW.Example.COM. "), "example.com");
+  assert.equal(normalizeListDomain("semponto"), null);
+});
+
+test("hostHasAdultKeyword: pega palavras inequivocas, nao 'sex' dentro de essex", () => {
+  assert.equal(hostHasAdultKeyword("novo-porn-site.net"), true);
+  assert.equal(hostHasAdultKeyword("xxxvideos.biz"), true);
+  assert.equal(hostHasAdultKeyword("essex.ac.uk"), false);
+  assert.equal(hostHasAdultKeyword("sussexbus.co.uk"), false);
+  assert.equal(hostHasAdultKeyword("g1.globo.com"), false);
+});
+
+test("isAdultSearch: busca digitada e pagina de resultado", () => {
+  assert.equal(isAdultSearch("videos porno"), true);
+  assert.equal(isAdultSearch("pornô"), true);
+  assert.equal(isAdultSearch("https://www.google.com/search?q=videos+porno&oq=x"), true);
+  assert.equal(isAdultSearch("google.com/search?q=videos%20porn%C3%B4"), true);
+  assert.equal(isAdultSearch("bing.com/search?q=XXX"), true);
+  assert.equal(isAdultSearch("hentai"), true);
+});
+
+test("isAdultSearch: escola e uso normal passam", () => {
+  assert.equal(isAdultSearch("sexo dos animais"), false);
+  assert.equal(isAdultSearch("reproducao humana trabalho escolar"), false);
+  assert.equal(isAdultSearch("https://www.google.com/search?q=essex+england"), false);
+  assert.equal(isAdultSearch("youtube.com/watch?v=dQw4w9WgXcQ"), false);
+  assert.equal(isAdultSearch("g1.globo.com/economia/"), false);
+  assert.equal(isAdultSearch("example.com"), false);
+  assert.equal(isAdultSearch(""), false);
+  assert.equal(isAdultSearch(null), false);
 });

@@ -921,6 +921,8 @@
     },
     "websites": {
       "subtitle": "Sites bloqués dans le navigateur",
+      "adultTitle": "Bloquer le contenu pour adultes",
+      "adultBody": "Bloque environ 950 000 sites pornographiques et les recherches explicites (comme « porno » sur Google). La liste est intégrée à l’app : rien de ce que l’enfant visite n’est envoyé.",
       "empty": "Aucun site bloqué.",
       "addTitle": "Bloquer un site",
       "addSubtitle": "Indiquez le domaine (ex. : exemple.com).",

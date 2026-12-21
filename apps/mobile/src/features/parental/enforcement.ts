@@ -189,6 +189,7 @@ export async function syncEnforcement(childUserId: string, remainingMinutes: num
       // of the app-level allow/block decision (a whitelisted browser can
       // still have specific sites blocked inside it).
       blockedWebsites: policy.blockedWebsites ?? [],
+      blockAdultContent: policy.blockAdultContent ?? false,
     });
     // O RESULTADO (o que foi entregue ao nativo), nao a intencao de sincronizar.
     AppBlock.nativeLog(

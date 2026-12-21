@@ -32,6 +32,8 @@ export interface PolicyDto {
   /** Set when the remote pause was created with a duration — auto-lifts then. */
   pausedUntil?: string | null;
   blockedWebsites: string[];
+  /** "Bloquear conteudo adulto" (absent on an older API). */
+  blockAdultContent?: boolean;
 }
 
 export interface ExtraTimeDto {
@@ -484,8 +486,9 @@ export function useDailyUsage(childUserId: string | undefined) {
 export function useSaveBlockedWebsites(childUserId: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (domains: string[]) =>
-      apiClient.put<PolicyDto>(`/api/v1/parental/children/${childUserId}/blocked-websites`, { domains }),
+    // blockAdultContent omitted = the API keeps the stored switch.
+    mutationFn: (body: { domains: string[]; blockAdultContent?: boolean }) =>
+      apiClient.put<PolicyDto>(`/api/v1/parental/children/${childUserId}/blocked-websites`, body),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["parental", "policy", childUserId] }),
   });
 }

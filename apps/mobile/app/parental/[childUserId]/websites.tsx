@@ -3,7 +3,7 @@ import { View, ActivityIndicator, Pressable } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { Ionicons } from "@expo/vector-icons";
-import { ScreenContainer, ScreenHeader, Card, Text, ListItem, InputModal } from "@/components/ui";
+import { ScreenContainer, ScreenHeader, Card, Text, ListItem, InputModal, Toggle } from "@/components/ui";
 import { colors } from "@/theme";
 import { usePolicy, useSaveBlockedWebsites } from "@/features/parental/queries";
 import { RequireCapability } from "@/components/RequireCapability";
@@ -17,6 +17,7 @@ function WebsitesScreenImpl() {
   const [addOpen, setAddOpen] = useState(false);
 
   const domains = policy?.blockedWebsites ?? [];
+  const blockAdult = policy?.blockAdultContent ?? false;
 
   function add(value: string) {
     // Tira TODO espaco, nao so das pontas: teclado com correcao automatica
@@ -25,11 +26,14 @@ function WebsitesScreenImpl() {
     // usuario nao digitou de proposito.
     const d = value.replace(/\s+/g, "");
     if (!d) return;
-    save.mutate([...domains, d]);
+    save.mutate({ domains: [...domains, d] });
     setAddOpen(false);
   }
   function remove(domain: string) {
-    save.mutate(domains.filter((d) => d !== domain));
+    save.mutate({ domains: domains.filter((d) => d !== domain) });
+  }
+  function setBlockAdult(value: boolean) {
+    save.mutate({ domains, blockAdultContent: value });
   }
 
   return (
@@ -49,6 +53,25 @@ function WebsitesScreenImpl() {
           </Pressable>
         }
       />
+
+      {/* One switch for the whole category: nobody can type ~1M adult sites by
+          hand. The list ships inside the child's APK (AppBlockAdultFilter). */}
+      <Card padded={false} className="mt-2 px-4">
+        <ListItem
+          title={t("parental.websites.adultTitle")}
+          subtitle={t("parental.websites.adultBody")}
+          icon="eye-off"
+          iconTone="danger"
+          trailing={
+            <Toggle
+              value={blockAdult}
+              onValueChange={setBlockAdult}
+              disabled={isLoading || save.isPending}
+              accessibilityLabel={t("parental.websites.adultTitle")}
+            />
+          }
+        />
+      </Card>
 
       {/* Honest scope disclosure: this reads the browser's address bar, it
           does not filter DNS/network traffic. A guardian who doesn't know

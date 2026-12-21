@@ -114,9 +114,16 @@ export async function registerParentalRoutes(app: FastifyInstance) {
 
   // Blocked websites (web filtering).
   app.put<{ Params: Cid }>("/children/:childUserId/blocked-websites", auth, async (req, reply) => {
-    const p = z.object({ domains: z.array(z.string()) }).safeParse(req.body);
+    const p = z
+      .object({ domains: z.array(z.string()), blockAdultContent: z.boolean().optional() })
+      .safeParse(req.body);
     if (!p.success) return reply.code(400).send({ message: "Payload de sites inválido." });
-    return parental.upsertBlockedWebsites(req.user.sub, req.params.childUserId, p.data.domains);
+    return parental.upsertBlockedWebsites(
+      req.user.sub,
+      req.params.childUserId,
+      p.data.domains,
+      p.data.blockAdultContent,
+    );
   });
 
   // Child's own daily status (limit vs. usage, pause, extra time, sleep window).

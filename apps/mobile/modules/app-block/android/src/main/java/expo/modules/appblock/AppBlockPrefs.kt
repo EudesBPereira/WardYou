@@ -35,8 +35,10 @@ object AppBlockPrefs {
     blockedWebsites: List<String> = emptyList(),
     categoryWindowsJson: String = "[]",
     packageCategoriesJson: String = "{}",
+    blockAdultContent: Boolean = false,
   ) {
     prefs(context).edit()
+      .putBoolean(KEY_BLOCK_ADULT, blockAdultContent)
       .putString(KEY_CATEGORY_WINDOWS, categoryWindowsJson)
       .putString(KEY_PACKAGE_CATEGORIES, packageCategoriesJson)
       .putBoolean(KEY_ENABLED, enabled)
@@ -108,6 +110,15 @@ object AppBlockPrefs {
    *  AppBlockAccessibilityService.checkBlockedWebsite / AppBlockWebsiteRules). */
   fun blockedWebsites(context: Context): Set<String> =
     toSet(prefs(context).getString(KEY_BLOCKED_WEBSITES, null))
+
+  /** "Bloquear conteudo adulto" switch (see AppBlockAdultFilter). */
+  fun isBlockAdult(context: Context): Boolean = prefs(context).getBoolean(KEY_BLOCK_ADULT, false)
+
+  /** Any site filtering at all: a typed list or the adult switch. */
+  fun hasWebsiteFiltering(context: Context): Boolean =
+    isBlockAdult(context) || blockedWebsites(context).isNotEmpty()
+
+  private const val KEY_BLOCK_ADULT = "block_adult_content"
 
   private fun toSet(json: String?): Set<String> {
     if (json.isNullOrEmpty()) return emptySet()
