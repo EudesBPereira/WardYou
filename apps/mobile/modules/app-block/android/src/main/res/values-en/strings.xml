@@ -9,6 +9,8 @@
   <string name="app_block_overlay_ask_access">Ask to unlock</string>
   <string name="app_block_overlay_ask_time">Ask for more time</string>
   <string name="app_block_overlay_sent">Request sent! ✓</string>
+  <string name="app_block_guard_title">Protected setting</string>
+  <string name="app_block_guard_body">These WardYou settings can only be changed by your guardians.</string>
   <string name="app_block_overlay_close">Close</string>
   <string name="app_block_overlay_min">min</string>
   <string name="app_block_admin_label">WardYou protection</string>

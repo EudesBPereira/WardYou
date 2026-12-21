@@ -20,14 +20,19 @@
 export function extractHost(raw: string | null | undefined): string | null {
   if (!raw) return null;
   let h = raw.trim().toLowerCase();
-  if (!h || h.includes(" ")) return null; // "melhores memes 2026" — a search, not a URL
+  if (!h || /\s/.test(h)) return null; // "melhores memes 2026" — a search, not a URL
   h = h.replace(/^[a-z][a-z0-9+.-]*:\/\//, ""); // strip scheme
-  const at = h.indexOf("@");
-  if (at >= 0) h = h.slice(at + 1); // strip userinfo (user:pass@host)
+  // Path/query/fragment FIRST, userinfo after. The old order (userinfo first)
+  // read "medium.com/@alguem" or "site.com/busca?e=a@b" as userinfo, threw away
+  // everything before the "@", and returned a dotless leftover -> null -> the
+  // blocked site sailed through. Userinfo only exists in the authority part.
   const cut = h.search(/[/?#]/);
   if (cut >= 0) h = h.slice(0, cut); // strip path/query/fragment
+  const at = h.lastIndexOf("@");
+  if (at >= 0) h = h.slice(at + 1); // strip userinfo (user:pass@host)
   const colon = h.lastIndexOf(":");
   if (colon > 0 && /^\d+$/.test(h.slice(colon + 1))) h = h.slice(0, colon); // strip :port
+  h = h.replace(/\.+$/, ""); // "example.com." (FQDN root dot)
   if (!h || !h.includes(".")) return null; // no TLD-shaped tail — not a real host
   return h;
 }
@@ -43,7 +48,9 @@ export function isHostBlocked(host: string, blockedDomains: string[]): boolean {
   const h = host.trim().toLowerCase().replace(/^www\./, "");
   if (!h) return false;
   for (const raw of blockedDomains) {
-    const d = raw.trim().toLowerCase().replace(/^www\./, "");
+    // A stored entry that is a full URL ("https://www.g1.com.br/") is reduced
+    // to its host first; a bare domain passes through extractHost unchanged.
+    const d = (extractHost(raw) ?? raw.trim().toLowerCase()).replace(/^www\./, "");
     if (!d) continue;
     if (h === d || h.endsWith(`.${d}`)) return true;
   }

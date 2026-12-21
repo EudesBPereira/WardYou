@@ -89,3 +89,51 @@ test("isHostBlocked: a longer domain that ends with the blocked one but not on a
   // right before it is "o", not a "." — must not match.
   assert.equal(isHostBlocked("outrog1.com.br", ["g1.com.br"]), false);
 });
+
+// --- regressions found in the 2026-12-20 review of the site-block misses ----
+
+test("extractHost: '@' no path/query NAO e userinfo (medium.com/@fulano)", () => {
+  // Bug: the userinfo strip ran before the path cut, so everything before the
+  // '@' was discarded and the leftover ("fulano") had no dot -> null -> a
+  // blocked site was never matched.
+  assert.equal(extractHost("https://medium.com/@fulano"), "medium.com");
+  assert.equal(extractHost("medium.com/@fulano/post"), "medium.com");
+  assert.equal(extractHost("site.com/busca?email=a@b.com"), "site.com");
+  assert.equal(extractHost("site.com#@x.y"), "site.com");
+});
+
+test("extractHost: userinfo de verdade continua sendo removido", () => {
+  assert.equal(extractHost("https://user:pass@g1.com.br/x"), "g1.com.br");
+  assert.equal(extractHost("user@g1.com.br"), "g1.com.br");
+});
+
+test("extractHost: ponto final do FQDN", () => {
+  assert.equal(extractHost("g1.com.br."), "g1.com.br");
+  assert.equal(extractHost("https://g1.com.br./x"), "g1.com.br");
+});
+
+test("extractHost: texto da barra do Chrome (host puro, sem esquema)", () => {
+  assert.equal(extractHost("example.com"), "example.com");
+  assert.equal(extractHost("m.youtube.com/watch?v=abc"), "m.youtube.com");
+});
+
+test("extractHost: placeholder da barra nao e host", () => {
+  assert.equal(extractHost("Pesquisar ou digitar URL"), null);
+  assert.equal(extractHost("Search or type web address"), null);
+  assert.equal(extractHost("localhost"), null);
+});
+
+test("extractHost: espaco nao-quebravel tambem e busca", () => {
+  assert.equal(extractHost("g1.com.br noticias"), null);
+});
+
+test("isHostBlocked: entrada guardada como URL completa ainda casa", () => {
+  assert.equal(isHostBlocked("g1.com.br", ["https://www.g1.com.br/"]), true);
+  assert.equal(isHostBlocked("m.g1.com.br", ["http://g1.com.br/politica"]), true);
+});
+
+test("isHostBlocked: www. + subdominio + caixa, ponta a ponta com extractHost", () => {
+  const host = extractHost("HTTPS://WWW.Example.COM/medium/@x")!;
+  assert.equal(isHostBlocked(host, ["example.com"]), true);
+  assert.equal(isHostBlocked("notexample.com", ["example.com"]), false);
+});

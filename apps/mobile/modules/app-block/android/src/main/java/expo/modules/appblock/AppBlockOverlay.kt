@@ -60,6 +60,7 @@ object AppBlockOverlay {
   // JS thread (setEnforcementState) and the accessibility event thread.
   @Volatile private var currentPkg: String? = null
   @Volatile private var currentIsWebsite: Boolean = false
+  @Volatile private var currentIsGuard: Boolean = false
   @Volatile private var currentShownAt: Long = 0L
 
   /** Package the panel on screen is blocking (null = no panel up). */
@@ -68,6 +69,11 @@ object AppBlockOverlay {
   /** True when the panel on screen is there for a blocked WEBSITE, not for the
    *  app itself -- its justification is the website list, not the app rules. */
   fun currentIsWebsite(): Boolean = currentIsWebsite
+
+  /** True when the panel on screen is the Settings-guard panel (the child
+   *  tried to open a screen that turns the protection off): there is no
+   *  "blocked app" to re-evaluate, it is justified while enforcement is on. */
+  fun currentIsGuard(): Boolean = currentIsGuard
 
   /** Milliseconds since the panel on screen finished rendering (0 = none). */
   fun currentAgeMs(): Long = if (currentPkg == null) 0L else System.currentTimeMillis() - currentShownAt
@@ -123,6 +129,7 @@ object AppBlockOverlay {
     label: String,
     onShown: (() -> Unit)? = null,
     website: Boolean = false,
+    guard: Boolean = false,
   ) {
     main.post {
       // Backstop (Home kick) runs after the add attempt regardless of outcome,
@@ -163,7 +170,9 @@ object AppBlockOverlay {
           // the background (unlike a plain startActivity). It surfaces
           // app/blocked.tsx automatically, no tap.
           current = null // never break enforcement over UI
-          val fsi = fireFullScreenIntent(service, pkg, label)
+          // The guard panel has no "blocked app" screen to fall back to (that
+          // route says "<label> is not allowed") -- the Back+Home kick is its enforcement.
+          val fsi = if (guard) false else fireFullScreenIntent(service, pkg, label)
           val result = if (fsi) "fullscreen-intent" else "failed: $lastError"
           Log.w(LOG_TAG, "todos os overlays falharam em renderizar, resultado=$result pkg=$pkg")
           AppBlockPrefs.setLastOverlayResult(service, result)
@@ -177,7 +186,7 @@ object AppBlockOverlay {
           // resource on an odd OEM/locale, etc.) used to escape this main-thread
           // Runnable and crash the process; now it just falls through to the
           // next window type / the Home-kick backstop.
-          val view = build(service, pkg, label)
+          val view = build(service, pkg, label, guard)
           val lp = WindowManager.LayoutParams(
             WindowManager.LayoutParams.MATCH_PARENT,
             WindowManager.LayoutParams.MATCH_PARENT,
@@ -205,8 +214,11 @@ object AppBlockOverlay {
               current = view
               currentPkg = pkg
               currentIsWebsite = website
+              currentIsGuard = guard
               currentShownAt = System.currentTimeMillis()
-              scheduleDismiss(service, 30_000L)
+              // The guard panel covers the launcher after the Home kick, so it
+              // is short-lived (6s; the "Fechar" button still works).
+              scheduleDismiss(service, if (guard) 6_000L else 30_000L)
               // Self-diagnostic: record which window path actually rendered so
               // the setup screen (and the guardian's device via heartbeat) can
               // confirm the overlay works, instead of relying on "did addView
@@ -321,10 +333,11 @@ object AppBlockOverlay {
     current = null
     currentPkg = null
     currentIsWebsite = false
+    currentIsGuard = false
     currentShownAt = 0L
   }
 
-  private fun build(service: AccessibilityService, pkg: String, label: String): View {
+  private fun build(service: AccessibilityService, pkg: String, label: String, guard: Boolean = false): View {
     val ctx: Context = service
     val d = ctx.resources.displayMetrics.density
     fun dp(v: Int) = (v * d).toInt()
@@ -366,7 +379,7 @@ object AppBlockOverlay {
     card.addView(badge)
 
     card.addView(TextView(ctx).apply {
-      text = ctx.getString(R.string.app_block_overlay_title)
+      text = ctx.getString(if (guard) R.string.app_block_guard_title else R.string.app_block_overlay_title)
       textSize = 24f
       setTextColor(INK)
       typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
@@ -375,7 +388,7 @@ object AppBlockOverlay {
     })
 
     card.addView(TextView(ctx).apply {
-      text = ctx.getString(R.string.app_block_overlay_body, label)
+      text = if (guard) ctx.getString(R.string.app_block_guard_body) else ctx.getString(R.string.app_block_overlay_body, label)
       textSize = 15f
       setTextColor(INK_MUTED)
       gravity = Gravity.CENTER
@@ -470,9 +483,13 @@ object AppBlockOverlay {
       chipsRow.addView(chip)
     }
 
-    card.addView(askAccess)
-    card.addView(askTime)
-    card.addView(chipsRow)
+    // The guard panel has nothing to "ask for": the child is told this setting
+    // belongs to the guardians, full stop.
+    if (!guard) {
+      card.addView(askAccess)
+      card.addView(askTime)
+      card.addView(chipsRow)
+    }
 
     val close = TextView(ctx).apply {
       text = ctx.getString(R.string.app_block_overlay_close)

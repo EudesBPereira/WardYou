@@ -9,6 +9,8 @@
   <string name="app_block_overlay_ask_access">Pedir desbloqueo</string>
   <string name="app_block_overlay_ask_time">Pedir más tiempo</string>
   <string name="app_block_overlay_sent">¡Solicitud enviada! ✓</string>
+  <string name="app_block_guard_title">Ajuste protegido</string>
+  <string name="app_block_guard_body">Estos ajustes de WardYou solo pueden ser cambiados por tus responsables.</string>
   <string name="app_block_overlay_close">Cerrar</string>
   <string name="app_block_overlay_min">min</string>
   <string name="app_block_admin_label">Protección de WardYou</string>

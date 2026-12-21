@@ -5,6 +5,8 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Rect
 import android.net.Uri
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import android.util.Log
 import android.view.accessibility.AccessibilityEvent
@@ -65,6 +67,44 @@ class AppBlockAccessibilityService : AccessibilityService() {
   private var lastWebsiteCheckAt: Long = 0L
   private var lastWebsiteCheckReadHost: Boolean = false
 
+  // Trailing re-check for the website block. FIXED 2026-12-20: a throttled
+  // event (inside the debounce window) or a read that came up empty used to be
+  // simply DROPPED, relying on "some later event will retry". When the address
+  // bar's final text arrives in the last event of the burst, nothing retried
+  // and the block was missed -- the real cause of the ~38% hit rate, together
+  // with the userinfo bug in AppBlockWebsiteRules.extractHost (see there). Now
+  // every dropped look schedules ONE trailing look on the main looper.
+  private val mainHandler = Handler(Looper.getMainLooper())
+  private var websiteRecheckPkg: String? = null
+  private var websiteFailRetries: Int = 0
+  private val websiteRecheck = Runnable {
+    val pkg = websiteRecheckPkg
+    websiteRecheckPkg = null
+    if (pkg == null) return@Runnable
+    try {
+      if (AppBlockPrefs.isEnabled(applicationContext)) checkBlockedWebsite(pkg, null, fromRecheck = true)
+    } catch (e: Exception) {
+      Log.w(LOG_TAG, "recheck de site ignorado: " + e.javaClass.simpleName)
+    }
+  }
+
+  // Settings guard (anti-tamper): see checkSettingsGuard().
+  private var lastGuardScanAt: Long = 0L
+  private var lastGuardBlockAt: Long = 0L
+  private var lastGuardOverlayAt: Long = 0L
+  private var guardRecheckPkg: String? = null
+  private val guardRecheck = Runnable {
+    val pkg = guardRecheckPkg
+    guardRecheckPkg = null
+    if (pkg == null) return@Runnable
+    try {
+      if (AppBlockPrefs.isEnabled(applicationContext)) checkSettingsGuard(pkg, fromRecheck = true)
+    } catch (e: Exception) {
+      Log.w(LOG_TAG, "recheck da guarda ignorado: " + e.javaClass.simpleName)
+    }
+  }
+  @Volatile private var settingsPackages: Set<String> = GUARD_SETTINGS_PACKAGES
+
   // Debounce for the blocked-screen launch: kicking to Home is instant and
   // repeats freely, but relaunching our "app blocked" screen for every
   // accessibility event would spam the task stack (events fire in bursts).
@@ -81,6 +121,24 @@ class AppBlockAccessibilityService : AccessibilityService() {
     @Volatile
     var instance: AppBlockAccessibilityService? = null
       private set
+
+    /**
+     * Until when WardYou's own App-info shortcut is trusted by the Settings
+     * guard (see AppBlockSettingsGuard.decide). Process memory on purpose: it
+     * dies with the process, never persists, and only AppBlockModule (i.e. the
+     * WardYou app itself, never the child from outside) can set it.
+     */
+    @Volatile
+    private var appInfoTrustedUntil: Long = 0L
+
+    const val APP_INFO_TRUST_MS = 60_000L
+
+    fun trustAppInfoShortcut() {
+      appInfoTrustedUntil = System.currentTimeMillis() + APP_INFO_TRUST_MS
+      Log.i("wardyou-a11y", "guarda confianca app-info por ${APP_INFO_TRUST_MS}ms (atalho do proprio app)")
+    }
+
+    fun isAppInfoTrusted(now: Long = System.currentTimeMillis()): Boolean = now < appInfoTrustedUntil
 
     /** Best-effort map of browser package → its address bar's resource id.
      *  Chrome/Firefox/Edge confirmed against public documentation and
@@ -104,12 +162,22 @@ class AppBlockAccessibilityService : AccessibilityService() {
       "org.mozilla.focus" to "mozac_browser_toolbar_url_view",
       "com.duckduckgo.mobile.android" to "omnibarTextInput",
       "com.sec.android.app.sbrowser" to "location_bar_edit_text",
+      "com.vivaldi.browser" to "url_bar",
+      "com.kiwibrowser.browser" to "url_bar",
+      "org.chromium.chrome" to "url_bar",
+      "com.google.android.apps.chrome" to "url_bar",
+      "com.brave.browser_beta" to "url_bar",
+      "com.brave.browser_nightly" to "url_bar",
+      "com.microsoft.emmx.beta" to "url_bar",
+      "com.microsoft.emmx.dev" to "url_bar",
+      "com.opera.gx" to "url_field",
+      "com.opera.touch" to "url_field",
     )
 
     /** Full debounce after a check that DID read a host (matched or not) —
      *  the page's address bar is showing something stable; no need to
      *  re-walk on every content-changed tick in the same burst. */
-    private const val WEBSITE_CHECK_DEBOUNCE_MS = 300L
+    private const val WEBSITE_CHECK_DEBOUNCE_MS = 120L
 
     /** Short retry debounce after a check that read NOTHING usable (no root,
      *  no address-bar node, or text not URL-shaped yet). Deliberately much
@@ -119,7 +187,34 @@ class AppBlockAccessibilityService : AccessibilityService() {
      *  the worst case (an unrecognized browser repeatedly falling through to
      *  the bounded tree-walk fallback) at ~16 attempts/sec instead of one per
      *  event. */
-    private const val WEBSITE_CHECK_RETRY_MS = 60L
+    private const val WEBSITE_CHECK_RETRY_MS = 100L
+
+    /** Max trailing re-reads after a look that read nothing (bar mid-transition),
+     *  reset on every new window-state change / successful read. */
+    private const val WEBSITE_MAX_FAIL_RETRIES = 4
+
+    /** Settings guard: min gap between two content scans of a Settings window. */
+    private const val GUARD_SCAN_MIN_MS = 200L
+
+    /** After a guard block, ignore scans this long: the Back/Home transition
+     *  still shows the old window for a moment and must not trigger a second kick. */
+    private const val GUARD_COOLDOWN_MS = 700L
+
+    /** Settings-like packages whose windows are scanned by the guard. The
+     *  device's own Settings (resolved via ACTION_SETTINGS) is added at runtime. */
+    private val GUARD_SETTINGS_PACKAGES = setOf(
+      "com.android.settings",
+      "com.miui.securitycenter", // MIUI "Gerenciar apps" / app detail + force stop
+      "com.samsung.android.settings",
+    )
+
+    /** Package-installer windows: the "uninstall this app?" prompt. */
+    private val GUARD_INSTALLER_PACKAGES = setOf(
+      "com.google.android.packageinstaller",
+      "com.android.packageinstaller",
+      "com.miui.packageinstaller",
+      "com.samsung.android.packageinstaller",
+    )
 
     /** Logcat tag for website-block diagnosis — same tag the accessibility
      *  status probe already logs under (see AppBlockModule.A11Y_LOG):
@@ -262,6 +357,20 @@ class AppBlockAccessibilityService : AccessibilityService() {
 
     if (!AppBlockPrefs.isEnabled(applicationContext)) return
 
+    // Settings guard FIRST: Settings is an essential app (never app-blocked),
+    // so every branch below would return before looking at it. Only Settings /
+    // installer packages ever reach the content scan -- one set lookup for the
+    // rest. When the guardian turned the control off, isEnabled is false and
+    // the line above already returned: that is the guardian's way through.
+    val guardKind = guardKindFor(packageName)
+    if (guardKind != null) {
+      if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED ||
+        event.eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED
+      ) {
+        if (checkSettingsGuard(packageName, kind = guardKind)) return
+      }
+    }
+
     if (event.eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED) {
       // TYPE_WINDOW_CONTENT_CHANGED fires for EVERY foreground app's UI
       // updates (typing, scrolling, a video's progress bar) — far too chatty
@@ -271,7 +380,7 @@ class AppBlockAccessibilityService : AccessibilityService() {
       // app-level enforcement — gated to TYPE_WINDOW_STATE_CHANGED, exactly
       // as before this feature existed.
       if (essentialAllow().contains(packageName)) return
-      if (browserPackages().contains(packageName)) checkBlockedWebsite(packageName)
+      if (browserPackages().contains(packageName)) checkBlockedWebsite(packageName, event)
       return
     }
 
@@ -291,7 +400,10 @@ class AppBlockAccessibilityService : AccessibilityService() {
     // foreground, without waiting for the first content-changed tick).
     // Independent of the app-level checks below: a browser can be a fully
     // allowed app and still have specific sites blocked inside it.
-    if (browserPackages().contains(packageName) && checkBlockedWebsite(packageName)) return
+    if (browserPackages().contains(packageName)) {
+      websiteFailRetries = 0 // a new window: the bar gets a fresh set of retries
+      if (checkBlockedWebsite(packageName, event)) return
+    }
 
     if (isPackageBlockedNow(packageName)) {
       // Overlay FIRST, then Home. Order matters on MIUI/HyperOS: going Home
@@ -352,6 +464,9 @@ class AppBlockAccessibilityService : AccessibilityService() {
    *  every sync). Never says "no" for a package that is still blocked. */
   private fun overlayJustified(pkg: String): Boolean {
     if (!AppBlockPrefs.isEnabled(applicationContext)) return false
+    // The guard panel is for a SCREEN of Settings (an essential app, never
+    // "blocked"): it is justified for as long as enforcement is on.
+    if (AppBlockOverlay.currentIsGuard()) return true
     if (AppBlockOverlay.currentIsWebsite()) {
       return AppBlockPrefs.blockedWebsites(applicationContext).isNotEmpty()
     }
@@ -471,7 +586,9 @@ class AppBlockAccessibilityService : AccessibilityService() {
     // there is no way to get back into Accessibility/Usage-Access settings to fix
     // permissions. Resolved via intent (not hardcoded "com.android.settings") since
     // OEM skins (Samsung, Xiaomi, etc.) ship their own Settings package.
-    resolvePackage(pm, Intent(Settings.ACTION_SETTINGS))?.let { set.add(it) }
+    val settingsPkg = resolvePackage(pm, Intent(Settings.ACTION_SETTINGS))
+    settingsPkg?.let { set.add(it) }
+    settingsPackages = if (settingsPkg != null) GUARD_SETTINGS_PACKAGES + settingsPkg else GUARD_SETTINGS_PACKAGES
     essentials = set
     essentialsAt = nowMs
     return set
@@ -502,6 +619,156 @@ class AppBlockAccessibilityService : AccessibilityService() {
       pm.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName
     } catch (e: Exception) {
       null
+    }
+  }
+
+  // --- Settings guard (anti-tamper) -------------------------------------
+  //
+  // WHY (proven on a Redmi Note 10, MIUI 12 / Android 12, 2026-12-20):
+  // `am force-stop com.wardyou.app` -- i.e. Configuracoes -> Apps -> WardYou ->
+  // "Forcar parada" -- makes Android REMOVE this accessibility service from
+  // enabled_accessibility_services (accessibility_enabled=0). Every block then
+  // vanishes. "Desinstalar", "Limpar dados", turning the service off in
+  // Acessibilidade, or deactivating the device admin do the same or worse.
+  // Settings is an essential app (never app-blocked), so nothing stopped it.
+  //
+  // Like Kids360/Qustodio/Family Link, while the control is ON we refuse ONLY
+  // the screens that can switch the protection off (classification in
+  // AppBlockSettingsGuard, spec + tests in settingsGuard.ts): the WardYou app-
+  // info page (and its storage page), WardYou's own accessibility detail page
+  // and "Stop?" dialog, the device-admin DEACTIVATE page, and the installer's
+  // uninstall prompt. Everything else in Settings (Wi-Fi, battery, the general
+  // accessibility list...) stays usable. We press Back first (so reopening
+  // Settings from the launcher does not resume on the same screen and loop),
+  // then show the panel and go Home.
+  //
+  // The guardian's way through: policy isEnabled=false -> AppBlockPrefs.isEnabled
+  // false -> handleAccessibilityEvent returns before reaching here. No other
+  // "guardian authorized" signal exists on the device (no PIN), so none is used.
+  //
+  // WardYou's own "open Settings to grant a permission" shortcuts land on App
+  // info. They go through AppBlockModule.openAppSettings, which opens a ~60s
+  // trusted window (trustAppInfoShortcut): App info passes, but the force-stop /
+  // clear-data CONFIRMATION dialog is still refused, and accessibility detail,
+  // device admin and uninstall are never trusted (AppBlockSettingsGuard.decide).
+
+  private fun guardKindFor(packageName: String): String? {
+    essentialAllow() // cached; keeps the resolved device Settings package fresh in settingsPackages
+    return when {
+    settingsPackages.contains(packageName) -> AppBlockSettingsGuard.KIND_SETTINGS
+    GUARD_INSTALLER_PACKAGES.contains(packageName) -> AppBlockSettingsGuard.KIND_INSTALLER
+    else -> null
+    }
+  }
+
+  /** True when the window was a guarded screen and the kick-out was performed. */
+  private fun checkSettingsGuard(packageName: String, kind: String? = null, fromRecheck: Boolean = false): Boolean {
+    val windowKind = kind ?: guardKindFor(packageName) ?: return false
+    val now = System.currentTimeMillis()
+    if (now - lastGuardBlockAt < GUARD_COOLDOWN_MS) return false
+    val sinceScan = now - lastGuardScanAt
+    if (!fromRecheck && sinceScan < GUARD_SCAN_MIN_MS) {
+      // Throttled, not dropped: a detail page paints in several events and the
+      // dangerous text can arrive in the last one.
+      scheduleGuardRecheck(packageName, GUARD_SCAN_MIN_MS - sinceScan + 30L)
+      return false
+    }
+    lastGuardScanAt = now
+
+    val root = rootInActiveWindow ?: return false
+    try {
+      // Only the window that is really on top: never kick for a Settings window
+      // that is merely in the background / in a split pane.
+      if (root.packageName?.toString() != packageName) return false
+      // Cheap gate (one IPC): no mention of the app name -> not about us, and
+      // the tree is never walked. Covers almost all of Settings.
+      val named = try {
+        root.findAccessibilityNodeInfosByText("WardYou")
+      } catch (e: Exception) {
+        null
+      }
+      val mentionsApp = !named.isNullOrEmpty()
+      named?.forEach { it.recycle() }
+      // Trusted window (WardYou itself opened App info): the force-stop /
+      // clear-data confirmation dialog does NOT carry the app name, so the
+      // window is read even without it -- only for those ~60s, only Settings.
+      val trusted = windowKind == AppBlockSettingsGuard.KIND_SETTINGS && isAppInfoTrusted(now)
+      if (!mentionsApp && !trusted) return false
+
+      val texts = ArrayList<String>()
+      collectTexts(root, 0, intArrayOf(700), texts)
+      val screen = AppBlockSettingsGuard.decide(
+        texts,
+        windowKind,
+        listOf(applicationContext.getString(R.string.app_block_service_description)),
+        listOf(
+          applicationContext.getString(R.string.app_block_admin_description),
+          applicationContext.getString(R.string.app_block_admin_disable_warning),
+          applicationContext.getString(R.string.antifurto_admin_description),
+          applicationContext.getString(R.string.antifurto_admin_disable_warning),
+        ),
+        trusted,
+      )
+      if (screen == null) {
+        if (!mentionsApp) {
+          // Trusted read of a page without the app name (a dialog, or another
+          // Settings page): logged so the real OEM dialog texts can be checked.
+          Log.d(LOG_TAG, "guarda pkg=$packageName confianca=true sem-nome textos=${texts.take(8).joinToString("|") { it.take(40) }}")
+          return false
+        }
+        // The app is named on this screen but nothing dangerous (yet): the
+        // page may still be painting, look once more shortly. In the trusted
+        // window, log what was read: OEM dialog texts (MIUI) are unverified.
+        Log.d(
+          LOG_TAG,
+          "guarda pkg=$packageName tela=nenhuma acao=liberado recheck=$fromRecheck confianca=$trusted" +
+            (if (trusted) " textos=${texts.take(12).joinToString("|") { it.take(40) }}" else ""),
+        )
+        if (!fromRecheck) scheduleGuardRecheck(packageName, 350L)
+        return false
+      }
+
+      lastGuardBlockAt = now
+      Log.i(LOG_TAG, "guarda pkg=$packageName tela=$screen confianca=$trusted acao=BLOQUEOU (Back+Home+painel)")
+      performGlobalAction(GLOBAL_ACTION_BACK)
+      showGuardOverlay(packageName) { performGlobalAction(GLOBAL_ACTION_HOME) }
+      return true
+    } finally {
+      root.recycle()
+    }
+  }
+
+  private fun scheduleGuardRecheck(packageName: String, delayMs: Long) {
+    if (guardRecheckPkg != null) return
+    guardRecheckPkg = packageName
+    mainHandler.postDelayed(guardRecheck, delayMs)
+  }
+
+  private fun showGuardOverlay(packageName: String, onShown: () -> Unit) {
+    val now = System.currentTimeMillis()
+    if (now - lastGuardOverlayAt < 3000L && AppBlockOverlay.currentIsGuard()) {
+      onShown() // panel still up from a moment ago: only the Home backstop
+      return
+    }
+    lastGuardOverlayAt = now
+    AppBlockOverlay.show(this, packageName, "", onShown, website = false, guard = true)
+  }
+
+  /** text + contentDescription of every node, bounded by depth and a node
+   *  budget so a long Settings list cannot make this expensive. */
+  private fun collectTexts(node: AccessibilityNodeInfo, depth: Int, budget: IntArray, out: MutableList<String>) {
+    if (depth > 30 || budget[0] <= 0) return
+    budget[0]--
+    node.text?.toString()?.let { if (it.isNotBlank() && it.length <= 1000) out.add(it) }
+    node.contentDescription?.toString()?.let { if (it.isNotBlank() && it.length <= 1000) out.add(it) }
+    for (i in 0 until node.childCount) {
+      val child = node.getChild(i) ?: continue
+      try {
+        collectTexts(child, depth + 1, budget, out)
+      } finally {
+        child.recycle()
+      }
+      if (budget[0] <= 0) return
     }
   }
 
@@ -543,54 +810,116 @@ class AppBlockAccessibilityService : AccessibilityService() {
   //    real device as of this comment — do not read this as "now reliable".
   //    It also does not, and cannot, make the fundamental RACE above go away:
   //    a page that fully renders inside that 60ms window is still a miss.
+  //  - UPDATED 2026-12-20 (code review; NOT yet re-validated on a device): two
+  //    more causes of misses were found and fixed. (1) A look dropped by the
+  //    debounce, or one that read nothing, was never retried unless ANOTHER
+  //    event happened to arrive -- now each schedules a trailing look
+  //    (scheduleWebsiteRecheck). (2) AppBlockWebsiteRules.extractHost stripped
+  //    "userinfo" BEFORE cutting the path, so any URL with an '@' in its path or
+  //    query ("medium.com/@user") lost its host and was never matched. Also:
+  //    the address bar is now read from the event's own window when the active
+  //    window is not the browser, and every browser with a known bar id is
+  //    always in scope even if PackageManager's browser query comes back short.
   // See websites.tsx for the same disclosure surfaced to the guardian.
 
-  private fun checkBlockedWebsite(packageName: String): Boolean {
+  /**
+   * @param event the triggering event (null on a trailing re-check): used only
+   *  as a fallback source of the window root when [rootInActiveWindow] is not
+   *  the browser (an IME / popup / dialog holds the input focus).
+   */
+  private fun checkBlockedWebsite(
+    packageName: String,
+    event: AccessibilityEvent? = null,
+    fromRecheck: Boolean = false,
+  ): Boolean {
     val blocked = AppBlockPrefs.blockedWebsites(applicationContext)
     if (blocked.isEmpty()) return false
     val now = System.currentTimeMillis()
     // See the comment on lastWebsiteCheckAt above: only a check that actually
     // read a host last time pays the full debounce. A prior empty read gets
-    // the short retry window instead, so it doesn't sleep through the rest of
-    // a fast page load.
+    // the short retry window instead. A look that is throttled is NOT dropped:
+    // it schedules a trailing look for the moment the window ends.
     val debounceMs = if (lastWebsiteCheckReadHost) WEBSITE_CHECK_DEBOUNCE_MS else WEBSITE_CHECK_RETRY_MS
-    if (now - lastWebsiteCheckAt < debounceMs) return false
+    val sinceLast = now - lastWebsiteCheckAt
+    if (!fromRecheck && sinceLast < debounceMs) {
+      scheduleWebsiteRecheck(packageName, debounceMs - sinceLast + 25L)
+      return false
+    }
     lastWebsiteCheckAt = now
 
-    val root = rootInActiveWindow
+    val root = websiteRoot(packageName, event)
     if (root == null) {
-      lastWebsiteCheckReadHost = false
-      Log.d(LOG_TAG, "website read=fail reason=no-root pkg=$packageName")
+      websiteReadFailed(packageName, "no-root")
       return false
     }
     try {
       val barText = findAddressBarText(root, packageName)
       if (barText == null) {
-        lastWebsiteCheckReadHost = false
-        Log.d(LOG_TAG, "website read=fail reason=no-bar pkg=$packageName")
+        websiteReadFailed(packageName, "no-bar")
         return false
       }
       val host = AppBlockWebsiteRules.extractHost(barText)
       if (host == null) {
-        lastWebsiteCheckReadHost = false
-        // barText itself is NOT logged (personal data — could be a real URL
-        // typed/visited); length is a harmless shape signal for diagnosis —
+        // barText itself is NOT logged (personal data -- could be a real URL
+        // typed/visited); length is a harmless shape signal for diagnosis --
         // e.g. 0 means an empty field, a small number is consistent with the
         // "Pesquisar ou digitar URL" placeholder, without revealing content.
-        Log.d(LOG_TAG, "website read=fail reason=no-host pkg=$packageName barLen=${barText.length}")
+        websiteReadFailed(packageName, "no-host barLen=${barText.length}")
         return false
       }
       lastWebsiteCheckReadHost = true
+      websiteFailRetries = 0
       val isBlocked = AppBlockWebsiteRules.isHostBlocked(host, blocked)
-      // Never log `host` or `barText` — the visited site is personal data.
+      // Never log `host` or `barText` -- the visited site is personal data.
       // matched=true/false is the diagnostic signal that matters here.
-      Log.d(LOG_TAG, "website read=ok matched=$isBlocked pkg=$packageName")
+      Log.d(LOG_TAG, "website read=ok matched=$isBlocked pkg=$packageName recheck=$fromRecheck")
       if (!isBlocked) return false
       Log.i(LOG_TAG, "website BLOCK pkg=$packageName")
       showBlockedOverlay(packageName, website = true) { performGlobalAction(GLOBAL_ACTION_HOME) }
       return true
     } finally {
       root.recycle()
+    }
+  }
+
+  private fun websiteReadFailed(packageName: String, reason: String) {
+    lastWebsiteCheckReadHost = false
+    Log.d(LOG_TAG, "website read=fail reason=$reason pkg=$packageName retries=$websiteFailRetries")
+    // The bar is probably mid-transition: look again shortly instead of waiting
+    // for an event that may never come. Bounded, so an idle browser screen with
+    // no address bar (tab switcher, a video in full screen) cannot loop.
+    if (websiteFailRetries < WEBSITE_MAX_FAIL_RETRIES) {
+      websiteFailRetries++
+      scheduleWebsiteRecheck(packageName, 150L * websiteFailRetries)
+    }
+  }
+
+  private fun scheduleWebsiteRecheck(packageName: String, delayMs: Long) {
+    if (websiteRecheckPkg != null) return // one trailing look at a time
+    websiteRecheckPkg = packageName
+    mainHandler.postDelayed(websiteRecheck, delayMs)
+  }
+
+  /** Window root to read the address bar from: the active window when it IS
+   *  the browser, else (an IME, popup or dialog took the input focus -- the
+   *  old code read that window, found no bar and gave up) the root of the
+   *  window the event came from. The caller recycles the result. */
+  private fun websiteRoot(packageName: String, event: AccessibilityEvent?): AccessibilityNodeInfo? {
+    val active = rootInActiveWindow
+    if (active != null && active.packageName?.toString() == packageName) return active
+    active?.recycle()
+    val source = event?.source ?: return null
+    return try {
+      var top = source
+      var guard = 0
+      while (guard++ < 40) {
+        val parent = top.parent ?: break
+        if (top !== source) top.recycle()
+        top = parent
+      }
+      if (top === source) source else { source.recycle(); top }
+    } catch (e: Exception) {
+      null
     }
   }
 
@@ -611,6 +940,10 @@ class AppBlockAccessibilityService : AccessibilityService() {
     } catch (e: Exception) {
       HashSet()
     }
+    // A browser we know the address-bar id of is ALWAYS in scope, even if package
+    // visibility or MATCH_DEFAULT_ONLY hid it from the query above: before this,
+    // an empty/short query result silently disabled website blocking.
+    set.addAll(KNOWN_ADDRESS_BAR_IDS.keys)
     browsers = set
     browsersAt = nowMs
     return set

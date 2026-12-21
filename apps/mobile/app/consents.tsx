@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { View, ActivityIndicator, Pressable, AppState, Alert, Linking, Platform } from "react-native";
+import * as AppBlock from "@modules/app-block";
+import { View, ActivityIndicator, Pressable, AppState, Alert, Platform } from "react-native";
 import { router } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { Ionicons } from "@expo/vector-icons";
@@ -194,7 +195,7 @@ export default function ConsentsScreen() {
           t("consent.permission.deniedBody"),
           [
             { text: t("common.cancel"), style: "cancel" },
-            { text: t("consent.permission.openSettings"), onPress: () => Linking.openSettings() },
+            { text: t("consent.permission.openSettings"), onPress: () => AppBlock.openAppSettings() },
           ],
         );
         return;
@@ -223,7 +224,7 @@ export default function ConsentsScreen() {
     // no segundo plano, requestLocationAlways ja mostra a divulgacao e abre o
     // pedido -- ou os Ajustes, se o sistema nao pergunta mais. Abrir aqui
     // depois de um "Agora não" contornaria a recusa (B2, E2).
-    if (level === "denied") Linking.openSettings();
+    if (level === "denied") AppBlock.openAppSettings();
   }
 
   const locationWarning =

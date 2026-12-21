@@ -1,4 +1,5 @@
-import { Linking, Platform } from "react-native";
+import { Platform } from "react-native";
+import * as AppBlock from "@modules/app-block";
 import { create } from "zustand";
 import { ensureDisclosure } from "@/features/disclosure/disclosureStore";
 import { askSystemThenSettings } from "@/lib/permissionAsk";
@@ -206,7 +207,7 @@ async function requestLocationAlwaysInner(): Promise<LocationAlwaysResult> {
     // Gesto do usuario: se o sistema nao mostrar o dialogo, os Ajustes do app.
     const res = await askSystemThenSettings(
       () => Location.requestForegroundPermissionsAsync(),
-      () => void Linking.openSettings().catch(() => {}),
+      () => AppBlock.openAppSettings(),
     );
     fgGranted = res.status === "granted";
   }
@@ -224,7 +225,7 @@ async function requestLocationAlwaysInner(): Promise<LocationAlwaysResult> {
   } else {
     // Negativa permanente: o sistema nao mostra mais o pedido, so os Ajustes do
     // app resolvem. Depois da divulgacao aceita, leva a pessoa para la.
-    void Linking.openSettings().catch(() => {});
+    AppBlock.openAppSettings();
   }
   return { level: bgGranted ? "always" : "foreground", declined: false };
 }

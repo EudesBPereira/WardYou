@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { View, ActivityIndicator, AppState, Alert, Linking, Platform } from "react-native";
+import * as AppBlock from "@modules/app-block";
+import { View, ActivityIndicator, AppState, Alert, Platform } from "react-native";
 import { router } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { Ionicons } from "@expo/vector-icons";
@@ -60,7 +61,7 @@ export default function NotificationsScreen() {
         // Permission refused → guide to system settings to re-enable.
         Alert.alert(t("notifications.title"), t("notifications.denied"), [
           { text: t("common.cancel"), style: "cancel" },
-          { text: t("consent.permission.openSettings"), onPress: () => Linking.openSettings() },
+          { text: t("consent.permission.openSettings"), onPress: () => AppBlock.openAppSettings() },
         ]);
         return;
       }
