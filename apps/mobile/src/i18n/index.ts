@@ -2,6 +2,7 @@ import i18n from "i18next";
 import { initReactI18next } from "react-i18next";
 import { getLocales } from "expo-localization";
 import { storage } from "@/lib/storage";
+import { setLanguage as setNativeLanguage } from "@modules/app-block";
 
 import en from "@/locales/en.json";
 import pt from "@/locales/pt.json";
@@ -45,10 +46,12 @@ export async function loadPersistedLanguage(): Promise<void> {
   if (saved && saved !== i18n.language && (SUPPORTED_LANGUAGES as readonly string[]).includes(saved)) {
     await i18n.changeLanguage(saved);
   }
+  setNativeLanguage(i18n.language);
 }
 
 export async function setLanguage(lang: AppLanguage): Promise<void> {
   await i18n.changeLanguage(lang);
+  setNativeLanguage(lang);
   await storage.setItem(LANGUAGE_STORAGE_KEY, lang);
 }
 

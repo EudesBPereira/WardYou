@@ -58,6 +58,10 @@ export function nativeLog(tag: string, message: string): void {
   console.warn(`${tag} ${message}`);
 }
 
+export function setLanguage(_lang: string): void {
+  // no-op: no native texts outside Android
+}
+
 export function openAccessibilitySettings(): void {
   // no-op
 }

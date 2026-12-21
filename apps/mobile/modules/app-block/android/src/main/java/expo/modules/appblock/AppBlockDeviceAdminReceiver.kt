@@ -29,7 +29,7 @@ class AppBlockDeviceAdminReceiver : DeviceAdminReceiver() {
     // admin exists to lock the screen, and "your guardians will be notified"
     // would be false there. Say what is actually lost.
     val antifurtoOnly = AppBlockPrefs.isAntifurtoArmed(context) && !AppBlockPrefs.isEnabled(context)
-    return context.getString(
+    return AppBlockLang.text(context, 
       if (antifurtoOnly) R.string.antifurto_admin_disable_warning else R.string.app_block_admin_disable_warning,
     )
   }

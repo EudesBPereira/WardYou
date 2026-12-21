@@ -582,7 +582,7 @@ class AppBlockAntifurtoService : Service(), SensorEventListener {
       if (Build.VERSION.SDK_INT >= 26) {
         val ch = NotificationChannel(
           TRIGGER_CHANNEL_ID,
-          getString(R.string.antifurto_trigger_channel),
+          AppBlockLang.text(this, R.string.antifurto_trigger_channel),
           NotificationManager.IMPORTANCE_HIGH,
         )
         nm.createNotificationChannel(ch)
@@ -606,8 +606,8 @@ class AppBlockAntifurtoService : Service(), SensorEventListener {
         @Suppress("DEPRECATION") Notification.Builder(context)
       }
       val notif = builder
-        .setContentTitle(getString(R.string.antifurto_trigger_title))
-        .setContentText(getString(R.string.antifurto_trigger_body))
+        .setContentTitle(AppBlockLang.text(this, R.string.antifurto_trigger_title))
+        .setContentText(AppBlockLang.text(this, R.string.antifurto_trigger_body))
         .setSmallIcon(icon)
         .setCategory(Notification.CATEGORY_CALL)
         .setPriority(@Suppress("DEPRECATION") Notification.PRIORITY_MAX)
@@ -633,7 +633,7 @@ class AppBlockAntifurtoService : Service(), SensorEventListener {
     if (Build.VERSION.SDK_INT >= 26) {
       val channel = NotificationChannel(
         WATCH_CHANNEL_ID,
-        getString(R.string.antifurto_watch_channel),
+        AppBlockLang.text(this, R.string.antifurto_watch_channel),
         // MIN: this is the always-on keep-alive notification, not the alert —
         // same choice as AppBlockShieldService's own channel.
         NotificationManager.IMPORTANCE_MIN,
@@ -660,8 +660,8 @@ class AppBlockAntifurtoService : Service(), SensorEventListener {
       @Suppress("DEPRECATION") Notification.Builder(this)
     }
     return builder
-      .setContentTitle(getString(R.string.antifurto_watch_title))
-      .setContentText(getString(R.string.antifurto_watch_body))
+      .setContentTitle(AppBlockLang.text(this, R.string.antifurto_watch_title))
+      .setContentText(AppBlockLang.text(this, R.string.antifurto_watch_body))
       .setSmallIcon(icon)
       .setOngoing(true)
       .apply { if (contentIntent != null) setContentIntent(contentIntent) }

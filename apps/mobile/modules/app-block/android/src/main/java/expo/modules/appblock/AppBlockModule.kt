@@ -101,6 +101,12 @@ class AppBlockModule : Module() {
     // instrumento que dependa de `await` (como o nosso storage) para justamente
     // nessa hora, que e a hora que a gente precisa medir. `Function` e uma
     // chamada JSI direta: atravessa sem timer, sem bridge assincrona, sem fila.
+    // Language chosen in the app, for the texts native code writes on its own.
+    Function("setLanguage") { lang: String ->
+      appContext.reactContext?.let { AppBlockPrefs.setLanguage(it, lang) }
+      Unit
+    }
+
     Function("nativeLog") { tag: String, message: String ->
       android.util.Log.i(tag, message)
     }
@@ -1104,7 +1110,7 @@ class AppBlockModule : Module() {
         android.app.admin.DevicePolicyManager.EXTRA_DEVICE_ADMIN,
         android.content.ComponentName(context, AppBlockDeviceAdminReceiver::class.java),
       )
-      putExtra(android.app.admin.DevicePolicyManager.EXTRA_ADD_EXPLANATION, context.getString(explanationRes))
+      putExtra(android.app.admin.DevicePolicyManager.EXTRA_ADD_EXPLANATION, AppBlockLang.text(context, explanationRes))
     }
     val activity = appContext.currentActivity
     try {

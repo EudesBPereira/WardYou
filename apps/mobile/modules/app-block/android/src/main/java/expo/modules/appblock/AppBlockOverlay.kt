@@ -275,8 +275,8 @@ object AppBlockOverlay {
       else
         @Suppress("DEPRECATION") android.app.Notification.Builder(context)
       val notif = builder
-        .setContentTitle(context.getString(R.string.app_block_overlay_title))
-        .setContentText(context.getString(R.string.app_block_overlay_body, label))
+        .setContentTitle(AppBlockLang.text(context, R.string.app_block_overlay_title))
+        .setContentText(AppBlockLang.text(context, R.string.app_block_overlay_body, label))
         .setSmallIcon(icon)
         .setCategory(android.app.Notification.CATEGORY_CALL)
         .setPriority(@Suppress("DEPRECATION") android.app.Notification.PRIORITY_MAX)
@@ -387,7 +387,7 @@ object AppBlockOverlay {
     card.addView(badge)
 
     card.addView(TextView(ctx).apply {
-      text = ctx.getString(when {
+      text = AppBlockLang.text(ctx, when {
         guard -> R.string.app_block_guard_title
         website -> R.string.app_block_site_title
         outOfTime != null -> R.string.app_block_time_title
@@ -402,12 +402,12 @@ object AppBlockOverlay {
 
     card.addView(TextView(ctx).apply {
       text = when {
-        guard -> ctx.getString(R.string.app_block_guard_body)
-        website -> ctx.getString(R.string.app_block_site_body)
-        outOfTime == "app" -> ctx.getString(R.string.app_block_time_body_app, label)
-        outOfTime == "ent" -> ctx.getString(R.string.app_block_time_body_ent)
-        outOfTime != null -> ctx.getString(R.string.app_block_time_body_day)
-        else -> ctx.getString(R.string.app_block_overlay_body, label)
+        guard -> AppBlockLang.text(ctx, R.string.app_block_guard_body)
+        website -> AppBlockLang.text(ctx, R.string.app_block_site_body)
+        outOfTime == "app" -> AppBlockLang.text(ctx, R.string.app_block_time_body_app, label)
+        outOfTime == "ent" -> AppBlockLang.text(ctx, R.string.app_block_time_body_ent)
+        outOfTime != null -> AppBlockLang.text(ctx, R.string.app_block_time_body_day)
+        else -> AppBlockLang.text(ctx, R.string.app_block_overlay_body, label)
       }
       textSize = 15f
       setTextColor(INK_MUTED)
@@ -417,7 +417,7 @@ object AppBlockOverlay {
 
     // Sent confirmation (hidden until an action succeeds)
     val sent = TextView(ctx).apply {
-      text = ctx.getString(R.string.app_block_overlay_sent)
+      text = AppBlockLang.text(ctx, R.string.app_block_overlay_sent)
       textSize = 16f
       setTextColor(SAFE)
       typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
@@ -466,13 +466,13 @@ object AppBlockOverlay {
       ).apply { topMargin = dp(10) }
     }
 
-    val askAccess = pill(BRAND, Color.WHITE, ctx.getString(R.string.app_block_overlay_ask_access)).apply {
+    val askAccess = pill(BRAND, Color.WHITE, AppBlockLang.text(ctx, R.string.app_block_overlay_ask_access)).apply {
       layoutParams = LinearLayout.LayoutParams(
         LinearLayout.LayoutParams.MATCH_PARENT,
         LinearLayout.LayoutParams.WRAP_CONTENT,
       )
     }
-    val askTime = pill(Color.WHITE, BRAND, ctx.getString(R.string.app_block_overlay_ask_time), stroke = true).apply {
+    val askTime = pill(Color.WHITE, BRAND, AppBlockLang.text(ctx, R.string.app_block_overlay_ask_time), stroke = true).apply {
       layoutParams = LinearLayout.LayoutParams(
         LinearLayout.LayoutParams.MATCH_PARENT,
         LinearLayout.LayoutParams.WRAP_CONTENT,
@@ -491,7 +491,7 @@ object AppBlockOverlay {
     }
 
     for (minutes in intArrayOf(15, 30, 60)) {
-      val chip = pill(BRAND_SOFT, BRAND, "$minutes " + ctx.getString(R.string.app_block_overlay_min)).apply {
+      val chip = pill(BRAND_SOFT, BRAND, "$minutes " + AppBlockLang.text(ctx, R.string.app_block_overlay_min)).apply {
         layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
           if (minutes != 15) leftMargin = dp(8)
         }
@@ -517,7 +517,7 @@ object AppBlockOverlay {
     }
 
     val close = TextView(ctx).apply {
-      text = ctx.getString(R.string.app_block_overlay_close)
+      text = AppBlockLang.text(ctx, R.string.app_block_overlay_close)
       textSize = 15f
       setTextColor(BRAND)
       typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)

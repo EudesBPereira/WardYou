@@ -139,7 +139,7 @@ object AppBlockRing {
     if (Build.VERSION.SDK_INT >= 26) {
       val channel = NotificationChannel(
         CHANNEL_ID,
-        ctx.getString(R.string.app_block_ring_channel),
+        AppBlockLang.text(ctx, R.string.app_block_ring_channel),
         // HIGH = heads-up. O som e a sirene nativa; o canal em si fica mudo
         // para nao somar um "ding" por cima, mas vibra.
         NotificationManager.IMPORTANCE_HIGH,

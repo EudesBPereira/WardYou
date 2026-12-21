@@ -371,6 +371,14 @@ object AppBlockPrefs {
   // notification can list "localizacao" among the active controls. Native
   // cannot read the JS storage where the consent flag lives.
   private const val KEY_LOCATION_CONTROL = "location_control_active"
+  private const val KEY_LANGUAGE = "app_language"
+
+  fun setLanguage(context: Context, lang: String) {
+    prefs(context).edit().putString(KEY_LANGUAGE, lang).apply()
+  }
+
+  /** Language chosen in the app ("pt", "en"...), null until it is sent. */
+  fun language(context: Context): String? = prefs(context).getString(KEY_LANGUAGE, null)
 
   fun setLocationControlActive(context: Context, active: Boolean) {
     prefs(context).edit().putBoolean(KEY_LOCATION_CONTROL, active).apply()

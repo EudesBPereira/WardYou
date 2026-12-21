@@ -804,6 +804,11 @@ class AppBlockAccessibilityService : AccessibilityService() {
           applicationContext.getString(R.string.app_block_admin_disable_warning),
           applicationContext.getString(R.string.antifurto_admin_description),
           applicationContext.getString(R.string.antifurto_admin_disable_warning),
+          // Handed over by US to the system dialogs, so in the app's language.
+          AppBlockLang.text(applicationContext, R.string.app_block_admin_description),
+          AppBlockLang.text(applicationContext, R.string.app_block_admin_disable_warning),
+          AppBlockLang.text(applicationContext, R.string.antifurto_admin_description),
+          AppBlockLang.text(applicationContext, R.string.antifurto_admin_disable_warning),
         ),
         trusted,
       )

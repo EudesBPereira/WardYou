@@ -142,7 +142,7 @@ class AppBlockSirenService : Service() {
     if (Build.VERSION.SDK_INT >= 26) {
       val channel = NotificationChannel(
         CHANNEL_ID,
-        getString(R.string.app_block_siren_channel),
+        AppBlockLang.text(this, R.string.app_block_siren_channel),
         // The siren sound IS the alert; this channel's own notification
         // sound would just add a redundant ding on top of it.
         NotificationManager.IMPORTANCE_LOW,
@@ -171,8 +171,8 @@ class AppBlockSirenService : Service() {
       Notification.Builder(this)
     }
     return builder
-      .setContentTitle(getString(R.string.app_block_siren_title))
-      .setContentText(getString(R.string.app_block_siren_body))
+      .setContentTitle(AppBlockLang.text(this, R.string.app_block_siren_title))
+      .setContentText(AppBlockLang.text(this, R.string.app_block_siren_body))
       .setSmallIcon(icon)
       .setOngoing(true) // not swipe-dismissible; no actions added anywhere above
       .setCategory(Notification.CATEGORY_ALARM)

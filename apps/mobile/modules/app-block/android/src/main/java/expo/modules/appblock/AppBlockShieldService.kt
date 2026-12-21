@@ -139,7 +139,7 @@ class AppBlockShieldService : Service() {
     if (Build.VERSION.SDK_INT >= 26) {
       val channel = NotificationChannel(
         CHANNEL_ID,
-        getString(R.string.app_block_shield_channel),
+        AppBlockLang.text(this, R.string.app_block_shield_channel),
         // MIN importance: silent, no status-bar icon clutter on most OEMs —
         // the point is the FGS priority, not user attention.
         NotificationManager.IMPORTANCE_MIN,
@@ -173,14 +173,14 @@ class AppBlockShieldService : Service() {
     // the child's device says WHICH controls are active, not just "protected".
     // Built from the real native state (AppBlockControls); if nothing can be
     // listed the generic honest text is used instead.
-    val controls = AppBlockControls.activeLabelIds(this).map { getString(it) }
+    val controls = AppBlockControls.activeLabelIds(this).map { AppBlockLang.text(this, it) }
     val bodyText = if (controls.isNotEmpty()) {
-      getString(R.string.app_block_shield_body_controls, controls.joinToString(", "))
+      AppBlockLang.text(this, R.string.app_block_shield_body_controls, controls.joinToString(", "))
     } else {
-      getString(R.string.app_block_shield_body)
+      AppBlockLang.text(this, R.string.app_block_shield_body)
     }
     return builder
-      .setContentTitle(getString(R.string.app_block_shield_title))
+      .setContentTitle(AppBlockLang.text(this, R.string.app_block_shield_title))
       .setContentText(bodyText)
       .setStyle(Notification.BigTextStyle().bigText(bodyText))
       .setSmallIcon(icon)

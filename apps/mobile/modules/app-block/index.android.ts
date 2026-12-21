@@ -83,6 +83,7 @@ interface AppBlockNativeModule {
   isAccessibilityServiceEnabled(): boolean;
   /** Added 2026-09-11; absent on an older APK - see nativeLog(). */
   nativeLog?(tag: string, message: string): void;
+  setLanguage?(lang: string): void;
   /** Added 2026-09-11; absent on an APK built before that - see
    *  getAccessibilityStatus() for the fallback. */
   accessibilityStatus?(): string;
@@ -253,6 +254,16 @@ export function nativeLog(tag: string, message: string): void {
     /* cai no console abaixo */
   }
   console.warn(`${tag} ${message}`);
+}
+
+/** Language for the texts native code writes on its own (block panel, fixed
+ *  notices, siren). Call on every start and on every change. */
+export function setLanguage(lang: string): void {
+  try {
+    nativeModule?.setLanguage?.(lang);
+  } catch {
+    /* the phone's language stays */
+  }
 }
 
 export function openAccessibilitySettings(): void {
