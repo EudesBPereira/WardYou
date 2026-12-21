@@ -9,6 +9,9 @@ import { emitToUsers } from "../realtime.js";
 import { pushToUsers } from "./pushService.js";
 import { localDayStartUtc } from "../lib/localTime.js";
 import { hasHealthConsent, canShareForRole } from "./consentService.js";
+import { matchMedications } from "../lib/medicationMatch.js";
+
+const ALL_DAYS = 0b111_1111;
 
 const MANAGEMENT_ROLES = new Set<number>([ROLE.admin, ROLE.guardian]);
 const ELDER_ROLES = new Set<number>([ROLE.elder, ROLE.member]);
@@ -121,6 +124,8 @@ export async function getMedications(userId: string, elderUserId: string) {
 export const getMyMedications = (userId: string) => getMedications(userId, userId);
 
 export interface MedicationInput {
+  /** The row being edited; absent for a new medication (or an older app). */
+  id?: string;
   name: string;
   dosage?: string;
   times: string[];
@@ -138,23 +143,30 @@ export async function upsertMedications(userId: string, elderUserId: string, med
   // simultaneos -> 4 copias). A trava serializa; a transacao evita ficar sem
   // agenda se a insercao falhar.
   await withAdvisoryLock(`medications:${elderUserId}`, async (tx) => {
-    await tx.medication_reminders.deleteMany({ where: { ElderUserId: elderUserId } });
-    if (valid.length > 0) {
-      await tx.medication_reminders.createMany({
-        data: valid.map((m) => ({
-          Id: randomUUID(),
-          ElderUserId: elderUserId,
-          ManagedByUserId: userId,
-          Name: m.name.trim(),
-          Dosage: m.dosage?.trim() || null,
-          Times: [...new Set((m.times ?? []).map((t) => t.trim()).filter(Boolean))].join(","),
-          DaysOfWeek: m.daysOfWeek,
-          IsActive: true,
-          CreatedAt: now,
-        })),
-      });
+    // The row keeps its Id: "tomei" is recorded by medicationId, so recreating
+    // everything on each save erased today's confirmations -- the elder saw the
+    // dose as pending again and could take it twice.
+    const current = await tx.medication_reminders.findMany({ where: { ElderUserId: elderUserId } });
+    const matched = matchMedications(current, valid);
+    const kept = matched.flatMap((x) => (x.id ? [x.id] : []));
+    await tx.medication_reminders.deleteMany({ where: { ElderUserId: elderUserId, Id: { notIn: kept } } });
+    for (const { id, input: m } of matched) {
+      const data = {
+        ManagedByUserId: userId,
+        Name: m.name.trim(),
+        Dosage: m.dosage?.trim() || null,
+        Times: [...new Set((m.times ?? []).map((t) => t.trim()).filter(Boolean))].sort().join(","),
+        // 0 is the legacy way of saying "every day"; store it explicitly so the
+        // phone and the scheduler cannot read it differently.
+        DaysOfWeek: m.daysOfWeek === 0 ? ALL_DAYS : m.daysOfWeek,
+        IsActive: true,
+      };
+      if (id) await tx.medication_reminders.update({ where: { Id: id }, data: { ...data, UpdatedAt: now } });
+      else await tx.medication_reminders.create({ data: { Id: randomUUID(), ElderUserId: elderUserId, CreatedAt: now, ...data } });
     }
   });
+  // The elder's open app shows the new schedule without being reopened.
+  emitToUsers([elderUserId], "ElderMedicationsChanged", { elderUserId });
   return getMedications(userId, elderUserId);
 }
 
@@ -242,7 +254,7 @@ interface AdherenceEntry {
   takenAt: string;
 }
 
-async function adherenceTodayFor(
+export async function adherenceTodayFor(
   elderUserId: string,
   db: Pick<Prisma.TransactionClient, "audit_logs"> = prisma,
 ): Promise<AdherenceEntry[]> {

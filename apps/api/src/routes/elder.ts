@@ -5,10 +5,12 @@ import * as elder from "../services/elderService.js";
 const upsertSchema = z.object({
   medications: z.array(
     z.object({
-      name: z.string().min(1),
-      dosage: z.string().optional(),
-      times: z.array(z.string()),
-      daysOfWeek: z.number().int(),
+      id: z.string().uuid().optional(),
+      name: z.string().min(1).max(120),
+      dosage: z.string().max(80).optional(),
+      // 24h "HH:mm"; anything else was stored and simply never rang.
+      times: z.array(z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/)).max(24),
+      daysOfWeek: z.number().int().min(0).max(127),
     }),
   ),
 });

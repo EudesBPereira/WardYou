@@ -1,3 +1,10 @@
+/** Is this medication scheduled for `now`'s weekday? bit0=Mon…bit6=Sun (JS
+ *  getDay() has 0=Sunday); 0 is the legacy way of saying "every day". */
+export function isForToday(daysOfWeek: number, now: Date): boolean {
+  if (daysOfWeek === 0) return true;
+  return (daysOfWeek & (1 << ((now.getDay() + 6) % 7))) !== 0;
+}
+
 /** Minutos de tolerancia depois do horario antes de chamar a dose de "atrasada". */
 export const LATE_GRACE_MINUTES = 15;
 

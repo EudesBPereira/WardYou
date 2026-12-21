@@ -24,6 +24,8 @@ export interface MedicationDto {
 }
 
 export interface MedicationInput {
+  /** Keeps the row (and today's "tomei") when editing; absent = new. */
+  id?: string;
   name: string;
   dosage?: string;
   times: string[];

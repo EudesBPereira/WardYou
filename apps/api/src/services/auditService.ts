@@ -49,6 +49,8 @@ export const AUDIT_ACTION = {
   // "Sinal Alto": responsavel tocou o aparelho de um membro / o aparelho confirmou o resultado.
   DeviceRingRequested: 56,
   DeviceRingResult: 57,
+  // Memoria do agendador ("este aviso ja saiu"); ver claimService.ts. Nunca e acao do usuario.
+  SchedulerNoticeSent: 58,
 } as const;
 export type AuditActionName = keyof typeof AUDIT_ACTION;
 const ACTION_NAMES: Record<number, string> = Object.fromEntries(
@@ -148,7 +150,11 @@ function paging(q: Query) {
 }
 
 /** Acoes de infraestrutura que existem so como evidencia (nao sao "acesso aos meus dados"). */
-const HIDDEN_FROM_USER_LISTS = [AUDIT_ACTION.UserTokenRefreshed, AUDIT_ACTION.ProtectionStatusChanged];
+const HIDDEN_FROM_USER_LISTS = [
+  AUDIT_ACTION.UserTokenRefreshed,
+  AUDIT_ACTION.ProtectionStatusChanged,
+  AUDIT_ACTION.SchedulerNoticeSent,
+];
 
 /** Events where the user is the *target* (who accessed my data). */
 export async function getMyDataAccess(userId: string, q: Query) {

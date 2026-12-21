@@ -1,8 +1,17 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { isDoseLate } from "./medLogic.ts";
+import { isDoseLate, isForToday } from "./medLogic.ts";
 
 const at = (h: number, m: number) => new Date(2026, 8, 14, h, m);
+
+test("dia da semana: segunda = bit0, domingo = bit6, 0 = todo dia", () => {
+  const monday = new Date(2026, 8, 14, 9);
+  const sunday = new Date(2026, 8, 13, 9);
+  assert.equal(isForToday(0b0000001, monday), true);
+  assert.equal(isForToday(0b0000001, sunday), false);
+  assert.equal(isForToday(0b1000000, sunday), true);
+  assert.equal(isForToday(0, monday), true);
+});
 
 test("dentro da tolerancia ainda nao e atrasada", () => {
   assert.equal(isDoseLate("08:00", false, at(8, 14)), false);

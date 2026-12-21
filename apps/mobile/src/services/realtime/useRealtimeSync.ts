@@ -107,6 +107,8 @@ export function useRealtimeSync() {
       MemberRoleChanged: () => invalidate([["profile", "me"]]),
       ElderCheckedIn: () => invalidate([["elder", "check-in"], ["elder", "check-in-history"]]),
       ElderMedicationTaken: () => invalidate([["elder", "adherence"]]),
+      // The caregiver changed the schedule: this is the elder's own phone.
+      ElderMedicationsChanged: () => invalidate([["elder", "medications"], ["elder", "adherence"]]),
       ElderInactivityAlert: () => invalidate([["elder"]]),
       // "Sinal Alto": o aparelho tocado confirmou (tocou / silencio total / falhou /
       // a pessoa tocou em "Estou bem"). A tela do membro refaz o estado do toque.

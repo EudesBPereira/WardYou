@@ -5,20 +5,13 @@ import { useTranslation } from "react-i18next";
 import { Ionicons } from "@expo/vector-icons";
 import { ScreenContainer, Card, Text, TypeScaleProvider } from "@/components/ui";
 import { ElderSos } from "@/features/elder/ElderSos";
-import { isDoseLate } from "@/features/elder/medLogic";
+import { isDoseLate, isForToday } from "@/features/elder/medLogic";
 import { ProfileButton } from "@/components/ProfileButton";
 import { colors } from "@/theme";
 import { useMocks } from "@/lib/env";
 import { getCurrentPosition } from "@/services/location/locationService";
 import { useReportLocation } from "@/features/family/queries";
 import { useMyMedications, useMyCheckInStatus, useCheckIn, useMyAdherence, useMarkTaken } from "@/features/elder/queries";
-
-/** DaysOfWeek bitmask uses bit0=Mon…bit6=Sun; JS getDay() has 0=Sunday. */
-function isForToday(daysOfWeek: number): boolean {
-  const day = new Date().getDay();
-  const bit = day === 0 ? 1 << 6 : 1 << (day - 1);
-  return (daysOfWeek & bit) !== 0;
-}
 
 /** Home screen for elder mode: oversized, low-noise UI — a big SOS action,
  *  today's medications and nothing to manage. */
@@ -54,7 +47,7 @@ export function ElderHome() {
   }, []);
 
   const todayMeds = medications
-    .filter((m) => m.isActive && isForToday(m.daysOfWeek))
+    .filter((m) => m.isActive && isForToday(m.daysOfWeek, now))
     .flatMap((m) =>
       m.times.map((time) => ({
         id: `${m.id}-${time}`,

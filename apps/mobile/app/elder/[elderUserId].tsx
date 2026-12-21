@@ -17,6 +17,7 @@ import {
   type MedicationDto,
   type MedicationInput,
 } from "@/features/elder/queries";
+import { isForToday } from "@/features/elder/medLogic";
 
 const ALL_DAYS = 0b0111_1111;
 
@@ -77,7 +78,7 @@ export default function ElderDetailScreen() {
 
   // Today's expected doses vs confirmed ones ("tomei") — quick adherence view.
   const dosesToday = meds
-    .filter((m) => m.isActive)
+    .filter((m) => m.isActive && isForToday(m.daysOfWeek, new Date()))
     .flatMap((m) =>
       m.times.map((time) => ({
         key: `${m.id}-${time}`,
@@ -94,7 +95,7 @@ export default function ElderDetailScreen() {
     ...new Set(history.map((h) => new Date(h).toLocaleDateString(i18n.language, { day: "2-digit", month: "2-digit" }))),
   ];
 
-  const toInput = (m: MedicationDto): MedicationInput => ({ name: m.name, dosage: m.dosage ?? undefined, times: m.times, daysOfWeek: m.daysOfWeek });
+  const toInput = (m: MedicationDto): MedicationInput => ({ id: m.id, name: m.name, dosage: m.dosage ?? undefined, times: m.times, daysOfWeek: m.daysOfWeek });
 
   function openNew() {
     setForm({ ...blankForm });
@@ -112,6 +113,7 @@ export default function ElderDetailScreen() {
   function submit() {
     if (!form || !form.name.trim()) return;
     const entry: MedicationInput = {
+      id: form.index === null ? undefined : meds[form.index]?.id,
       name: form.name.trim(),
       dosage: form.dosage.trim() || undefined,
       times: form.times,
@@ -303,7 +305,7 @@ export default function ElderDetailScreen() {
 
           <View className="mt-1 flex-row gap-3">
             <Button label={t("common.cancel")} variant="secondary" onPress={() => setForm(null)} />
-            <Button label={t("common.save")} loading={save.isPending} disabled={!form.name.trim()} onPress={submit} />
+            <Button label={t("common.save")} loading={save.isPending} disabled={!form.name.trim() || form.times.length === 0 || form.daysOfWeek === 0} onPress={submit} />
           </View>
         </Card>
       ) : awaitingConsent ? (
