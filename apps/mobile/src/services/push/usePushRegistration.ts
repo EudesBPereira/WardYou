@@ -4,7 +4,7 @@ import { router } from "expo-router";
 import i18next from "i18next";
 import { useMocks } from "@/lib/env";
 import { storage } from "@/lib/storage";
-import { apiClient } from "@/services/api/client";
+import { ApiError, apiClient } from "@/services/api/client";
 import { useSession } from "@/stores/session";
 import type { DeviceDto } from "@/features/devices/queries";
 import { registerForPush, pushSupported, usePushGrantNonce } from "./pushService";
@@ -136,10 +136,11 @@ export function usePushRegistration() {
           pushToken: token,
           pushLanguage: i18next.language,
         });
-      } catch {
-        // The device row was likely removed server-side — forget it so the
-        // next launch recreates one instead of failing forever.
-        await storage.removeItem(key);
+      } catch (e) {
+        // Forget the row only when the server says it is not ours any more (the next
+        // launch recreates it). Any failure used to do it: one launch without
+        // internet made a second "phone", and the child's usage counted twice.
+        if (e instanceof ApiError && (e.status === 403 || e.status === 404)) await storage.removeItem(key);
       }
     })().catch(() => {});
     return () => {

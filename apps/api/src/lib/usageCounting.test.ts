@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { isUncountedPackage, countableRows } from "./usageCounting.js";
+import { isUncountedPackage, countableRows, usagePerPhone } from "./usageCounting.js";
 
 test("launchers, systemui, settings and WardYou nao contam como tempo de tela", () => {
   for (const p of [
@@ -32,4 +32,17 @@ test("countableRows reproduz o caso do campo: 93 min viram 1", () => {
     { AppPackageName: "com.miui.calculator", UsedMinutes: 1 },
   ];
   assert.equal(countableRows(rows).reduce((s, r) => s + r.UsedMinutes, 0), 1);
+});
+
+test("o mesmo celular com dois registros conta uma vez so; dois celulares somam", () => {
+  const row = (DeviceName: string, UsedMinutes: number, day = "2026-12-21") => ({
+    AppPackageName: "com.android.chrome",
+    UsedMinutes,
+    UsageDate: new Date(`${day}T00:00:00Z`),
+    devices: { DeviceName, Platform: "Android" },
+  });
+  const total = (rows: ReturnType<typeof row>[]) => usagePerPhone(rows).reduce((s, r) => s + r.UsedMinutes, 0);
+  assert.equal(total([row("Redmi", 10), row("Redmi ", 12)]), 12);
+  assert.equal(total([row("Redmi", 10), row("Galaxy", 12)]), 22);
+  assert.equal(total([row("Redmi", 10, "2026-12-20"), row("Redmi", 12)]), 22);
 });

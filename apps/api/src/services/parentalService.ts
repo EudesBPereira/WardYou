@@ -11,7 +11,7 @@ import { writeAudit, AUDIT_ACTION } from "./auditService.js";
 import { localDayStartUtc, localParts } from "../lib/localTime.js";
 import { computeTaskScore, isTaskDueOn, nextDueDayIndex, normalizeRecurrence } from "../lib/taskRules.js";
 import { buildNewAppAlert } from "../lib/newAppAlert.js";
-import { countableRows, isUncountedPackage } from "../lib/usageCounting.js";
+import { usagePerPhone, isUncountedPackage } from "../lib/usageCounting.js";
 import {
   encodeCategory,
   decodeCategory,
@@ -840,7 +840,7 @@ export async function getMyStatus(userId: string) {
     // stored today must stop counting -- see lib/usageCounting.ts.
     prisma.app_usage_summaries.findMany({
       where: { ChildUserId: userId, UsageDate: today },
-      select: { AppPackageName: true, UsedMinutes: true },
+      select: { AppPackageName: true, UsedMinutes: true, devices: { select: { DeviceName: true, Platform: true } } },
     }),
     prisma.extra_time_requests.aggregate({
       _sum: { RequestedMinutes: true },
@@ -853,7 +853,7 @@ export async function getMyStatus(userId: string) {
     prisma.app_rules.count({ where: { ChildDevicePolicyId: policy.Id, IsBlocked: true } }),
   ]);
 
-  const usedMinutesToday = countableRows(usageRows).reduce((sum, r) => sum + r.UsedMinutes, 0);
+  const usedMinutesToday = usagePerPhone(usageRows).reduce((sum, r) => sum + r.UsedMinutes, 0);
   const extraMinutesToday = extra._sum.RequestedMinutes ?? 0;
   const allowance = policy.DailyScreenTimeLimitMinutes + extraMinutesToday;
 
@@ -1617,13 +1617,20 @@ export async function saveUsageSummary(userId: string, input: UsageSummaryInput)
 export async function getUsageSummary(userId: string, childUserId: string, date?: string) {
   if (userId !== childUserId) await requireTutorChild(userId, childUserId);
   const target = date ? new Date(`${date}T00:00:00Z`) : todayLocal();
-  const items = countableRows(
+  const rows = usagePerPhone(
     await prisma.app_usage_summaries.findMany({
       where: { ChildUserId: childUserId, UsageDate: target },
-      orderBy: [{ UsedMinutes: "desc" }, { AppDisplayName: "asc" }],
-      select: { AppPackageName: true, AppDisplayName: true, UsedMinutes: true },
+      select: { AppPackageName: true, AppDisplayName: true, UsedMinutes: true, devices: { select: { DeviceName: true, Platform: true } } },
     }),
   );
+  // One line per app, whatever the number of phones.
+  const byApp = new Map<string, { AppPackageName: string; AppDisplayName: string; UsedMinutes: number }>();
+  for (const r of rows) {
+    const cur = byApp.get(r.AppPackageName);
+    if (cur) cur.UsedMinutes += r.UsedMinutes;
+    else byApp.set(r.AppPackageName, { AppPackageName: r.AppPackageName, AppDisplayName: r.AppDisplayName, UsedMinutes: r.UsedMinutes });
+  }
+  const items = [...byApp.values()].sort((a, b) => b.UsedMinutes - a.UsedMinutes || a.AppDisplayName.localeCompare(b.AppDisplayName));
   return {
     childUserId,
     usageDate: dateOnlyToString(target),
@@ -1643,10 +1650,16 @@ export async function getUsageOverview(userId: string, childUserId: string, days
   const today = todayLocal();
   const first = new Date(today.getTime() - (windowDays - 1) * 24 * 60 * 60_000);
 
-  const rows = countableRows(
+  const rows = usagePerPhone(
     await prisma.app_usage_summaries.findMany({
       where: { ChildUserId: childUserId, UsageDate: { gte: first, lte: today } },
-      select: { UsageDate: true, AppPackageName: true, AppDisplayName: true, UsedMinutes: true },
+      select: {
+        UsageDate: true,
+        AppPackageName: true,
+        AppDisplayName: true,
+        UsedMinutes: true,
+        devices: { select: { DeviceName: true, Platform: true } },
+      },
     }),
   );
 

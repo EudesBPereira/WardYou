@@ -38,3 +38,28 @@ export function isUncountedPackage(pkg: string): boolean {
 export function countableRows<T extends { AppPackageName: string }>(rows: T[]): T[] {
   return rows.filter((r) => !isUncountedPackage(r.AppPackageName));
 }
+
+export interface UsageRow {
+  AppPackageName: string;
+  UsedMinutes: number;
+  UsageDate?: Date;
+  devices: { DeviceName: string; Platform: string };
+}
+
+/**
+ * The rows that count, once per PHONE. The same phone may own more than one device
+ * row (reinstall, or an older app that re-registered after a failed push call), and
+ * each row carries the whole day: summing them charged the child twice (measured
+ * 2026-12-21, Chrome 10 + 10 min for 10 real ones). Same name + platform = same
+ * phone, as in lib/installedApps.ts; the larger report wins, since a day only grows.
+ */
+export function usagePerPhone<T extends UsageRow>(rows: T[]): T[] {
+  const best = new Map<string, T>();
+  for (const r of countableRows(rows)) {
+    const day = r.UsageDate ? r.UsageDate.toISOString() : "";
+    const key = [day, r.devices.Platform.toLowerCase(), r.devices.DeviceName.trim().toLowerCase(), r.AppPackageName].join("|");
+    const cur = best.get(key);
+    if (!cur || r.UsedMinutes > cur.UsedMinutes) best.set(key, r);
+  }
+  return [...best.values()];
+}
