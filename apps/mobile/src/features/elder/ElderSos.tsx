@@ -64,9 +64,9 @@ export function ElderSos() {
 
   function handleCancel() {
     Alert.alert(t("sos.title"), t("sos.cancelConfirm"), [
-      { text: t("common.cancel"), style: "cancel" },
+      { text: t("sos.keepActive"), style: "cancel" },
       {
-        text: t("sos.cancelActive"),
+        text: t("sos.endActive"),
         style: "destructive",
         onPress: () =>
           activeSos.forEach((s) =>

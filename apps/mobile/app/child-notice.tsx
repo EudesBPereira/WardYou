@@ -26,7 +26,11 @@ function Section({
     <Card className="mt-3 gap-2">
       <View className="flex-row items-center gap-2">
         <Ionicons name={icon} size={22} color={tint} />
-        <Text variant="title">{title}</Text>
+        {/* flex-1: sem ele o titulo longo ("O que seu responsavel NAO consegue
+            ver") estourava a borda direita do card no Redmi (2026-12-20). */}
+        <Text variant="title" className="flex-1">
+          {title}
+        </Text>
       </View>
       {items.map((item) => (
         <View key={item} className="flex-row gap-2">
@@ -94,7 +98,9 @@ export default function ChildNoticeScreen() {
       <Card className="mt-3 gap-2">
         <View className="flex-row items-center gap-2">
           <Ionicons name="alert-circle" size={22} color={colors.danger[500]} />
-          <Text variant="title">{t("childNotice.sosTitle")}</Text>
+          <Text variant="title" className="flex-1">
+            {t("childNotice.sosTitle")}
+          </Text>
         </View>
         <Text variant="body">{t("childNotice.sosBody")}</Text>
         <Text variant="body-strong">{t("childNotice.sosWarning")}</Text>

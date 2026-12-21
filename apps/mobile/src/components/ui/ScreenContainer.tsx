@@ -1,6 +1,8 @@
-import { type ReactNode } from "react";
+import { useCallback, type ReactNode } from "react";
 import { ScrollView, View } from "react-native";
 import { SafeAreaView, useSafeAreaInsets, type Edge } from "react-native-safe-area-context";
+import { useFocusEffect } from "expo-router";
+import { setStatusBarStyle } from "expo-status-bar";
 import { cn } from "@/lib/cn";
 
 type Tone = "background" | "surface" | "night";
@@ -44,6 +46,19 @@ export function ScreenContainer({
   const insets = useSafeAreaInsets();
   const RESPIRO = 32; // equivalente ao antigo `pb-8`
   const recuoInferior = RESPIRO + (edges.includes("bottom") ? 0 : insets.bottom);
+
+  // Fundo escuro ("night", a aba SOS) pede icones CLAROS na barra de status:
+  // com o `style="dark"` global do _layout, hora/bateria/sinal sumiam no azul
+  // escuro (visto no Redmi em 2026-12-20). Por foco, nao por montagem: as abas
+  // ficam montadas, entao um <StatusBar> aqui vazaria o claro para as outras.
+  const night = tone === "night";
+  useFocusEffect(
+    useCallback(() => {
+      if (!night) return;
+      setStatusBarStyle("light");
+      return () => setStatusBarStyle("dark");
+    }, [night]),
+  );
 
   return (
     <SafeAreaView edges={edges} className={cn("flex-1", toneClass[tone])}>
