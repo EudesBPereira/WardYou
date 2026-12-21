@@ -72,7 +72,7 @@
     "autolinking": {
       "nativeModulesDir": "./modules",
       "android": {
-        "buildFromSource": ["expo-task-manager"]
+        "buildFromSource": ["expo-task-manager", "unimodules-app-loader"]
       }
     }
   }

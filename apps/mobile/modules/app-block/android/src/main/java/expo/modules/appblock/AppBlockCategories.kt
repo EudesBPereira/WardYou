@@ -57,9 +57,36 @@ object AppBlockCategories {
    * needs it for Wi-Fi/Bluetooth/volume, so charging it would punish exactly the
    * visits the blocker already allows.
    */
+  /**
+   * Every enabled keyboard (IME) plus the current default one. A keyboard is
+   * part of the SYSTEM, not an app the child "uses": seen on the Redmi
+   * (2026-12-20), the firewall treated Gboard as a not-allowed app and kicked
+   * the child Home the moment ANY text field was tapped -- typing was
+   * impossible everywhere, WardYou included.
+   */
+  fun keyboardPackages(context: Context): Set<String> {
+    val out = HashSet<String>()
+    try {
+      val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE)
+        as? android.view.inputmethod.InputMethodManager
+      imm?.enabledInputMethodList?.forEach { out.add(it.packageName) }
+    } catch (e: Exception) {
+      // best-effort
+    }
+    try {
+      // "com.google.android.inputmethod.latin/com.android.inputmethod.latin.LatinIME"
+      Settings.Secure.getString(context.contentResolver, Settings.Secure.DEFAULT_INPUT_METHOD)
+        ?.substringBefore('/')?.takeIf { it.isNotBlank() }?.let { out.add(it) }
+    } catch (e: Exception) {
+      // best-effort
+    }
+    return out
+  }
+
   fun uncountedPackages(context: Context): Set<String> {
     val out = HashSet<String>()
     out.add(context.packageName)
+    out.addAll(keyboardPackages(context))
     out.add("android")
     out.add("com.android.systemui")
     out.add("com.android.settings")

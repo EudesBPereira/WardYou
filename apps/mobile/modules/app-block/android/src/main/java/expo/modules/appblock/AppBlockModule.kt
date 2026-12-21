@@ -549,6 +549,8 @@ class AppBlockModule : Module() {
     // Center etc.); falls back to the app's own settings page.
     Function("openAutostartSettings") {
       val context = appContext.reactContext ?: return@Function Unit
+      // Opens MIUI "Seguranca": trusted ~60s like openAppSettings.
+      AppBlockAccessibilityService.trustAppInfoShortcut()
       val candidates = listOf(
         // MIUI / HyperOS
         Intent().setClassName("com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity"),
@@ -853,26 +855,11 @@ class AppBlockModule : Module() {
       )
     }
 
-    // Keyboards (IMEs) commonly have NO launcher activity of their own — Gboard's
-    // settings open via Settings > Idiomas, not a home-screen icon — so the
-    // LAUNCHER query above silently drops them: the child can rack up real
-    // screen time on Gboard and the guardian never gets a rule row to allow/
-    // limit it, or gets one later with no resolved name. InputMethodManager
-    // exposes installed/enabled IMEs directly, no launcher intent needed.
-    try {
-      val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE)
-        as? android.view.inputmethod.InputMethodManager
-      for (imi in imm?.enabledInputMethodList ?: emptyList()) {
-        val pkg = imi.packageName
-        if (pkg == context.packageName || !seen.add(pkg)) continue
-        arr.put(
-          JSONObject().put("packageName", pkg).put("label", resolveLabel(pm, pkg))
-            .put("category", categoryOfPackage(pm, pkg)),
-        )
-      }
-    } catch (e: Exception) {
-      // best-effort — worst case the IME stays missing from the list, same as before
-    }
+    // Keyboards (IMEs) are deliberately NOT reported as apps any more: they are
+    // system, always allowed by the shield (AppBlockCategories.keyboardPackages)
+    // and not counted as screen time. Listing Gboard as something the guardian
+    // could "block" is what made the firewall kick the child out of every text
+    // field (2026-12-20).
 
     return arr.toString()
   }

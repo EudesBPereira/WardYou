@@ -441,6 +441,12 @@ class AppBlockAccessibilityService : AccessibilityService() {
    */
   private fun isPackageBlockedNow(packageName: String): Boolean {
     if (essentialAllow().contains(packageName)) return false
+    // MIUI puts App info / autostart / battery saver inside "Seguranca"
+    // (com.miui.securitycenter), which the firewall blocks like any app --
+    // and with it WardYou's own "fix this permission" shortcuts (seen on the
+    // Redmi, 2026-12-20). For the ~60s after WARDYOU opened such a page it
+    // passes; the Settings guard above still refuses the dangerous dialogs.
+    if (isAppInfoTrusted() && settingsPackages.contains(packageName)) return false
     val hardBlockNow = AppBlockTimeRules.isHardBlockActive(applicationContext) ||
       AppBlockTimeRules.isPauseActive(applicationContext)
     val tempAllowed = AppBlockTimeRules.activeTempAllows(applicationContext)
@@ -583,6 +589,9 @@ class AppBlockAccessibilityService : AccessibilityService() {
     launchers = homes
     set.add("com.android.systemui")
     set.add("android")
+    // Keyboards are system, never "an app": blocking Gboard made typing
+    // impossible in every app (AppBlockCategories.keyboardPackages).
+    set.addAll(AppBlockCategories.keyboardPackages(applicationContext))
     resolvePackage(pm, Intent(Intent.ACTION_DIAL))?.let { set.add(it) }
     resolvePackage(pm, Intent("android.intent.action.CALL_BUTTON"))?.let { set.add(it) }
     // Settings itself must never be blocked — otherwise, once firewall mode is on,
