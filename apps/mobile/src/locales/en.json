@@ -586,7 +586,7 @@
     "lockPromptLater": "Arm without lock",
     "lockDisabledTitle": "Screen lock inactive",
     "lockDisabledBody": "The alarm still fires, but the screen won't lock on theft. Tap to turn on the device administrator protection.",
-    "biometricUnlock": "Turn off with fingerprint",
+    "biometricUnlock": "Turn off with fingerprint or screen lock",
     "biometricPrompt": "Authenticate to turn off the alarm",
     "needsDeviceAuthTitle": "Screen lock required",
     "needsDeviceAuthBody": "Guard Mode can only be turned off with your fingerprint or the device lock. Set up a screen lock in Android settings before enabling it.",

@@ -15,7 +15,7 @@ import { useTripInvitePreview } from "./queries";
 
 function leave() {
   if (router.canGoBack()) router.back();
-  else router.replace("/(tabs)/trips");
+  else router.dismissTo("/(tabs)/trips");
 }
 
 /**
@@ -59,7 +59,7 @@ export function TripConsentScreen() {
       });
       // Gesto do usuario: agora que aceitou, e o momento de pedir a localizacao.
       if (location) void requestLocationAlways();
-      router.replace("/(tabs)/trips");
+      router.dismissTo("/(tabs)/trips");
     } catch (e) {
       const invalid = e instanceof ApiError && [400, 404, 409, 410].includes(e.status);
       Alert.alert(t("tripConsent.title"), invalid ? t("trips.join.invalid") : t("common.genericError"));

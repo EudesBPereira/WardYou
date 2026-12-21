@@ -7,7 +7,7 @@ import { colors } from "@/theme";
 import { useSession } from "@/stores/session";
 import { useAppLock, consumeRelockSuppression } from "@/stores/appLock";
 import { useMyProfile } from "@/features/profile/queries";
-import { authenticateBiometric, cancelBiometricPrompt, hasDeviceAuth } from "@/services/auth/biometrics";
+import { authenticateBiometric, hasDeviceAuth } from "@/services/auth/biometrics";
 
 /**
  * WhatsApp-style biometric lock. Wraps the app: while authenticated and the
@@ -107,7 +107,7 @@ export function AppLockGate({ children }: { children: React.ReactNode }) {
   }, [lock]);
 
   // Gera um id por tentativa. Uma tentativa PENDURADA que resolve tarde
-  // demais (ver cancelBiometricPrompt abaixo) nao pode pisar no estado de
+  // demais nao pode pisar no estado de
   // uma tentativa mais nova via seu proprio `finally`/resultado.
   const promptAttemptRef = useRef(0);
 
@@ -133,16 +133,8 @@ export function AppLockGate({ children }: { children: React.ReactNode }) {
     // "nao abre a opcao de desbloquear" relatado pelo fundador.
     if (origem === "auto" && prompting) return;
     const myAttempt = ++promptAttemptRef.current;
-    // COMPLEMENTO 2026-09-11 (achado de QA em outro aparelho, POCO, resume
-    // "morno" via monkey/intent do launcher): a correcao acima (bypassar a
-    // guarda para toque manual) deixa o toque sempre CHAMAR de novo, mas sem
-    // isto ele chama authenticateAsync() uma SEGUNDA vez com a tentativa
-    // anterior ainda pendurada por baixo -- comportamento indefinido do lado
-    // nativo (o Android nao promete o que acontece com dois authenticate()
-    // simultaneos). Cancelar a pendurada primeiro garante uma chamada nativa
-    // limpa a cada toque, e o id de tentativa acima impede que o resultado
-    // (tardio) da cancelada derrube o estado da nova.
-    if (prompting) cancelBiometricPrompt();
+    // authenticateBiometric ja larga a tentativa pendurada antes de pedir de novo;
+    // o id acima impede que o resultado tardio dela derrube o estado da nova.
     setPrompting(true);
     try {
       const ok = await authenticateBiometric(t("appLock.prompt"));

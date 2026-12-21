@@ -78,7 +78,7 @@ function AddChildGuide() {
       <Button
         label={t("parental.addChild.invite")}
         icon="person-add"
-        onPress={() => router.navigate("/(tabs)/family" as never)}
+        onPress={() => router.dismissTo("/(tabs)/family" as never)}
       />
     </Card>
   );

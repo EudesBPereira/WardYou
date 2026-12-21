@@ -66,7 +66,7 @@ export default function RingAlertScreen() {
         {active ? (
           <Button label={t("ringDevice.imOk")} icon="checkmark" fullWidth onPress={imOk} />
         ) : (
-          <Button label={t("ringDevice.close")} variant="secondary" fullWidth onPress={() => router.replace("/(tabs)" as never)} />
+          <Button label={t("ringDevice.close")} variant="secondary" fullWidth onPress={() => router.dismissTo("/(tabs)" as never)} />
         )}
       </View>
     </View>

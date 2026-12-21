@@ -141,7 +141,7 @@ function ChildSetupScreenImpl() {
 
   function leave() {
     if (router.canGoBack()) router.back();
-    else router.replace("/(tabs)" as never);
+    else router.dismissTo("/(tabs)" as never);
   }
 
   function skip(step: StepId) {

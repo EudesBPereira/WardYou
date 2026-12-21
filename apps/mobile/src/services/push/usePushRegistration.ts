@@ -9,7 +9,8 @@ import { useSession } from "@/stores/session";
 import type { DeviceDto } from "@/features/devices/queries";
 import { registerForPush, pushSupported, usePushGrantNonce } from "./pushService";
 import { registerPushBackgroundTask } from "./pushBackgroundTask";
-import { routeForPush } from "./pushRoutes";
+import { openTab } from "@/services/navigation/openTab";
+import { isTabRoute, routeForPush } from "./pushRoutes";
 import { handleSosAckPush } from "@/features/sos/ackStore";
 import { handleRingPush } from "@/features/ring/ringDevice";
 
@@ -22,16 +23,29 @@ function deviceLabel(): string {
   }
 }
 
+/** Reopening the app in a live process returns the same last tap again. */
+let lastTapId: string | undefined;
+
 /** Route a tapped notification to the relevant screen (see pushRoutes.ts). */
 function handleNotificationData(data: Record<string, unknown> | undefined) {
   try {
     // "Pedro viu e esta indo": guarda o reconhecimento para a tela de SOS.
     if (data?.type === "sos" || data?.type === "sos_acknowledged") handleSosAckPush(data);
     const route = routeForPush(data);
-    if (route) router.navigate(route as never);
+    if (route && isTabRoute(route)) openTab(route);
+    else if (route) router.navigate(route as never);
   } catch {
     /* navigation best-effort */
   }
+}
+
+function handleTap(response: unknown) {
+  const request = (
+    response as { notification?: { request?: { identifier?: string; content?: { data?: Record<string, unknown> } } } } | null
+  )?.notification?.request;
+  if (!request || (request.identifier && request.identifier === lastTapId)) return;
+  lastTapId = request.identifier;
+  handleNotificationData(request.content?.data);
 }
 
 /**
@@ -75,9 +89,7 @@ export function usePushRegistration() {
         if (data?.type === "ring-device") void handleRingPush(data);
       });
       sub = Notifications.addNotificationResponseReceivedListener((response: unknown) => {
-        const data = (response as { notification?: { request?: { content?: { data?: Record<string, unknown> } } } })
-          ?.notification?.request?.content?.data;
-        handleNotificationData(data);
+        handleTap(response);
       });
       // Cold start: the app was fully closed and got launched by tapping the
       // notification. addNotificationResponseReceivedListener only fires for
@@ -85,11 +97,7 @@ export function usePushRegistration() {
       // a terminated-app launch is delivered here instead and would
       // otherwise be silently dropped, always landing on the generic Home.
       Notifications.getLastNotificationResponseAsync()
-        .then((response: unknown) => {
-          const data = (response as { notification?: { request?: { content?: { data?: Record<string, unknown> } } } })
-            ?.notification?.request?.content?.data;
-          if (data) handleNotificationData(data);
-        })
+        .then(handleTap)
         .catch(() => {});
     } catch {
       /* expo-notifications unavailable */

@@ -52,7 +52,7 @@ export default function ElderConsentScreen() {
       // So marca "decidido" depois de gravar com sucesso; recusar (nada ligado)
       // tambem e uma decisao e fecha a tela.
       if (userId) await useConsentGates.getState().patch(userId, { elderDecided: true });
-      router.replace("/(tabs)");
+      router.dismissTo("/(tabs)");
     } catch {
       Alert.alert(t("elderConsent.title"), t("common.genericError"));
     } finally {

@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { Ionicons } from "@expo/vector-icons";
 import * as Network from "expo-network";
 import * as Linking from "expo-linking";
+import { sirenScreen } from "./useSirenGuard";
 import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
 import { useAudioPlayer, setAudioModeAsync } from "expo-audio";
 import * as AppBlock from "@modules/app-block";
@@ -115,6 +116,13 @@ export function AntifurtoAlarmOverlay({
     if (Platform.OS !== "android" || !visible) return undefined;
     const sub = BackHandler.addEventListener("hardwareBackPress", () => true);
     return () => sub.remove();
+  }, [visible]);
+
+  useEffect(() => {
+    sirenScreen.alarmVisible = visible;
+    return () => {
+      sirenScreen.alarmVisible = false;
+    };
   }, [visible]);
 
   useEffect(() => {

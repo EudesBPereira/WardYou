@@ -9,7 +9,7 @@
     "ios": "expo run:ios",
     "web": "expo start --web",
     "typecheck": "tsc --noEmit",
-    "test": "node --experimental-strip-types --test src/features/parental/enforcementLogic.test.ts src/features/parental/websiteBlocking.test.ts src/features/parental/settingsGuard.test.ts src/features/parental/taskCompletion.test.ts src/features/parental/essentialApps.test.ts src/features/elder/medLogic.test.ts src/lib/staleness.test.ts src/lib/legal.test.ts src/lib/timeAgo.test.ts src/lib/siteLinks.test.ts src/features/home/homeStatus.test.ts src/features/home/firstSteps.test.ts src/features/sos/sosCard.test.ts src/features/privacy/deleteAccount.test.ts src/services/location/tripDelivery.test.ts src/services/location/presenceTrackingRules.test.ts src/services/location/presenceDeliveryRules.test.ts src/features/disclosure/disclosureRules.test.ts src/features/childSetup/setupRules.test.ts src/lib/permissionAsk.test.ts src/services/location/geofencePlan.test.ts src/features/devices/childPlatforms.test.ts src/lib/reportMailto.test.ts src/features/family/guardianInvite.test.ts src/features/ring/ringPayload.test.ts src/services/push/pushRoutes.test.ts scripts/patch-expo-task-manager.test.js"
+    "test": "node --experimental-strip-types --test \"src/**/*.test.ts\" scripts/patch-expo-task-manager.test.js"
   },
   "dependencies": {
     "@expo-google-fonts/inter": "^0.4.2",

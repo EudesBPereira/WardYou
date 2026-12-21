@@ -14,7 +14,7 @@ import {
 } from "@/components/ui";
 import * as AppBlock from "@modules/app-block";
 import { requestAntifurtoLock } from "@/features/disclosure/flows";
-import { getBiometricSupport } from "@/services/auth/biometrics";
+import { hasDeviceAuth } from "@/services/auth/biometrics";
 import { confirmSensitive } from "@/services/auth/confirmSensitive";
 import { useMyFamilies, useFamilyMembers } from "@/features/family/queries";
 import { useActiveSos, useCloseSos, useIncomingSos } from "@/features/sos/queries";
@@ -32,6 +32,7 @@ import { hasNativeTriggerGrant } from "@/features/sos/nativeTriggerGrant";
 import { useRushDetection } from "@/features/sos/useRushDetection";
 import { LegalLinkedText } from "@/features/legal/LinkedText";
 import { AntifurtoAlarmOverlay } from "@/features/sos/AntifurtoAlarmOverlay";
+import { sirenScreen } from "@/features/sos/useSirenGuard";
 import { capabilities } from "@/lib/platformCapabilities";
 
 // Teste da sirene: 3s a 30% do volume de alarme. Baixo de proposito -- o
@@ -60,8 +61,12 @@ export default function SosScreen() {
     if (sirenTesting) return;
     const r = AppBlock.testSiren(SIREN_TEST_MS, SIREN_TEST_VOLUME);
     if (r === "playing" || r === "silenced") {
+      sirenScreen.testing = true;
       setSirenTesting(true);
-      setTimeout(() => setSirenTesting(false), SIREN_TEST_MS);
+      setTimeout(() => {
+        sirenScreen.testing = false;
+        setSirenTesting(false);
+      }, SIREN_TEST_MS + 500);
     }
     if (r === "silenced") Alert.alert(t("antifurto.testSilencedTitle"), t("antifurto.testSilencedBody"));
     else if (r === "busy") Alert.alert(t("antifurto.testBusy"));
@@ -121,10 +126,8 @@ export default function SosScreen() {
   // O Modo Guarda depende da autenticacao do aparelho: so o dono desliga o
   // alarme. Nao ha PIN proprio do app (removido em 2026-09-09) — o SO ja cai
   // para PIN/padrao do aparelho quando a digital falha.
-  const [biometricAvailable, setBiometricAvailable] = useState(false);
   useEffect(() => {
     useAntifurtoStore.getState().hydrate();
-    getBiometricSupport().then((s) => setBiometricAvailable(s.available));
   }, []);
 
   // Whether the post-snatch screen lock can actually fire (accessibility
@@ -223,7 +226,10 @@ export default function SosScreen() {
     // cai para PIN/padrao do proprio Android). Sem nenhuma credencial cadastrada
     // nao ha como desligar, entao nem armamos — armar seria criar um alarme que
     // o dono nao consegue calar.
-    if (next && !biometricAvailable) {
+    // hasDeviceAuth, nao so digital: um aparelho com PIN e sem digital desliga o
+    // alarme com o PIN, e era recusado aqui com "cadastre um bloqueio de tela".
+    // Conferido no toque: a pessoa pode ter acabado de cadastrar o bloqueio.
+    if (next && !(await hasDeviceAuth())) {
       Alert.alert(t("antifurto.needsDeviceAuthTitle"), t("antifurto.needsDeviceAuthBody"));
       return;
     }

@@ -66,7 +66,7 @@ export default function RegisterScreen() {
         acceptedTermsVersion: TERMS_VERSION,
         birthYear,
       });
-      router.replace("/(tabs)");
+      router.dismissTo("/(tabs)");
     } catch (e) {
       setError(e instanceof ApiError ? e.message : t("auth.errors.generic"));
     } finally {

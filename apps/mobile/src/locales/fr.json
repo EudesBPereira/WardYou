@@ -586,7 +586,7 @@
     "lockPromptLater": "Armer sans verrouillage",
     "lockDisabledTitle": "Verrouillage de l’écran inactif",
     "lockDisabledBody": "L’alarme se déclenche, mais l’écran ne sera pas verrouillé en cas de vol. Touchez pour activer la protection d’administrateur de l’appareil.",
-    "biometricUnlock": "Arrêter avec l’empreinte",
+    "biometricUnlock": "Arrêter avec l’empreinte ou le code de l’appareil",
     "biometricPrompt": "Authentifiez-vous pour arrêter l’alarme",
     "needsDeviceAuthTitle": "Verrouillage d'écran requis",
     "needsDeviceAuthBody": "Le Mode Garde ne se désactive qu'avec votre empreinte ou le verrouillage de l'appareil. Configurez un verrouillage d'écran dans les paramètres Android avant de l'activer.",

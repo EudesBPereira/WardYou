@@ -41,13 +41,13 @@ export default function OnboardingScreen() {
       return;
     }
     await acknowledge(profile.userId, "tutor");
-    router.replace("/(tabs)");
+    router.dismissTo("/(tabs)");
   }
 
   async function chooseTraveler() {
     if (!profile) return;
     await acknowledge(profile.userId, "traveler");
-    router.replace("/(tabs)");
+    router.dismissTo("/(tabs)");
   }
 
   async function handleJoin(code: string) {

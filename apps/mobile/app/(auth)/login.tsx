@@ -25,7 +25,7 @@ export default function LoginScreen() {
     setLoading(true);
     try {
       await authApi.login({ email: email.trim(), password });
-      router.replace("/(tabs)");
+      router.dismissTo("/(tabs)");
     } catch (e) {
       setError(e instanceof ApiError ? e.message : t("auth.errors.generic"));
     } finally {

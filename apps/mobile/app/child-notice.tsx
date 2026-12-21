@@ -61,7 +61,7 @@ export default function ChildNoticeScreen() {
   async function onUnderstood() {
     if (userId) await useConsentGates.getState().patch(userId, { childNoticeSeen: true });
     if (router.canGoBack()) router.back();
-    else router.replace("/(tabs)");
+    else router.dismissTo("/(tabs)");
   }
 
   return (

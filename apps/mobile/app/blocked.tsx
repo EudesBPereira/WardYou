@@ -111,7 +111,7 @@ export default function BlockedScreen() {
         )}
         {requestExtra.isPending ? <ActivityIndicator color={colors.brand[500]} /> : null}
 
-        <Button label={t("blocked.goHome")} variant="ghost" fullWidth onPress={() => router.replace("/")} />
+        <Button label={t("blocked.goHome")} variant="ghost" fullWidth onPress={() => router.dismissTo("/")} />
       </View>
     </View>
   );

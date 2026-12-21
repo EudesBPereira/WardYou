@@ -26,7 +26,7 @@ export function GoogleSignInButton({ onError }: Props) {
     setLoading(true);
     try {
       await authApi.googleSignIn();
-      router.replace("/(tabs)");
+      router.dismissTo("/(tabs)");
     } catch (e) {
       // User dismissing the browser isn't an error worth showing.
       if (e instanceof ApiError && e.message === "cancelled") return;

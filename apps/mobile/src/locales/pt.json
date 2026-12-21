@@ -586,7 +586,7 @@
     "lockPromptLater": "Armar sem bloqueio",
     "lockDisabledTitle": "Bloqueio de tela inativo",
     "lockDisabledBody": "O alarme dispara, mas a tela não será bloqueada no roubo. Toque para ativar a proteção de administrador do aparelho.",
-    "biometricUnlock": "Desligar com a digital",
+    "biometricUnlock": "Desligar com digital ou senha do aparelho",
     "biometricPrompt": "Autentique para desligar o alarme",
     "needsDeviceAuthTitle": "Bloqueio de tela necessário",
     "needsDeviceAuthBody": "O Modo Guarda só desliga com a sua digital ou o bloqueio do aparelho. Cadastre um bloqueio de tela nas configurações do Android antes de ativar.",

@@ -35,14 +35,16 @@ export default function AntifurtoTriggeredRoute() {
     const nonce = typeof params.n === "string" ? params.n : null;
     if (!AppBlock.consumeAntifurtoNonce(nonce)) {
       AppBlock.nativeLog("wardyou-antifurto", "deep link antifurto-triggered REJEITADO (sem nonce valido)");
-      router.replace("/(tabs)" as never);
+      router.dismissTo("/(tabs)" as never);
       return;
     }
     const at = params.at ?? String(Date.now());
     // /sos so honra `nativeTriggeredAt` se esta concessao existir (ver
     // nativeTriggerGrant.ts): impede que um link wardyou:///sos?... va direto.
     grantNativeTrigger(at);
-    router.replace({ pathname: "/sos", params: { nativeTriggeredAt: at } } as never);
+    // dismissTo, nao replace: replace empilhava OUTRA copia das abas, com outra
+    // tela de SOS e outro alarme, e o dono precisava do PIN duas vezes.
+    router.dismissTo({ pathname: "/sos", params: { nativeTriggeredAt: at } } as never);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

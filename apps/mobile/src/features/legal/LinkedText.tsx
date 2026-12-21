@@ -44,7 +44,8 @@ export function LegalLinkedText({ i18nKey, ...rest }: Props) {
           <Text
             key={i}
             variant={rest.variant}
-            color="brand"
+            // Brand blue is unreadable on the dark SOS screen.
+            color={rest.color === "inverse" ? "inverse" : "brand"}
             accessibilityRole="link"
             onPress={() => openLegal(p.kind as "terms" | "privacy", i18n.language)}
             className="underline"

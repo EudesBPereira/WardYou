@@ -32,6 +32,9 @@ import { loadPersistedLanguage } from "@/i18n";
 import { useSession } from "@/stores/session";
 import { useOnboardingStore } from "@/stores/onboarding";
 import { useAntifurtoRemoteSync } from "@/features/sos/antifurtoRemote";
+import { useSirenGuard } from "@/features/sos/useSirenGuard";
+import { noteCurrentRoute } from "@/services/navigation/openTab";
+import { noteRootMount, useRelaunchLink } from "@/services/navigation/useRelaunchLink";
 import { useAppLock } from "@/stores/appLock";
 import { useAntifurtoStore } from "@/stores/antifurto";
 import { AppLockGate } from "@/components/AppLockGate";
@@ -118,6 +121,9 @@ function AuthGate() {
   usePushRegistration();
   useAppBlockRequests();
   useAntifurtoRemoteSync();
+  useEffect(() => noteCurrentRoute(segments[0]), [segments]);
+  useRelaunchLink();
+  useSirenGuard();
 
   const { data: profile, isLoading: profileLoading } = useMyProfile();
   const onboardingHydrated = useOnboardingStore((s) => s.hydrated);
@@ -139,7 +145,7 @@ function AuthGate() {
     }
 
     if (inAuthGroup) {
-      router.replace("/(tabs)");
+      router.dismissTo("/(tabs)");
       return;
     }
 
@@ -173,7 +179,7 @@ function AuthGate() {
       return;
     }
     if (inOnboarding || inPending || inAcceptTerms) {
-      router.replace("/(tabs)");
+      router.dismissTo("/(tabs)");
     }
   }, [status, segments, router, profile, profileLoading, onboardingHydrated, modeByUserId, consentGate]);
 
@@ -197,6 +203,7 @@ export default function RootLayout() {
   const sessionHydrated = useSession((s) => s.status) !== "loading";
   const onboardingHydrated = useOnboardingStore((s) => s.hydrated);
   const [bootTimedOut, setBootTimedOut] = useState(false);
+  useState(noteRootMount);
 
   useEffect(() => {
     loadPersistedLanguage();

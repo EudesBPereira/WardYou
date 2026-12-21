@@ -1,4 +1,11 @@
 /**
+ * Tab screens are always mounted: a notification that opens one must use
+ * `openTab`, never a plain `navigate` (see services/navigation/openTab.ts).
+ */
+const TAB_ROUTES = new Set(["/(tabs)", "/family", "/trips", "/tasks", "/sos"]);
+export const isTabRoute = (route: string): boolean => TAB_ROUTES.has(route);
+
+/**
  * Which screen a tapped notification opens, by its `data.type` (see every
  * pushToUser(s) call in apps/api). Null = just bring the app to the front.
  * Pure on purpose: a type missing here fails silently on a real phone.

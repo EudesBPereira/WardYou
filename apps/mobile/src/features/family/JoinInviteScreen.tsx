@@ -41,7 +41,8 @@ export function JoinInviteScreen() {
       // E7/C5: sem sessao, o link abre o CADASTRO (quem recebe o convite quase
       // sempre ainda nao tem conta), nao o login. O codigo e o papel ficam
       // guardados e sao resgatados logo depois do cadastro.
-      router.replace(status === "authenticated" ? "/(tabs)/family" : "/(auth)/register");
+      if (status === "authenticated") router.dismissTo("/(tabs)/family");
+      else router.replace("/(auth)/register");
     })();
   }, [status, code, qc]);
 

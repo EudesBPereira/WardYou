@@ -1,4 +1,4 @@
-import { Platform } from "react-native";
+import { AppState, Platform } from "react-native";
 
 // Thin wrapper over expo-local-authentication, loaded lazily so the web bundle
 // never pulls the native module. Every call is best-effort and resolves to a
@@ -69,21 +69,47 @@ export async function hasDeviceAuth(): Promise<boolean> {
 const PROMPT_TIMEOUT_MS = 60_000;
 
 /**
+ * The native attempt that has not answered yet, if any.
+ *
+ * When Android refuses the sheet in silence ("Unable to start authentication.
+ * Called after onSaveInstanceState()", e.g. the app lock asking with the screen
+ * off), expo-local-authentication never answers AND keeps `isAuthenticating` on:
+ * from then on every authenticateAsync returns without showing anything. Seen on
+ * 2026-12-21 with the anti-theft siren on: the owner tapped "turn off" and no PIN
+ * sheet ever came. `cancelAuthenticate` clears that flag, so every new attempt
+ * drops a stuck one first - here, for all callers, not one screen at a time.
+ */
+let pendingAttempt: object | null = null;
+
+/**
  * Prompt for the user's biometric (or device credential fallback). Resolves
  * true only on a confirmed success. `promptMessage` is shown by the OS sheet.
  */
 export async function authenticateBiometric(promptMessage: string): Promise<boolean> {
   if (Platform.OS === "web") return false;
+  // Nobody can answer a sheet in the background, and asking is what gets it stuck.
+  if (AppState.currentState === "background") return false;
   try {
     const LA = require("expo-local-authentication");
+    if (pendingAttempt) {
+      await LA.cancelAuthenticate?.();
+      // A sheet that WAS open reports its cancellation asynchronously; let it
+      // land before the new attempt, or it would answer for it.
+      await new Promise((resolve) => setTimeout(resolve, 200));
+    }
+    const attempt = {};
+    pendingAttempt = attempt;
+    const native = LA.authenticateAsync({
+      promptMessage,
+      // Fall back to the device PIN/pattern if biometrics fail repeatedly, so
+      // the owner is never permanently locked out of their own app.
+      disableDeviceFallback: false,
+      cancelLabel: undefined,
+    }).finally(() => {
+      if (pendingAttempt === attempt) pendingAttempt = null;
+    });
     const res = await Promise.race([
-      LA.authenticateAsync({
-        promptMessage,
-        // Fall back to the device PIN/pattern if biometrics fail repeatedly, so
-        // the owner is never permanently locked out of their own app.
-        disableDeviceFallback: false,
-        cancelLabel: undefined,
-      }),
+      native,
       new Promise<null>((resolve) => setTimeout(() => resolve(null), PROMPT_TIMEOUT_MS)),
     ]);
     // `null` = estourou o teto acima. Tratado como "nao autenticou", nunca
@@ -92,31 +118,5 @@ export async function authenticateBiometric(promptMessage: string): Promise<bool
     return !!res?.success;
   } catch {
     return false;
-  }
-}
-
-/**
- * Cancela uma chamada authenticateAsync() pendurada.
- *
- * Achado de QA 2026-09-11 (POCO, resume "morno" via monkey/intent do
- * launcher, processo ja vivo): o BiometricPrompt as vezes falha em subir
- * silenciosamente -- a mesma race ja documentada acima (activity ainda nao
- * resumed) -- e a promessa de authenticateAsync fica pendurada ate
- * PROMPT_TIMEOUT_MS (60s) sem NENHUMA UI visivel. Reproduzido ao vivo: a tela
- * "WardYou bloqueado" ficou presa, 5 toques em "Desbloquear" ao longo de ~2min
- * sem nenhum efeito (nem log de tentativa de autenticacao no logcat), e a
- * UNICA recuperacao foi `force-stop` -- que um usuario real nao sabe fazer.
- * `cancelAuthenticate()` deixa um NOVO toque desistir da tentativa pendurada
- * na hora, em vez de o usuario ficar refem de um teto de 60s as cegas — ver o
- * uso em AppLockGate.promptUnlock(). Best-effort: nao ha nada melhor a fazer
- * se a API nao existir ou falhar.
- */
-export function cancelBiometricPrompt(): void {
-  if (Platform.OS === "web") return;
-  try {
-    const LA = require("expo-local-authentication");
-    void LA.cancelAuthenticate?.();
-  } catch {
-    /* best-effort */
   }
 }

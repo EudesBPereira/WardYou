@@ -586,7 +586,7 @@
     "lockPromptLater": "Armar sin bloqueo",
     "lockDisabledTitle": "Bloqueo de pantalla inactivo",
     "lockDisabledBody": "La alarma se dispara, pero la pantalla no se bloqueará ante un robo. Toca para activar la protección de administrador del dispositivo.",
-    "biometricUnlock": "Apagar con la huella",
+    "biometricUnlock": "Apagar con huella o bloqueo de pantalla",
     "biometricPrompt": "Autentícate para apagar la alarma",
     "needsDeviceAuthTitle": "Se requiere bloqueo de pantalla",
     "needsDeviceAuthBody": "El Modo Guardia solo se apaga con tu huella o el bloqueo del dispositivo. Configura un bloqueo de pantalla en los ajustes de Android antes de activarlo.",
