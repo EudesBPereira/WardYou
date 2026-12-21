@@ -564,6 +564,7 @@
     "callNamed": "Appeler {{name}}",
     "seeOnMap": "Voir sur la carte",
     "sending": "Envoi de l'alerte…",
+    "sendingOffline": "Pas de connexion pour l'instant. L'alerte part toute seule dès le retour du réseau — inutile d'appuyer à nouveau.",
     "sentTo_one": "Envoyée à {{count}} personne",
     "sentTo_other": "Envoyée à {{count}} personnes",
     "sentUnknown": "Alerte envoyée",

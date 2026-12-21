@@ -44,7 +44,7 @@ export default function SosScreen() {
   const { t } = useTranslation();
   const { data: families = [] } = useMyFamilies();
   const { data: activeSos = [] } = useActiveSos();
-  const { fire, isPending } = useFireSos();
+  const { fire, isPending, retrying } = useFireSos();
   const close = useCloseSos();
   const { data: incomingSos = [] } = useIncomingSos();
   const { data: familyMembers = [], isSuccess: membersLoaded } = useFamilyMembers();
@@ -328,9 +328,16 @@ export default function SosScreen() {
       {isPending && !active ? (
         <Card className="mb-2 flex-row items-center gap-3 border border-danger-500/40">
           <ActivityIndicator color={colors.danger[500]} />
-          <Text variant="title" color="danger" className="flex-1">
-            {t("sos.sending")}
-          </Text>
+          <View className="flex-1 gap-1">
+            <Text variant="title" color="danger">
+              {t("sos.sending")}
+            </Text>
+            {retrying ? (
+              <Text variant="body" color="muted">
+                {t("sos.sendingOffline")}
+              </Text>
+            ) : null}
+          </View>
         </Card>
       ) : null}
 

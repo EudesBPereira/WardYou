@@ -1,6 +1,8 @@
+import { useRef } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMocks } from "@/lib/env";
 import { ApiError, apiClient } from "@/services/api/client";
+import { SOS_ATTEMPT_TIMEOUT_MS, shouldRetrySos, sosRetryDelay } from "./sosRetry";
 import type { SosEventDto, IncomingSosDto, TriggerSosRequest } from "@/services/api/types";
 
 /** The user's currently active SOS events (for showing an "active" banner). */
@@ -15,15 +17,24 @@ export function useActiveSos() {
   });
 }
 
-/** Trigger an SOS. Optionally attaches the current position and a family. */
+/** Trigger an SOS. Optionally attaches the current position and a family.
+ *  Sem rede, insiste sozinho por ~30 min (ver `sosRetry.ts`). */
 export function useTriggerSos() {
   const qc = useQueryClient();
+  const startedAt = useRef(0);
   return useMutation({
-    mutationFn: (req: TriggerSosRequest) => apiClient.post<SosEventDto>("/api/v1/sos", req),
-    // A weak signal deserves two more quick tries before telling someone in
-    // danger that it did not go out. Safe to repeat: the server merges them.
-    retry: (failures, error) => failures < 2 && !(error instanceof ApiError && error.status < 500),
-    retryDelay: 1500,
+    onMutate: () => {
+      startedAt.current = Date.now();
+    },
+    mutationFn: (req: TriggerSosRequest) =>
+      apiClient.post<SosEventDto>("/api/v1/sos", req, true, SOS_ATTEMPT_TIMEOUT_MS),
+    retry: (failures, error) =>
+      shouldRetrySos(
+        failures,
+        error instanceof ApiError ? (error.status < 500 ? "client" : "server") : "network",
+        Date.now() - startedAt.current,
+      ),
+    retryDelay: sosRetryDelay,
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["sos"] });
     },

@@ -82,5 +82,6 @@ export function useFireSos() {
     },
     [mutateAsync],
   );
-  return { fire, isPending: trigger.isPending };
+  // failureCount > 0 com o pedido ainda pendente = sem rede, reenviando.
+  return { fire, isPending: trigger.isPending, retrying: trigger.isPending && trigger.failureCount > 0 };
 }

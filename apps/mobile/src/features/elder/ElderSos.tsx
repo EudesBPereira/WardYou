@@ -15,7 +15,7 @@ export function ElderSos() {
   const { t } = useTranslation();
   const { data: families = [], isSuccess: familiesLoaded } = useMyFamilies();
   const { data: activeSos = [] } = useActiveSos();
-  const { fire } = useFireSos();
+  const { fire, retrying } = useFireSos();
   const close = useCloseSos();
   const active = activeSos.length > 0;
 
@@ -70,6 +70,11 @@ export function ElderSos() {
             loading={close.isPending}
           />
         </View>
+      ) : null}
+      {retrying && !active ? (
+        <Text variant="body-strong" color="danger" className="px-2 text-center">
+          {t("sos.sendingOffline")}
+        </Text>
       ) : null}
       {familiesLoaded && families.length === 0 ? (
         <Text variant="body" color="muted" className="px-2 text-center">

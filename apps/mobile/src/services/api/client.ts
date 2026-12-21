@@ -19,18 +19,69 @@ interface RequestOptions {
   body?: unknown;
   auth?: boolean;
   signal?: AbortSignal;
+  timeoutMs?: number;
+}
+
+/**
+ * Tempo maximo de uma chamada. O React Native no Android cria o OkHttp com
+ * connect/read/write timeout = 0, isto e, INFINITO
+ * (OkHttpClientProvider.kt). Uma chamada feita no instante em que a rede some
+ * fica pendurada para sempre: em 2026-12-21 um SOS disparado em modo aviao
+ * ficou em "Enviando o alerta..." e nao saiu nem com a rede de volta.
+ */
+export const REQUEST_TIMEOUT_MS = 30_000;
+
+/** Falha de rede ou tempo esgotado: nao houve resposta do servidor. */
+export class NetworkError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "NetworkError";
+  }
+}
+
+async function fetchWithTimeout(
+  url: string,
+  init: RequestInit,
+  timeoutMs: number,
+  outer?: AbortSignal,
+): Promise<{ res: Response; done: () => void }> {
+  const controller = new AbortController();
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, timeoutMs);
+  const forward = () => controller.abort();
+  outer?.addEventListener("abort", forward);
+  const done = () => {
+    clearTimeout(timer);
+    outer?.removeEventListener("abort", forward);
+  };
+  try {
+    const res = await fetch(url, { ...init, signal: controller.signal });
+    return { res, done };
+  } catch (e) {
+    done();
+    // Aborto pedido por quem chamou continua sendo aborto (React Query cancela assim).
+    if (outer?.aborted && !timedOut) throw e;
+    throw new NetworkError(timedOut ? `sem resposta em ${timeoutMs} ms` : e instanceof Error ? e.message : String(e));
+  }
 }
 
 let refreshPromise: Promise<boolean> | null = null;
 
 async function refreshWith(refreshToken: string): Promise<AuthResponse | "invalid" | "error"> {
   try {
-    const res = await fetch(`${env.apiBaseUrl}/api/v1/auth/refresh-token`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ refreshToken }),
-    });
-    if (res.ok) return (await res.json()) as AuthResponse;
+    const { res, done } = await fetchWithTimeout(
+      `${env.apiBaseUrl}/api/v1/auth/refresh-token`,
+      { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ refreshToken }) },
+      REQUEST_TIMEOUT_MS,
+    );
+    try {
+      if (res.ok) return (await res.json()) as AuthResponse;
+    } finally {
+      done();
+    }
     // 4xx = the token is genuinely rejected; 5xx/other = transient.
     return res.status >= 400 && res.status < 500 ? "invalid" : "error";
   } catch {
@@ -83,7 +134,7 @@ function refreshTokens(): Promise<boolean> {
 }
 
 async function send<T>(path: string, options: RequestOptions, retrying = false): Promise<T> {
-  const { method = "GET", body, auth = true, signal } = options;
+  const { method = "GET", body, auth = true, signal, timeoutMs = REQUEST_TIMEOUT_MS } = options;
 
   const headers: Record<string, string> = { Accept: "application/json" };
   if (body !== undefined) headers["Content-Type"] = "application/json";
@@ -92,14 +143,21 @@ async function send<T>(path: string, options: RequestOptions, retrying = false):
     if (token) headers.Authorization = `Bearer ${token}`;
   }
 
-  const res = await fetch(`${env.apiBaseUrl}${path}`, {
-    method,
-    headers,
-    body: body !== undefined ? JSON.stringify(body) : undefined,
+  const { res, done } = await fetchWithTimeout(
+    `${env.apiBaseUrl}${path}`,
+    { method, headers, body: body !== undefined ? JSON.stringify(body) : undefined },
+    timeoutMs,
     signal,
-  });
+  );
+  try {
+    return await readResponse<T>(res, path, options, retrying);
+  } finally {
+    done();
+  }
+}
 
-  if (res.status === 401 && auth && !retrying) {
+async function readResponse<T>(res: Response, path: string, options: RequestOptions, retrying: boolean): Promise<T> {
+  if (res.status === 401 && options.auth !== false && !retrying) {
     const ok = await refreshTokens();
     if (ok) return send<T>(path, options, true);
   }
@@ -130,7 +188,8 @@ export const refreshSession = (): Promise<boolean> => refreshTokens();
 
 export const apiClient = {
   get: <T>(path: string, signal?: AbortSignal) => send<T>(path, { method: "GET", signal }),
-  post: <T>(path: string, body?: unknown, auth = true) => send<T>(path, { method: "POST", body, auth }),
+  post: <T>(path: string, body?: unknown, auth = true, timeoutMs?: number) =>
+    send<T>(path, { method: "POST", body, auth, timeoutMs }),
   put: <T>(path: string, body?: unknown) => send<T>(path, { method: "PUT", body }),
   del: <T>(path: string, body?: unknown) => send<T>(path, { method: "DELETE", body }),
 };
