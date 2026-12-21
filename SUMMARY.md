@@ -15,6 +15,24 @@
 > **Todo o código acionável foi entregue** — o que resta é validação em aparelho (usuário) + ações externas
 > (Google OAuth público, LGPD, pagamentos, Play Store) — ver seções abaixo.
 
+## 🆕 2026-12-21 (6ª parte) — SOS disparado sem rede agora sai quando a rede volta
+
+**Defeito crítico achado no emulador** (`700d966`): SOS segurado em modo avião ficava em "Enviando o
+alerta…" para sempre e **não chegava nem com a rede de volta** (mais de 2 min conferidos no
+`/sos/incoming`). Causas: o OkHttp do React Native no Android é criado com timeouts 0 (= infinito,
+`OkHttpClientProvider.kt`), então o pedido feito sem rede pendurava; e o SOS só tinha 2 novas tentativas.
+
+- `apiClient`: toda chamada tem tempo limite (30 s; o SOS usa 15 s por tentativa); falha de rede e
+  tempo esgotado viram `NetworkError`.
+- SOS (`features/sos/sosRetry.ts`, com teste): falha de rede é reenviada por 30 min (2 s, 5 s, 10 s,
+  depois a cada 15 s); 5xx 4 vezes; 4xx nunca. Repetir é seguro: o servidor junta SOS duplicados.
+- Tela de SOS e home do idoso: "Sem conexão agora. O alerta sai sozinho assim que a rede voltar" (4 idiomas).
+- **Conferido no emulador** com o APK novo: 1 min em modo avião, rede de volta às 23:56:46Z, o alerta
+  chegou às 23:56:58Z com posição e a tela passou a "Enviado para 1 pessoa".
+- Também visto hoje: depois de "Forçar parada" o Android **descarta** o push (FCM `result=CANCELLED`),
+  então o push que retoma o trajeto só funciona quando o sistema matou o app, não quando o usuário forçou
+  a parada. Limite do Android, não defeito.
+
 ## 🆕 2026-12-21 (5ª parte) — modos idoso e viajante no Xiaomi real
 
 Com autorização do fundador, o Android 14 do responsável (`eb2b48c0`) virou idoso e depois viajante

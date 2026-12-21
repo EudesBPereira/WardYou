@@ -103,7 +103,7 @@ Baterias automáticas, todas passando no QA em 2026-12-21: crianças 87/87, lan�
 | "Estou indo" | Quem recebe avisa que viu; quem pediu recebe push | Aparelho real | Push "Alguém viu seu SOS" |
 | Encerrar alerta | Quem pediu encerra; a família encerra um alerta já atendido, com confirmação | Aparelho real | Criança encerrou; cuidador encerrou o do idoso |
 | Números de emergência | 190, 192 e 193 na tela de SOS | Emulador | Visíveis também sem internet |
-| SOS sem internet | Diz que falhou e orienta ligar para a emergência | Emulador | Testado |
+| SOS sem internet | Avisa que está sem conexão e envia sozinho quando a rede volta (insiste por 30 min); os números de emergência continuam na tela | Emulador | Modo avião, 1 min sem rede: o alerta chegou 12 s depois da rede voltar, com posição |
 | SOS do companheiro de viagem | Quem não é da família, mas está no trajeto, recebe e atende | Emulador | Push, cartão e "Estou indo" |
 | Card do SOS recebido | Endereço, tempo e ações na home de quem recebe | Emulador | Visto pelo cuidador |
 
@@ -306,6 +306,7 @@ Baterias automáticas, todas passando no QA em 2026-12-21: crianças 87/87, lan�
 | Convite para quem já é membro | Dizia "código inválido" | `cd7c6da` |
 | Link de convite do idoso e da criança | Levava à aba Família de adulto | `ef1d25c` |
 | Limpeza do QA falhava | Deixava todas as contas de teste no banco | `fa4ff6e` |
+| SOS sem rede nunca saía | Disparado sem rede, ficava em "Enviando o alerta…" para sempre e não chegava nem com a rede de volta | `700d966` |
 
 ## Não testado e limites conhecidos
 
