@@ -50,7 +50,9 @@ Write-Host "==> Atualizando o Container App"
 # imagem de 00:10 e a revisao ativa era de 22:17, com o deploy reportando sucesso
 # (health 200 + smoke 401, porque as rotas antigas continuavam existindo).
 $suffix = "r" + (Get-Date -Format "MMddHHmmss")
-& $az containerapp update -g $rg -n $app --image "$acr.azurecr.io/$img" --revision-suffix $suffix --only-show-errors --output none
+# --max-replicas 1: Socket.IO, limites de requisicao e o agendador vivem na memoria
+# do processo. Com 2 replicas o SOS em tempo real se perdia (visto em 2026-12-21).
+& $az containerapp update -g $rg -n $app --image "$acr.azurecr.io/$img" --revision-suffix $suffix --min-replicas 0 --max-replicas 1 --only-show-errors --output none
 if (-not $?) { throw "Update do Container App falhou." }
 Write-Host "    revisao nova: $app--$suffix"
 
@@ -67,6 +69,19 @@ for ($i = 0; $i -lt 60; $i++) {
 }
 if (-not $ok) { throw "A API nao voltou a responder 200 em /health." }
 Write-Host "    health: 200 OK"
+
+# O /health acima pode ter vindo da revisao ANTERIOR, que segue atendendo durante a
+# troca (em 2026-12-21 um e2e rodado logo apos o deploy testou o codigo antigo).
+Write-Host "==> Aguardando a revisao nova assumir"
+$live = $false
+for ($i = 0; $i -lt 36; $i++) {
+  $active = @(& $az containerapp revision list -g $rg -n $app --query "[?properties.active].name" -o tsv --only-show-errors)
+  $ready = & $az containerapp show -g $rg -n $app --query properties.latestReadyRevisionName -o tsv --only-show-errors
+  if ($ready -eq "$app--$suffix" -and $active.Count -eq 1) { $live = $true; break }
+  Start-Sleep -Seconds 5
+}
+if (-not $live) { throw "A revisao $app--$suffix nao assumiu sozinha o trafego." }
+Write-Host "    no ar: $app--$suffix"
 
 Write-Host "==> Smoke test (401 = rota existe e exige auth; 404 = imagem velha)"
 try {
