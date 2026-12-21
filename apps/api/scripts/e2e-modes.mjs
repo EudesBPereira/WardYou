@@ -180,6 +180,20 @@ const sosVo = (await post("/api/v1/sos", vo, { familyId: famElder.id, sendLocati
 check("SOS do idoso chega ao cuidador", (await get("/api/v1/sos/incoming", filha)).json.some((s) => s.id === sosVo.id));
 await put(`/api/v1/sos/${sosVo.id}/acknowledge`, filha);
 check("cuidador pode encerrar o SOS do idoso", ok(await put(`/api/v1/sos/${sosVo.id}/close`, filha)));
+const semGps = (await post("/api/v1/sos", vo, { familyId: famElder.id, sendLocation: false })).json;
+const visto = async () => (await get("/api/v1/sos/incoming", filha)).json.find((s) => s.id === semGps.id);
+check("SOS sem GPS chega mesmo assim", (await visto())?.latitude === null);
+check("outra pessoa nao anexa posicao ao SOS -> 404", (await post(`/api/v1/sos/${semGps.id}/location`, primo, { ...SP, at: Date.now() })).status === 404);
+check("posicao que chega depois entra no alerta", (await post(`/api/v1/sos/${semGps.id}/location`, vo, { ...SP, at: Date.now() })).status === 204 && (await visto())?.latitude === SP.latitude);
+await put(`/api/v1/sos/${semGps.id}/close`, vo);
+check("SOS encerrado nao aceita posicao -> 409", (await post(`/api/v1/sos/${semGps.id}/location`, vo, { ...SP, at: Date.now() })).status === 409);
+const semGps2 = (await post("/api/v1/sos", vo, { familyId: famElder.id, sendLocation: false })).json;
+const visto2 = async () => (await get("/api/v1/sos/incoming", filha)).json.find((s) => s.id === semGps2.id);
+await post("/api/v1/locations", vo, { ...SP, capturedAt: iso(-20 * 60_000) });
+check("leitura antiga do GPS NAO vira o lugar do SOS", (await visto2())?.latitude === null);
+await post("/api/v1/locations", vo, SP);
+check("posicao do segundo plano entra no SOS sem lugar", (await visto2())?.latitude === SP.latitude);
+await put(`/api/v1/sos/${semGps2.id}/close`, vo);
 
 const pin = async (viewer, target) => (await get("/api/v1/families/map", viewer)).json?.find((m) => m.userId === target.userId);
 const share = (u) => post("/api/v1/consents/LocationSharing/accept", u, { version: "e2e" });

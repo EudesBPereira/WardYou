@@ -10,6 +10,8 @@ import { pushToUsers } from "../services/pushService.js";
 import { writeAudit } from "../services/auditService.js";
 import { canViewTripLocation, isTripLive } from "../lib/tripVisibility.js";
 import { claimOnce } from "../services/claimService.js";
+import { resolveCapturedAt } from "../services/locationService.js";
+import { fillSosWithoutPosition } from "./sos.js";
 
 const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 // LocationSourceType.Travel (legacy domain enum) — a travel-group broadcast.
@@ -581,10 +583,14 @@ export async function registerTripsRoutes(app: FastifyInstance) {
         IsCharging: member.ShareBatteryStatus ? (d.isCharging ?? null) : null,
         SourceType: LOCATION_SOURCE_TRAVEL,
         TravelGroupId: trip.Id,
-        CapturedAt: d.capturedAt ? new Date(d.capturedAt) : now,
+        CapturedAt: resolveCapturedAt(d.capturedAt, now),
         ReceivedAt: now,
       },
     });
+
+    await fillSosWithoutPosition(userId, event.Id, event.CapturedAt).catch((err) =>
+      console.error("[sos] falha ao anexar a posicao do trajeto", err),
+    );
 
     // Live push to every member allowed to see this position (best-effort).
     try {

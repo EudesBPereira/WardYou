@@ -19,6 +19,8 @@ const recordSchema = z.object({
   /** Human-readable place ("Rua X, Bairro"), reverse-geocoded on the device —
    *  the family screens' "Último lugar" column, which had no writer until now. */
   locationLabel: z.string().max(120).optional(),
+  /** Instante em que o aparelho mediu a posicao (o Android pode devolver uma leitura antiga). */
+  capturedAt: z.string().datetime().optional(),
   /** K6: estado das protecoes do aparelho (a tarefa de presenca ja bate aqui). */
   protection: z
     .object({

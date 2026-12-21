@@ -84,6 +84,24 @@ export async function getCurrentPosition({ prompt = true }: { prompt?: boolean }
   };
 }
 
+/** Position the phone already had, at most 2 minutes old; null when there is
+ *  none. Instant (no GPS): the SOS uses it when a fresh fix does not come. */
+export async function getRecentPosition(): Promise<Coords | null> {
+  if (Platform.OS === "web") return null;
+  try {
+    const Location = require("expo-location");
+    const pos = await Location.getLastKnownPositionAsync({ maxAge: 120_000, requiredAccuracy: 300 });
+    if (!pos) return null;
+    return {
+      latitude: pos.coords.latitude,
+      longitude: pos.coords.longitude,
+      accuracy: pos.coords.accuracy ?? undefined,
+    };
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Position for an EMERGENCY alert: never throws. `getCurrentPosition` above
  * can, and does — `Location.getCurrentPositionAsync({})` rejects when location

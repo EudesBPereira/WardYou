@@ -5,6 +5,7 @@ import { STATUS, ROLE, mapMember, presence } from "./familyService.js";
 import { canShareForRole } from "./consentService.js";
 import { evaluateLocation } from "./zoneService.js";
 import { emitToFamily } from "../realtime.js";
+import { fillSosWithoutPosition } from "../routes/sos.js";
 
 // LocationSourceType.Family (legacy domain enum) — a routine presence ping.
 const LOCATION_SOURCE_FAMILY = 1;
@@ -25,6 +26,17 @@ export interface RecordLocationInput {
   familyId?: string;
   /** Reverse-geocoded place label from the device (see route schema). */
   locationLabel?: string;
+  /** When the phone measured it. Without GPS signal Android hands back an old
+   *  reading, and it was stored (and shown to the family) as if it were now. */
+  capturedAt?: string;
+}
+
+const CAPTURED_MAX_AGE_MS = 24 * 60 * 60_000;
+
+/** The device clock is only trusted within the last 24 h; otherwise, now. */
+export function resolveCapturedAt(at: string | undefined, now: Date): Date {
+  const ms = at ? Date.parse(at) : NaN;
+  return ms <= now.getTime() && now.getTime() - ms <= CAPTURED_MAX_AGE_MS ? new Date(ms) : now;
 }
 
 function validate(input: RecordLocationInput) {
@@ -68,10 +80,13 @@ export async function recordLocation(userId: string, input: RecordLocationInput)
       IsCharging: input.isCharging ?? null,
       SourceType: LOCATION_SOURCE_FAMILY,
       FamilyId: input.familyId ?? null,
-      CapturedAt: now,
+      CapturedAt: resolveCapturedAt(input.capturedAt, now),
       ReceivedAt: now,
     },
   });
+  await fillSosWithoutPosition(userId, event.Id, event.CapturedAt).catch((err) =>
+    console.error("[sos] falha ao anexar a posicao ao SOS aberto", err),
+  );
 
   await prisma.family_members.updateMany({
     where: { UserId: userId, Status: { not: STATUS.disabled } },
@@ -145,13 +160,14 @@ interface LatestLocation {
   CapturedAt: Date;
 }
 
-/** Latest known location per user (DISTINCT ON UserId, newest first). */
+/** Latest known location per user, by when the phone measured it: an old reading
+ *  that arrives late must not replace a newer one. */
 async function latestLocationsByUser(userIds: string[]): Promise<Map<string, LatestLocation>> {
   const map = new Map<string, LatestLocation>();
   if (userIds.length === 0) return map;
   const events = await prisma.location_events.findMany({
     where: { UserId: { in: userIds } },
-    orderBy: [{ UserId: "asc" }, { ReceivedAt: "desc" }],
+    orderBy: [{ UserId: "asc" }, { CapturedAt: "desc" }],
     distinct: ["UserId"],
     select: { UserId: true, Latitude: true, Longitude: true, AccuracyMeters: true, CapturedAt: true },
   });

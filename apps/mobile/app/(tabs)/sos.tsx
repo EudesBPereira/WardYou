@@ -16,9 +16,9 @@ import * as AppBlock from "@modules/app-block";
 import { requestAntifurtoLock } from "@/features/disclosure/flows";
 import { getBiometricSupport } from "@/services/auth/biometrics";
 import { confirmSensitive } from "@/services/auth/confirmSensitive";
-import { getPositionSafe, getBatteryPercent } from "@/services/location/locationService";
-import { useMyFamilies, useFamilyMembers, useReportLocation } from "@/features/family/queries";
-import { useActiveSos, useTriggerSos, useCloseSos, useIncomingSos } from "@/features/sos/queries";
+import { useMyFamilies, useFamilyMembers } from "@/features/family/queries";
+import { useActiveSos, useCloseSos, useIncomingSos } from "@/features/sos/queries";
+import { useFireSos } from "@/features/sos/useFireSos";
 import { useSession } from "@/stores/session";
 import { IncomingSosCard } from "@/features/sos/IncomingSosCard";
 import { ActiveSosCard } from "@/features/sos/ActiveSosCard";
@@ -33,10 +33,6 @@ import { LegalLinkedText } from "@/features/legal/LinkedText";
 import { AntifurtoAlarmOverlay } from "@/features/sos/AntifurtoAlarmOverlay";
 import { capabilities } from "@/lib/platformCapabilities";
 
-// Quanto o alerta espera pelo GPS antes de sair sem ele. Curto de proposito:
-// a posicao e um enriquecimento, o alerta e que e a obrigacao. Se o fix chegar
-// depois, fireSos o envia em seguida.
-const LOCATION_HEADSTART_MS = 2500;
 // Teste da sirene: 3s a 30% do volume de alarme. Baixo de proposito -- o
 // objetivo e provar que o som sai, nao assustar ninguem em casa.
 const SIREN_TEST_MS = 3000;
@@ -46,13 +42,12 @@ export default function SosScreen() {
   const { t } = useTranslation();
   const { data: families = [] } = useMyFamilies();
   const { data: activeSos = [] } = useActiveSos();
-  const trigger = useTriggerSos();
+  const { fire, isPending } = useFireSos();
   const close = useCloseSos();
   const { data: incomingSos = [] } = useIncomingSos();
   const { data: familyMembers = [], isSuccess: membersLoaded } = useFamilyMembers();
   const myUserId = useSession((s) => s.session?.userId ?? null);
   const localAcks = useSosAckStore((s) => s.acks);
-  const reportLocation = useReportLocation();
 
   const { armed, soundEnabled, hydrated, setArmed, setSoundEnabled } = useAntifurtoStore();
   const [alarmActive, setAlarmActive] = useState(false);
@@ -168,46 +163,8 @@ export default function SosScreen() {
   const recipients = sentRecipientCount(active, membersLoaded ? otherActiveMembers : null);
 
   async function fireSos() {
-    // O alerta tem que SAIR, aconteca o que acontecer com o GPS. Antes, isto
-    // esperava um fix ANTES de postar: getCurrentPositionAsync nao tem timeout
-    // e rejeita com a localizacao desligada, entao uma falha de GPS abortava o
-    // alerta inteiro (o catch mostrava "nao foi possivel enviar") e um fix
-    // lento o atrasava indefinidamente. Um sequestro acontece dentro de um
-    // carro, em movimento, sem ceu aberto -- exatamente onde o fix demora mais.
-    // Entao: comeca o fix, da a ele uma pequena vantagem, envia com o que
-    // chegou, e se nao chegou nada manda a posicao DEPOIS, assim que o aparelho
-    // conseguir uma -- os tutores continuam recebendo ONDE.
-    const fix = getPositionSafe();
-    const quick = await Promise.race([
-      fix,
-      new Promise<null>((resolve) => setTimeout(() => resolve(null), LOCATION_HEADSTART_MS)),
-    ]);
-    // Bateria de quem pede socorro, para o card de quem recebe. Teto curto: e
-    // enriquecimento, nunca pode atrasar o alerta.
-    const battery = await Promise.race([
-      getBatteryPercent().catch(() => null),
-      new Promise<null>((resolve) => setTimeout(() => resolve(null), 400)),
-    ]);
-    const criado = await trigger.mutateAsync({
-      familyId: families[0]?.id,
-      latitude: quick?.latitude,
-      longitude: quick?.longitude,
-      sendLocation: !!quick,
-      ...(typeof battery === "number" && battery >= 0 && battery <= 100 ? { batteryLevel: Math.round(battery) } : {}),
-    });
+    const criado = await fire(families[0]?.id);
     alarmSosIdRef.current = criado?.id ?? null;
-    if (quick) return;
-    // Fix atrasado: o alerta ja saiu; anexa a posicao quando ela vier.
-    void fix
-      .then((late) => {
-        if (!late) return;
-        reportLocation.mutate({
-          latitude: late.latitude,
-          longitude: late.longitude,
-          accuracyMeters: late.accuracy,
-        });
-      })
-      .catch(() => {});
   }
 
   // O SOS e SILENCIOSO, de proposito. Antes, acionar o SOS abria o overlay do
@@ -354,7 +311,7 @@ export default function SosScreen() {
       ))}
 
       {/* Enviando: o alerta ainda nao saiu — nao afirma nada. */}
-      {trigger.isPending && !active ? (
+      {isPending && !active ? (
         <Card className="mb-2 flex-row items-center gap-3 border border-danger-500/40">
           <ActivityIndicator color={colors.danger[500]} />
           <Text variant="title" color="danger" className="flex-1">

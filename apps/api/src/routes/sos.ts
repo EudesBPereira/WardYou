@@ -595,13 +595,13 @@ const antifurtoTriggerSchema = z.object({
   batteryLevel: z.number().finite().nullish(),
 });
 
-const antifurtoLocationSchema = z.object({
-  sosId: z.string().uuid(),
+const sosLocationSchema = z.object({
   latitude: z.number().finite().min(-90).max(90),
   longitude: z.number().finite().min(-180).max(180),
   accuracy: z.number().finite().nullish(),
   at: z.number().finite(),
 });
+const antifurtoLocationSchema = sosLocationSchema.extend({ sosId: z.string().uuid() });
 
 /**
  * Familia do SOS disparado pelo nativo, que nao manda familyId. O app manda
@@ -622,6 +622,88 @@ export async function resolveAntifurtoFamilyId(userId: string): Promise<string |
 
 /** Userid do token escopado ja verificado, por request (preHandler abaixo grava, a rota le). */
 const antifurtoUsers = new WeakMap<object, string>();
+
+/**
+ * Ponto de posicao de um SOS ja aberto: grava, preenche o alerta que saiu sem
+ * GPS e avisa quem esta vendo. Usado pelo nativo (Modo Guarda) e pelo app, que
+ * dispara sem esperar o GPS e manda o ponto quando ele chega.
+ */
+async function attachSosLocation(
+  userId: string,
+  sosId: string,
+  { latitude, longitude, accuracy, at }: { latitude: number; longitude: number; accuracy?: number | null; at?: number },
+): Promise<void> {
+  // 404 (e nao 403) para SOS alheio: nao confirma a existencia do id a quem nao tem nada com ele.
+  const sos = await prisma.sos_events.findFirst({
+    where: { Id: sosId, TriggeredByUserId: userId },
+    select: { Id: true, Status: true, FamilyId: true },
+  });
+  if (!sos) throw new AppError("SosNotFound", "Evento de SOS não encontrado.", 404);
+  if (sos.Status !== SOS_ACTIVE && sos.Status !== SOS_ACKNOWLEDGED) {
+    throw new AppError("SosClosed", "Este SOS já foi encerrado.", 409);
+  }
+
+  // So cobra o limite DEPOIS de validar o sosId: um 404/409 nao pode gastar a
+  // vez de um ponto legitimo. Check e hit sao sincronos e adjacentes (sem race).
+  antifurtoLocations.assertAllowed(userId, "Posição enviada há pouco. Aguarde alguns segundos.");
+  antifurtoLocations.hit(userId);
+
+  const now = new Date();
+  // SourceType Sos, igual ao ponto gravado no disparo. Sem checagem de
+  // consentimento de localizacao: e a mesma regra do POST /sos, em que o
+  // pedido de socorro expoe a posicao a quem recebe o alerta.
+  const loc = await prisma.location_events.create({
+    data: {
+      Id: randomUUID(),
+      UserId: userId,
+      Latitude: latitude,
+      Longitude: longitude,
+      AccuracyMeters: typeof accuracy === "number" && accuracy >= 0 ? accuracy : null,
+      SourceType: LOCATION_SOURCE_SOS,
+      FamilyId: sos.FamilyId,
+      CapturedAt: resolveNativeCapturedAt(at, now),
+      ReceivedAt: now,
+    },
+    select: { Id: true },
+  });
+  // Reaproveita os eventos que o app ja escuta (useRealtimeSync), sem inventar
+  // evento novo: LocationUpdated refaz o mapa (e SosUpdated, abaixo, as listas de SOS).
+  const alvo = { familyId: sos.FamilyId, userId };
+  if (sos.FamilyId) emitToFamily(sos.FamilyId, "LocationUpdated", alvo);
+  else emitToUser(userId, "LocationUpdated", alvo);
+  await fillSosWithoutPosition(userId, loc.Id, now);
+}
+
+/**
+ * Um SOS que saiu sem GPS recebe a primeira posicao nova da pessoa, venha de onde
+ * vier: do proprio app, da presenca em segundo plano ou do trajeto. O app pode ter
+ * sido fechado logo depois do pedido, e quem socorre precisa do lugar. Um SOS que
+ * ja tem posicao nao muda: o ponto do disparo continua sendo "onde foi".
+ *
+ * `capturedAt` antigo (leitura guardada pelo aparelho) nao serve: diria "esta
+ * aqui" de um lugar de onde a pessoa pode ter saido.
+ */
+export async function fillSosWithoutPosition(userId: string, locationEventId: string, capturedAt: Date): Promise<void> {
+  const semLugar = await prisma.sos_events.findMany({
+    where: {
+      TriggeredByUserId: userId,
+      Status: { in: [SOS_ACTIVE, SOS_ACKNOWLEDGED] },
+      LocationEventId: null,
+      TriggeredAt: { lte: new Date(capturedAt.getTime() + 2 * 60_000) },
+    },
+    select: { Id: true, Status: true, FamilyId: true },
+  });
+  for (const sos of semLugar) {
+    await prisma.sos_events.updateMany({ where: { Id: sos.Id, LocationEventId: null }, data: { LocationEventId: locationEventId } });
+    // So com ele ativo: com status "acknowledged" o cliente trataria como
+    // reconhecimento novo, sem nome. Reconhecido, a lista se refaz em ate 30s.
+    if (sos.Status !== SOS_ACTIVE) continue;
+    const upd = { id: sos.Id, status: "active", locationUpdated: true };
+    emitToUser(userId, "SosUpdated", upd);
+    if (sos.FamilyId) emitToFamily(sos.FamilyId, "SosUpdated", upd);
+    await emitToTripCompanions(userId, upd);
+  }
+}
 
 export async function registerSosRoutes(app: FastifyInstance) {
   // POST /api/v1/sos — trigger an SOS (optionally with location + family).
@@ -699,58 +781,7 @@ export async function registerSosRoutes(app: FastifyInstance) {
     const userId = antifurtoUsers.get(request)!;
     const { sosId, latitude, longitude, accuracy, at } = parsed.data;
 
-    // 404 (e nao 403) para SOS alheio: nao confirma a existencia do id a quem nao tem nada com ele.
-    const sos = await prisma.sos_events.findFirst({
-      where: { Id: sosId, TriggeredByUserId: userId },
-      select: { Id: true, Status: true, FamilyId: true, LocationEventId: true },
-    });
-    if (!sos) throw new AppError("SosNotFound", "Evento de SOS não encontrado.", 404);
-    if (sos.Status !== SOS_ACTIVE && sos.Status !== SOS_ACKNOWLEDGED) {
-      throw new AppError("SosClosed", "Este SOS já foi encerrado.", 409);
-    }
-
-    // So cobra o limite DEPOIS de validar o sosId: um 404/409 nao pode gastar a
-    // vez de um ponto legitimo. Check e hit sao sincronos e adjacentes (sem race).
-    antifurtoLocations.assertAllowed(userId, "Posição enviada há pouco. Aguarde alguns segundos.");
-    antifurtoLocations.hit(userId);
-
-    const now = new Date();
-    // SourceType Sos, igual ao ponto gravado no disparo. Sem checagem de
-    // consentimento de localizacao: e a mesma regra do POST /sos, em que o
-    // pedido de socorro expoe a posicao a quem recebe o alerta.
-    const loc = await prisma.location_events.create({
-      data: {
-        Id: randomUUID(),
-        UserId: userId,
-        Latitude: latitude,
-        Longitude: longitude,
-        AccuracyMeters: typeof accuracy === "number" && accuracy >= 0 ? accuracy : null,
-        SourceType: LOCATION_SOURCE_SOS,
-        FamilyId: sos.FamilyId,
-        CapturedAt: resolveNativeCapturedAt(at, now),
-        ReceivedAt: now,
-      },
-      select: { Id: true },
-    });
-    // Preenche so se o SOS ainda nao tem posicao (disparou sem GPS): o ponto do
-    // disparo continua sendo "onde foi", e os seguintes ficam no historico/mapa.
-    const preencheuSos = !sos.LocationEventId;
-    if (preencheuSos) {
-      await prisma.sos_events.update({ where: { Id: sos.Id }, data: { LocationEventId: loc.Id } });
-    }
-
-    // Reaproveita os eventos que o app ja escuta (useRealtimeSync), sem inventar
-    // evento novo: LocationUpdated refaz o mapa; SosUpdated refaz as listas de SOS
-    // (so quando o SOS ganhou posicao e ainda esta ativo -- com status
-    // "acknowledged" o cliente trataria como reconhecimento novo, sem nome).
-    const alvo = { familyId: sos.FamilyId, userId };
-    if (sos.FamilyId) emitToFamily(sos.FamilyId, "LocationUpdated", alvo);
-    else emitToUser(userId, "LocationUpdated", alvo);
-    if (preencheuSos && sos.Status === SOS_ACTIVE) {
-      const upd = { id: sos.Id, status: "active", locationUpdated: true };
-      emitToUser(userId, "SosUpdated", upd);
-      if (sos.FamilyId) emitToFamily(sos.FamilyId, "SosUpdated", upd);
-    }
+    await attachSosLocation(userId, sosId, { latitude, longitude, accuracy, at });
     return reply.code(204).send();
   });
 
@@ -846,6 +877,16 @@ export async function registerSosRoutes(app: FastifyInstance) {
     });
     if (!sos) throw new AppError("SosNotFound", "Evento de SOS não encontrado.", 404);
     return mapSos(sos);
+  });
+
+  // POST /api/v1/sos/:sosId/location -- quem disparou manda a posicao que o GPS so
+  // conseguiu depois. Antes o app a mandava para /locations: ia para o mapa da
+  // familia (e so com consentimento), e o alerta ficava sem lugar para sempre.
+  app.post<{ Params: { sosId: string } }>("/:sosId/location", { preHandler: app.authenticate }, async (request, reply) => {
+    const parsed = sosLocationSchema.safeParse(request.body ?? {});
+    if (!parsed.success) return reply.code(400).send({ message: "Payload de posição inválido." });
+    await attachSosLocation(request.user.sub, request.params.sosId, parsed.data);
+    return reply.code(204).send();
   });
 
   // PUT /api/v1/sos/:sosId/acknowledge — mark an active SOS as acknowledged.
