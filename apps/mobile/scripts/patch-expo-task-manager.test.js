@@ -25,3 +25,17 @@ test("os arquivos do patch existem e carregam a marca WARDYOU PATCH", () => {
   // O defeito: o upstream apagava o registro headless ao invalidar. Nao pode voltar.
   assert.doesNotMatch(svc, /if \(getAppLoader\(\)\.invalidateApp\(appScopeKey\)\) \{\s*sHeadlessTaskManagers\.remove/);
 });
+
+test("expo-location: troca de cadencia com a tarefa ja rodando nao e recusada em segundo plano", () => {
+  const txt = fs.readFileSync(path.join(__dirname, "..", "patches", "expo-location", "LocationModule.kt"), "utf8");
+  // O upstream recusava sempre que o app estava em segundo plano; o GPS adaptativo
+  // do trajeto (tripPowerRules.ts) depende de poder trocar as opcoes ali.
+  assert.match(txt, /!AppForegroundedSingleton\.isForegrounded && options\.foregroundService != null &&\s*!mTaskManager\.taskHasConsumerOfClass\(taskName, LocationTaskConsumer::class\.java\)/);
+});
+
+test("todo pacote corrigido esta em buildFromSource (senao o Gradle usa o AAR e o patch nao entra)", () => {
+  const { PACKAGES } = require("./patch-expo-task-manager.js");
+  const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "package.json"), "utf8"));
+  const list = pkg.expo.autolinking.android.buildFromSource;
+  for (const p of PACKAGES) assert.ok(list.includes(p.pkg), p.pkg);
+});

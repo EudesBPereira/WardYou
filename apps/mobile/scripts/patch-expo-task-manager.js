@@ -21,20 +21,29 @@ const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
 
-const EXPECTED_VERSION = "56.0.21";
-const FILES = [
+// Um item por pacote corrigido. O nome do script ficou por historico: hoje ele
+// cuida tambem do expo-location (ver patches/expo-location/README.md).
+const PACKAGES = [
   {
-    name: "TaskService.java",
-    // sha256 do ORIGINAL do expo-task-manager@56.0.21 (LF).
-    original: "e23b579586e09b6d4ffae805cbd14b78c991d72aaa12d024727ce0659e95930c",
+    pkg: "expo-task-manager",
+    version: "56.0.21",
+    relDir: path.join("android", "src", "main", "java", "expo", "modules", "taskManager"),
+    files: [
+      // sha256 do ORIGINAL (LF).
+      { name: "TaskService.java", original: "e23b579586e09b6d4ffae805cbd14b78c991d72aaa12d024727ce0659e95930c" },
+      { name: "TaskManagerInternalModule.java", original: "25361b5ffa84739918bd0ce31a001b70ed8b12f0c79764e1ee2ec74783e5a91d" },
+    ],
+    without: "a localizacao de presenca em segundo plano so entrega o 1o job de cada processo",
   },
   {
-    name: "TaskManagerInternalModule.java",
-    original: "25361b5ffa84739918bd0ce31a001b70ed8b12f0c79764e1ee2ec74783e5a91d",
+    pkg: "expo-location",
+    version: "56.0.18",
+    relDir: path.join("android", "src", "main", "java", "expo", "modules", "location"),
+    files: [{ name: "LocationModule.kt", original: "646cb2b68961d22cfa48897d966398dd0aa09c03864fcb40221fa5def3ad9203" }],
+    without: "o GPS do trajeto nao muda de cadencia com o app em segundo plano (gasta bateria)",
   },
 ];
-const REL_JAVA = path.join("android", "src", "main", "java", "expo", "modules", "taskManager");
-const PATCH_DIR = path.join(__dirname, "..", "patches", "expo-task-manager");
+const PATCH_ROOT = path.join(__dirname, "..", "patches");
 
 const args = new Set(process.argv.slice(2));
 const CHECK = args.has("--check");
@@ -47,12 +56,12 @@ function sha(buf) {
   return crypto.createHash("sha256").update(normalized(buf)).digest("hex");
 }
 
-function findPackageDir() {
+function findPackageDir(pkg) {
   // Hoisted na raiz do monorepo ou local do workspace: deixa o Node resolver.
   const start = [__dirname, path.join(__dirname, "..")];
   for (const from of start) {
     try {
-      return path.dirname(require.resolve("expo-task-manager/package.json", { paths: [from] }));
+      return path.dirname(require.resolve(`${pkg}/package.json`, { paths: [from] }));
     } catch {
       /* tenta o proximo */
     }
@@ -60,15 +69,15 @@ function findPackageDir() {
   return null;
 }
 
-/** O app pede para compilar o expo-task-manager do fonte (e nao do AAR)? */
-function buildsFromSource() {
+/** O app pede para compilar o pacote do fonte (e nao do AAR)? */
+function buildsFromSource(pkgName) {
   try {
     const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "package.json"), "utf8"));
     const al = (pkg.expo && pkg.expo.autolinking) || {};
     const list = [...((al.android && al.android.buildFromSource) || []), ...(al.buildFromSource || [])];
     return list.some((p) => {
       try {
-        return new RegExp(`^(?:${p})$`).test("expo-task-manager");
+        return new RegExp(`^(?:${p})$`).test(pkgName);
       } catch {
         return false;
       }
@@ -85,32 +94,31 @@ function decide(installedSha, patchedSha, originalSha) {
   return "unknown";
 }
 
-function main() {
-  const pkgDir = findPackageDir();
+function patchPackage(spec, problems) {
+  const pkgDir = findPackageDir(spec.pkg);
   if (!pkgDir) {
     // Ex.: instalacao so da API. Nao ha o que corrigir.
-    console.log("[patch-expo-task-manager] expo-task-manager nao instalado -- nada a fazer.");
+    console.log(`[patch] ${spec.pkg} nao instalado -- nada a fazer.`);
     return 0;
   }
   const version = JSON.parse(fs.readFileSync(path.join(pkgDir, "package.json"), "utf8")).version;
-  const problems = [];
   let applied = 0;
 
   // O SDK 56 traz o modulo PRE-COMPILADO (local-maven-repo/.../*.aar) e o
-  // Gradle usa esse AAR: corrigir os .java sem isto e um patch "aplicado" que
+  // Gradle usa esse AAR: corrigir o fonte sem isto e um patch "aplicado" que
   // nunca entra no APK (aconteceu em 2026-12-20 -- nenhuma linha "taskmgr:" no
   // logcat). apps/mobile/package.json expo.autolinking.android.buildFromSource
   // precisa listar o pacote.
-  if (!buildsFromSource()) {
+  if (!buildsFromSource(spec.pkg)) {
     problems.push(
-      'apps/mobile/package.json: falta "expo.autolinking.android.buildFromSource": ["expo-task-manager"] ' +
+      `apps/mobile/package.json: falta "${spec.pkg}" em "expo.autolinking.android.buildFromSource" ` +
         "-- sem isso o Gradle usa o AAR pre-compilado e o patch nao entra no APK",
     );
   }
 
-  for (const f of FILES) {
-    const src = path.join(PATCH_DIR, f.name);
-    const dst = path.join(pkgDir, REL_JAVA, f.name);
+  for (const f of spec.files) {
+    const src = path.join(PATCH_ROOT, spec.pkg, f.name);
+    const dst = path.join(pkgDir, spec.relDir, f.name);
     if (!fs.existsSync(src)) {
       problems.push(`${f.name}: arquivo do patch ausente em ${src}`);
       continue;
@@ -124,7 +132,7 @@ function main() {
     if (decision === "already") continue;
     if (decision === "unknown") {
       problems.push(
-        `${f.name}: conteudo instalado nao e o original do expo-task-manager@${EXPECTED_VERSION} ` +
+        `${f.name}: conteudo instalado nao e o original do ${spec.pkg}@${spec.version} ` +
           `(versao instalada: ${version}). Reabra o patch contra a versao nova antes de aplicar.`,
       );
       continue;
@@ -135,27 +143,34 @@ function main() {
     }
     fs.writeFileSync(dst, normalized(patched));
     applied++;
-    console.log(`[patch-expo-task-manager] aplicado: ${f.name}`);
+    console.log(`[patch] aplicado: ${spec.pkg}/${f.name}`);
   }
+  return applied;
+}
 
-  if (problems.length === 0) {
-    if (applied === 0) console.log(`[patch-expo-task-manager] ok (expo-task-manager@${version} ja corrigido).`);
-    return 0;
+function main() {
+  let code = 0;
+  for (const spec of PACKAGES) {
+    const problems = [];
+    const applied = patchPackage(spec, problems);
+    if (problems.length === 0) {
+      if (applied === 0) console.log(`[patch] ok (${spec.pkg} ja corrigido).`);
+      continue;
+    }
+    const msg = `[patch] ${spec.pkg} ${CHECK ? "FALHA" : SOFT ? "AVISO" : "ERRO"}:\n  - ${problems.join("\n  - ")}`;
+    if (SOFT) {
+      console.warn(msg);
+      console.warn(`[patch] SEM o patch do ${spec.pkg}, ${spec.without}.`);
+      continue;
+    }
+    console.error(msg);
+    code = 1;
   }
-  const msg = `[patch-expo-task-manager] ${CHECK ? "FALHA" : SOFT ? "AVISO" : "ERRO"}:\n  - ${problems.join("\n  - ")}`;
-  if (SOFT) {
-    console.warn(msg);
-    console.warn(
-      "[patch-expo-task-manager] SEM o patch a localizacao de presenca em segundo plano so entrega o 1o job de cada processo.",
-    );
-    return 0;
-  }
-  console.error(msg);
-  return 1;
+  return code;
 }
 
 if (require.main === module) {
   process.exitCode = main();
 }
 
-module.exports = { decide, sha, normalized };
+module.exports = { decide, sha, normalized, PACKAGES };

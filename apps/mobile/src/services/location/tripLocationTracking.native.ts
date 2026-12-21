@@ -291,8 +291,15 @@ TaskManager.defineTask<LocationTaskData>(TASK_NAME, async ({ data, error }) => {
   const decision = decide(prevPower, fixes, battery, Date.now());
   await writePower(decision.state);
   if (decision.restart) {
-    nativeLog(LOG, `modo ${prevPower.mode} -> ${decision.state.mode} (bateria ${battery.percent ?? "?"}%${battery.charging ? " carregando" : ""}): reiniciando o pedido ao sistema`);
-    await startTrackingService(await readNotification(), decision.state.mode, battery).catch(() => {});
+    const why = `modo ${prevPower.mode} -> ${decision.state.mode} (bateria ${battery.percent ?? "?"}%${battery.charging ? " carregando" : ""})`;
+    const err = await startTrackingService(await readNotification(), decision.state.mode, battery);
+    if (err) {
+      // O sistema continua com o pedido ANTIGO: guarda isso, para tentar de novo no proximo lote.
+      await writePower({ ...decision.state, applied: prevPower.applied });
+      nativeLog(LOG, `${why}: o sistema RECUSOU o novo pedido (${err}) -- tenta no proximo lote`);
+    } else {
+      nativeLog(LOG, `${why}: pedido ao sistema trocado`);
+    }
   }
   if (!decision.upload) {
     nativeLog(LOG, `ponto guardado, sem envio (modo ${decision.state.mode}, ${fixes.length} no lote)`);
@@ -419,7 +426,8 @@ export async function ensureTripLocationTracking(
   if (!(await requestPermissions())) return;
   await ensureBatteryOptimizationExemption();
   await markTripTrackingArmed();
-  await startTrackingService(notification);
+  const err = await startTrackingService(notification);
+  if (err) nativeLog(LOG, `armar o rastreamento falhou: ${err}`);
 }
 
 /** (Re)start the OS location task. Shared by the interactive path above and the
@@ -428,7 +436,7 @@ async function startTrackingService(
   notification: TrackingNotification,
   mode: TripPowerMode = "moving",
   battery?: TripBattery,
-): Promise<void> {
+): Promise<string | null> {
   const req = requestFor(mode, battery);
   // Always (re)start, even if the task is already running: startLocationUpdatesAsync
   // on a running task just swaps its options in place (the native consumer restarts
@@ -457,12 +465,19 @@ async function startTrackingService(
 
   try {
     await start();
+    return null;
   } catch {
     // One retry: (re)starting can fail transiently (e.g. the OS still tearing
     // down a service stopped milliseconds ago when closing trip A → creating
     // trip B). Never leave tracking silently dead on the first hiccup.
     await new Promise((r) => setTimeout(r, 1_500));
-    await start().catch(() => {});
+    try {
+      await start();
+      return null;
+    } catch (e) {
+      // Devolve o motivo: quem chama loga o RESULTADO, nao a intencao.
+      return e instanceof Error ? e.message.slice(0, 160) : String(e).slice(0, 160);
+    }
   }
 }
 
@@ -520,7 +535,8 @@ export async function resumeTripTrackingFromPush(): Promise<void> {
     }
     await writeActiveTripIds(activeIds);
     await writePower(INITIAL_TRIP_POWER);
-    await startTrackingService(await readNotification());
+    const err = await startTrackingService(await readNotification());
+    nativeLog(LOG, err ? `retomada por push: o sistema recusou (${err})` : "retomada por push: rastreamento de volta");
   } catch {
     /* best-effort — the next nudge retries */
   }
