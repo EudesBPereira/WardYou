@@ -6,6 +6,7 @@ import { ScreenContainer, Text } from "@/components/ui";
 import { colors } from "@/theme";
 import { useSession } from "@/stores/session";
 import { useTranslation } from "react-i18next";
+import type { ProfileDto } from "@/features/profile/queries";
 import { pendingInvite } from "./pendingInvite";
 import { consumeFamilyInvite } from "./useConsumePendingInvite";
 
@@ -41,7 +42,12 @@ export function JoinInviteScreen() {
       // E7/C5: sem sessao, o link abre o CADASTRO (quem recebe o convite quase
       // sempre ainda nao tem conta), nao o login. O codigo e o papel ficam
       // guardados e sao resgatados logo depois do cadastro.
-      if (status === "authenticated") router.dismissTo("/(tabs)/family");
+      if (status === "authenticated") {
+        // The family tab is an adult screen (invite, roles); a child or an elder
+        // has no such tab, so the link takes them to their own home.
+        const mode = qc.getQueryData<ProfileDto>(["profile", "me"])?.appProfile;
+        router.dismissTo(mode === "child" || mode === "elder" ? "/(tabs)" : "/(tabs)/family");
+      }
       else router.replace("/(auth)/register");
     })();
   }, [status, code, qc]);
