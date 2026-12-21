@@ -438,7 +438,8 @@
     "history": "Historial",
     "endsAt": "Termina {{time}}",
     "closedAt": "Cerrado {{date}}",
-    "members": "{{count}} miembros",
+    "members_one": "{{count}} miembro",
+    "members_other": "{{count}} miembros",
     "quick": {
       "title": "Seguimiento rápido",
       "subtitle": "Comparte tu ubicación por tiempo limitado.",
@@ -682,7 +683,7 @@
         "body": "Muestra el nivel de batería de tu dispositivo."
       },
       "DeviceStatus": {
-        "title": "Estado del dispositivo",
+        "title": "Hacer sonar mi dispositivo",
         "body": "Permite que los responsables de tu familia hagan sonar tu dispositivo con volumen alto, incluso en silencio, para encontrarte."
       },
       "Notifications": {
@@ -1162,7 +1163,7 @@
     "confirmBody": "El dispositivo sonará fuerte unos 30 segundos, incluso en silencio. {{name}} verá que fuiste tú.",
     "confirmAction": "Hacer sonar",
     "consentTitle": "¿Activar el sonido remoto?",
-    "consentBody": "Para hacer sonar el dispositivo de {{name}}, el consentimiento \"Estado del dispositivo\" debe estar activo. Como responsable, puedes activarlo por {{name}}.",
+    "consentBody": "Para hacer sonar el dispositivo de {{name}}, el consentimiento \"Hacer sonar mi dispositivo\" debe estar activo. Como responsable, puedes activarlo por {{name}}.",
     "consentConfirm": "Activar y sonar",
     "resultRang": "Sonó en el dispositivo de {{name}} a las {{time}}.",
     "resultAnswered": "{{name}} respondió \"Estoy bien\" a las {{time}}.",
@@ -1174,7 +1175,7 @@
     "errLimit": "Demasiados avisos seguidos. Inténtalo de nuevo en unos minutos.",
     "errNoDevice": "{{name}} no tiene un dispositivo con notificaciones activas.",
     "errPlatform": "El dispositivo de {{name}} es un iPhone. El sonido remoto solo funciona en Android.",
-    "errConsentAdult": "{{name}} debe activar \"Estado del dispositivo\" en Consentimientos, en su propio dispositivo, para que puedas hacerlo sonar.",
+    "errConsentAdult": "{{name}} debe activar \"Hacer sonar mi dispositivo\" en Consentimientos, en su propio dispositivo, para que puedas hacerlo sonar.",
     "errSend": "No se pudo enviar el aviso ahora. Inténtalo de nuevo.",
     "notifTitle": "{{name}} te está llamando",
     "notifTitleNoName": "Tu familia te está llamando",

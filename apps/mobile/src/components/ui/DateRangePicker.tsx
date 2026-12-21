@@ -55,7 +55,9 @@ export function DateRangePicker({ value, onChange, locale, minDate, disabled }: 
     return rows;
   }, [cursor]);
 
-  const monthLabel = new Intl.DateTimeFormat(locale, { month: "long", year: "numeric" }).format(cursor);
+  // Only the first letter: the `capitalize` class made it "Dezembro De 2026".
+  const month = new Intl.DateTimeFormat(locale, { month: "long", year: "numeric" }).format(cursor);
+  const monthLabel = month.charAt(0).toUpperCase() + month.slice(1);
   const weekdays = useMemo(() => {
     const base = startOfWeek(new Date(), WEEK_OPTS);
     const fmt = new Intl.DateTimeFormat(locale, { weekday: "narrow" });
@@ -87,7 +89,7 @@ export function DateRangePicker({ value, onChange, locale, minDate, disabled }: 
         >
           <Ionicons name="chevron-back" size={18} color={colors.ink} />
         </Pressable>
-        <Text variant="body-strong" className="capitalize">
+        <Text variant="body-strong">
           {monthLabel}
         </Text>
         <Pressable

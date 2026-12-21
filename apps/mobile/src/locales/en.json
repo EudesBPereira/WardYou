@@ -438,7 +438,8 @@
     "history": "History",
     "endsAt": "Ends {{time}}",
     "closedAt": "Closed {{date}}",
-    "members": "{{count}} members",
+    "members_one": "{{count}} member",
+    "members_other": "{{count}} members",
     "quick": {
       "title": "Quick tracking",
       "subtitle": "Share your location for a limited time.",
@@ -682,7 +683,7 @@
         "body": "Shows your device's battery level."
       },
       "DeviceStatus": {
-        "title": "Device status",
+        "title": "Ring my phone",
         "body": "Lets your family's guardians ring your device loudly, even on silent, to find you."
       },
       "Notifications": {
@@ -1162,7 +1163,7 @@
     "confirmBody": "The device will ring loudly for about 30 seconds, even on silent. {{name}} will see it was you.",
     "confirmAction": "Ring",
     "consentTitle": "Turn on remote ring?",
-    "consentBody": "To ring {{name}}'s device, the \"Device status\" consent must be on. As a guardian, you can turn it on for {{name}}.",
+    "consentBody": "To ring {{name}}'s device, the \"Ring my phone\" consent must be on. As a guardian, you can turn it on for {{name}}.",
     "consentConfirm": "Turn on and ring",
     "resultRang": "Rang on {{name}}'s device at {{time}}.",
     "resultAnswered": "{{name}} answered \"I'm OK\" at {{time}}.",
@@ -1174,7 +1175,7 @@
     "errLimit": "Too many rings in a row. Try again in a few minutes.",
     "errNoDevice": "{{name}} has no device with notifications on.",
     "errPlatform": "{{name}}'s device is an iPhone. Remote ring only works on Android.",
-    "errConsentAdult": "{{name}} must turn on \"Device status\" under Consents, on their own device, before you can ring it.",
+    "errConsentAdult": "{{name}} must turn on \"Ring my phone\" under Consents, on their own device, before you can ring it.",
     "errSend": "Couldn't send the ring right now. Try again.",
     "notifTitle": "{{name}} is calling you",
     "notifTitleNoName": "Your family is calling you",

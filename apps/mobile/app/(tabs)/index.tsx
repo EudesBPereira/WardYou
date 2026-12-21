@@ -172,18 +172,15 @@ function AdultHome({ canApprove, hasFamily }: { canApprove: boolean; hasFamily: 
           <Text variant="h2" className="mt-6">
             {t("home.mapTitle")}
           </Text>
-          <Card
-            padded={false}
-            className="mt-3 overflow-hidden"
-            onPress={markers.length > 0 ? () => router.push("/family-map") : undefined}
-          >
+          <Card padded={false} className="mt-3 overflow-hidden">
             {markers.length > 0 ? (
-              // pointerEvents="none": the preview is a static thumbnail — let the
-              // card press win everywhere so a tap always expands to /family-map
-              // (same gesture as the traveler-mode map).
-              <View pointerEvents="none">
-                <MapPreview latitude={center.latitude} longitude={center.longitude} markers={markers} height={180} />
-              </View>
+              <MapPreview
+                latitude={center.latitude}
+                longitude={center.longitude}
+                markers={markers}
+                height={180}
+                onPress={() => router.push("/family-map")}
+              />
             ) : (
               <View className="h-[180px] items-center justify-center gap-2">
                 <Ionicons name="location-outline" size={28} color={colors["ink-subtle"]} />

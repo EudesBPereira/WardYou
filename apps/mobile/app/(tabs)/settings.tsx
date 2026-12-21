@@ -141,10 +141,12 @@ export default function SettingsScreen() {
             <>
               <View className="h-px bg-border" />
               <ListItem title={t("settings.notifications")} icon="notifications" iconTone="brand" onPress={() => router.navigate("/notifications" as never)} />
-              <View className="h-px bg-border" />
-              <ListItem title={t("settings.privacy")} icon="lock-closed" iconTone="neutral" onPress={() => router.navigate("/privacy" as never)} />
             </>
           ) : null}
+          {/* Tambem para o idoso: e um adulto, e e aqui que se baixam os dados e
+              se exclui a conta (LGPD e exigencia da Play Store). */}
+          <View className="h-px bg-border" />
+          <ListItem title={t("settings.privacy")} icon="lock-closed" iconTone="neutral" onPress={() => router.navigate("/privacy" as never)} />
         </Card>
       ) : null}
 

@@ -438,7 +438,8 @@
     "history": "Histórico",
     "endsAt": "Encerra {{time}}",
     "closedAt": "Encerrada {{date}}",
-    "members": "{{count}} membros",
+    "members_one": "{{count}} membro",
+    "members_other": "{{count}} membros",
     "quick": {
       "title": "Acompanhamento rápido",
       "subtitle": "Compartilhe sua localização por tempo limitado.",
@@ -682,7 +683,7 @@
         "body": "Mostra o nível de bateria do seu aparelho."
       },
       "DeviceStatus": {
-        "title": "Status do dispositivo",
+        "title": "Tocar meu aparelho",
         "body": "Permite que os responsáveis da sua família toquem seu aparelho em volume alto, mesmo no silencioso, para te encontrar."
       },
       "Notifications": {
@@ -1162,7 +1163,7 @@
     "confirmBody": "O aparelho vai tocar alto por cerca de 30 segundos, mesmo no silencioso. {{name}} verá que foi você.",
     "confirmAction": "Tocar",
     "consentTitle": "Ativar o toque remoto?",
-    "consentBody": "Para tocar o aparelho de {{name}}, o consentimento \"Status do dispositivo\" precisa estar ativo. Como responsável, você pode ativá-lo por {{name}}.",
+    "consentBody": "Para tocar o aparelho de {{name}}, o consentimento \"Tocar meu aparelho\" precisa estar ativo. Como responsável, você pode ativá-lo por {{name}}.",
     "consentConfirm": "Ativar e tocar",
     "resultRang": "Tocou no aparelho de {{name}} às {{time}}.",
     "resultAnswered": "{{name}} respondeu \"Estou bem\" às {{time}}.",
@@ -1174,7 +1175,7 @@
     "errLimit": "Muitos toques seguidos. Tente de novo daqui a alguns minutos.",
     "errNoDevice": "{{name}} não tem um aparelho com notificações ativas.",
     "errPlatform": "O aparelho de {{name}} é um iPhone. O toque remoto só funciona em Android.",
-    "errConsentAdult": "{{name}} precisa ativar \"Status do dispositivo\" em Consentimentos, no próprio aparelho, para você poder tocar.",
+    "errConsentAdult": "{{name}} precisa ativar \"Tocar meu aparelho\" em Consentimentos, no próprio aparelho, para você poder tocar.",
     "errSend": "Não foi possível enviar o toque agora. Tente de novo.",
     "notifTitle": "{{name}} está chamando você",
     "notifTitleNoName": "Sua família está chamando você",

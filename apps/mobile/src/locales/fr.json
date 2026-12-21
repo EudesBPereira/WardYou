@@ -438,7 +438,8 @@
     "history": "Historique",
     "endsAt": "Se termine {{time}}",
     "closedAt": "Fermé {{date}}",
-    "members": "{{count}} membres",
+    "members_one": "{{count}} membre",
+    "members_other": "{{count}} membres",
     "quick": {
       "title": "Suivi rapide",
       "subtitle": "Partagez votre position pour une durée limitée.",
@@ -682,7 +683,7 @@
         "body": "Affiche le niveau de batterie de votre appareil."
       },
       "DeviceStatus": {
-        "title": "État de l'appareil",
+        "title": "Faire sonner mon appareil",
         "body": "Permet aux responsables de votre famille de faire sonner votre appareil à fort volume, même en mode silencieux, pour vous retrouver."
       },
       "Notifications": {
@@ -1162,7 +1163,7 @@
     "confirmBody": "L'appareil sonnera fort pendant environ 30 secondes, même en mode silencieux. {{name}} verra que c'est vous.",
     "confirmAction": "Faire sonner",
     "consentTitle": "Activer la sonnerie à distance ?",
-    "consentBody": "Pour faire sonner l'appareil de {{name}}, le consentement « État de l'appareil » doit être actif. En tant que responsable, vous pouvez l'activer pour {{name}}.",
+    "consentBody": "Pour faire sonner l'appareil de {{name}}, le consentement « Faire sonner mon appareil » doit être actif. En tant que responsable, vous pouvez l'activer pour {{name}}.",
     "consentConfirm": "Activer et faire sonner",
     "resultRang": "L'appareil de {{name}} a sonné à {{time}}.",
     "resultAnswered": "{{name}} a répondu « Je vais bien » à {{time}}.",
@@ -1174,7 +1175,7 @@
     "errLimit": "Trop de sonneries d'affilée. Réessayez dans quelques minutes.",
     "errNoDevice": "{{name}} n'a aucun appareil avec les notifications activées.",
     "errPlatform": "L'appareil de {{name}} est un iPhone. La sonnerie à distance ne fonctionne que sur Android.",
-    "errConsentAdult": "{{name}} doit activer « État de l'appareil » dans Consentements, sur son propre appareil, pour que vous puissiez le faire sonner.",
+    "errConsentAdult": "{{name}} doit activer « Faire sonner mon appareil » dans Consentements, sur son propre appareil, pour que vous puissiez le faire sonner.",
     "errSend": "Impossible d'envoyer la sonnerie pour le moment. Réessayez.",
     "notifTitle": "{{name}} vous appelle",
     "notifTitleNoName": "Votre famille vous appelle",

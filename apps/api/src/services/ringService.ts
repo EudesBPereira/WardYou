@@ -43,7 +43,7 @@ const DENIALS: Record<RingDenial, { code: string; status: number; message: strin
   NOT_MANAGER: { code: "InsufficientRole", status: 403, message: "Apenas administradores ou responsáveis podem tocar o aparelho de um membro." },
   SELF: { code: "RING_SELF", status: 400, message: "Você não pode tocar o seu próprio aparelho." },
   TARGET_NOT_MEMBER: { code: "FamilyMemberNotFound", status: 404, message: "O usuário informado não pertence a esta família." },
-  CONSENT_REQUIRED: { code: "RING_CONSENT_REQUIRED", status: 403, message: "O consentimento \"Status do dispositivo\" não está ativo para este membro." },
+  CONSENT_REQUIRED: { code: "RING_CONSENT_REQUIRED", status: 403, message: "O consentimento \"Tocar meu aparelho\" não está ativo para este membro." },
   COOLDOWN: { code: "RING_COOLDOWN", status: 429, message: "Aguarde antes de tocar este aparelho de novo." },
   BURST_LIMIT: { code: "RING_LIMIT", status: 429, message: "Muitos toques seguidos neste aparelho. Tente de novo mais tarde." },
 };

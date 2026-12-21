@@ -1,4 +1,4 @@
-import { useCallback, useRef } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { Pressable, View } from "react-native";
 import MapView, { PROVIDER_GOOGLE } from "react-native-maps";
 import { Ionicons } from "@expo/vector-icons";
@@ -22,6 +22,7 @@ export function MapPreview({
 }: MapPreviewProps) {
   const { t } = useTranslation();
   const mapRef = useRef<MapView>(null);
+  const isThumbnail = !!onPress;
 
   /**
    * Bring the camera back to the pin(s).
@@ -46,9 +47,20 @@ export function MapPreview({
     mapRef.current?.fitToCoordinates(pins, { edgePadding: FIT_PADDING, animated: true });
   }, [markers, latitude, longitude]);
 
+  // A thumbnail cannot be dragged, so nobody can bring the pins back: follow
+  // them. With only `initialRegion` it stayed on the first person's first
+  // position — travellers elsewhere never showed, and moving pins left the frame.
+  const pinsKey = markers.map((m) => `${m.latitude},${m.longitude}`).join("|");
+  const follow = useRef(recenter);
+  follow.current = recenter;
+  useEffect(() => {
+    if (isThumbnail && pinsKey) follow.current();
+  }, [isThumbnail, pinsKey]);
+
   const map = (
     <MapView
       ref={mapRef}
+      onMapReady={isThumbnail ? recenter : undefined}
       provider={PROVIDER_GOOGLE}
       style={{ flex: 1 }}
       // A tappable preview is a static thumbnail — interaction happens on the

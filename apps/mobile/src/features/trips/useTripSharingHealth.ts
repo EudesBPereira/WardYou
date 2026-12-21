@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { AppState } from "react-native";
 import { diagnosticar, type Problema } from "@/features/protection/diagnostics";
 
@@ -37,6 +37,13 @@ const IDS_RELEVANTES = [
  */
 const INTERVALO_MS = 15_000;
 
+/**
+ * O servico de transmissao leva alguns segundos para subir depois de entrar na
+ * viagem. Medido no emulador em 2026-12-21: quem acabava de aceitar o convite
+ * lia "Ninguem consegue te acompanhar" em vermelho, e 15s depois sumia sozinho.
+ */
+const FOLGA_INICIO_MS = 10_000;
+
 export interface TripSharingHealth {
   /** Problemas relevantes para o compartilhamento desta viagem, na ordem de
    *  resolucao. Vazio = nada a avisar. */
@@ -59,23 +66,28 @@ export interface TripSharingHealth {
 export function useTripSharingHealth(ativa: boolean): TripSharingHealth {
   const [problemas, setProblemas] = useState<Problema[] | null>(null);
 
+  const desde = useRef(0);
+
   const medir = useCallback(() => {
     if (!ativa) {
       setProblemas(null);
       return;
     }
     diagnosticar({ emViagem: true })
-      .then((d) =>
-        setProblemas(
-          d.problemas.filter((p) => (IDS_RELEVANTES as readonly string[]).includes(p.id)),
-        ),
-      )
+      .then((d) => {
+        const lista = d.problemas.filter((p) => (IDS_RELEVANTES as readonly string[]).includes(p.id));
+        // Ainda subindo: nao afirma nada (null), e a medicao da folga decide.
+        const subindo = Date.now() - desde.current < FOLGA_INICIO_MS && lista.some((p) => p.id === "tripTracking");
+        setProblemas(subindo ? null : lista);
+      })
       .catch(() => setProblemas(null));
   }, [ativa]);
 
   useEffect(() => {
+    desde.current = Date.now();
     medir();
     if (!ativa) return;
+    const folga = setTimeout(medir, FOLGA_INICIO_MS);
     const timer = setInterval(medir, INTERVALO_MS);
     // Ao voltar do segundo plano tambem: resolver uma permissao ou religar o
     // GPS acontece FORA do app, e esperar ate 15s pelo proximo tick deixaria
@@ -84,6 +96,7 @@ export function useTripSharingHealth(ativa: boolean): TripSharingHealth {
       if (s === "active") medir();
     });
     return () => {
+      clearTimeout(folga);
       clearInterval(timer);
       sub.remove();
     };

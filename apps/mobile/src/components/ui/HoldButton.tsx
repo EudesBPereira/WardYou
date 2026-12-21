@@ -177,7 +177,7 @@ export function HoldButton({
               <Text
                 variant="title"
                 color="inverse"
-                className="mt-1 text-center uppercase tracking-wide"
+                className="mt-1 px-7 text-center uppercase tracking-wide"
               >
                 {label}
               </Text>

@@ -64,6 +64,8 @@ export function ScreenContainer({
     <SafeAreaView edges={edges} className={cn("flex-1", toneClass[tone])}>
       {scroll ? (
         <ScrollView
+          // Com o teclado aberto, o 1o toque no botao so fechava o teclado.
+          keyboardShouldPersistTaps="handled"
           className="flex-1"
           contentContainerClassName={cn("px-5 pt-2", contentClassName)}
           contentContainerStyle={{ paddingBottom: recuoInferior }}

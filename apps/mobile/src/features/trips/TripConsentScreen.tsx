@@ -44,7 +44,9 @@ export function TripConsentScreen() {
       .finally(() => setLoadedCode(true));
   }, []);
 
-  const { data: preview, isLoading, isError } = useTripInvitePreview(code);
+  const { data: preview, isLoading, isError, error, isFetching, refetch } = useTripInvitePreview(code);
+  // Sem rede nao e "convite invalido": quem lia isso jogava fora um convite bom.
+  const invalidInvite = error instanceof ApiError && [400, 404, 409, 410].includes(error.status);
 
   async function onAccept() {
     if (busy) return;
@@ -106,8 +108,11 @@ export function TripConsentScreen() {
       {isError ? (
         <Card className="mt-6 gap-3">
           <Text variant="body" color="muted">
-            {t("trips.join.invalid")}
+            {invalidInvite ? t("trips.join.invalid") : t("common.loadError")}
           </Text>
+          {invalidInvite ? null : (
+            <Button label={t("common.retry")} loading={isFetching} onPress={() => refetch()} />
+          )}
           <Button label={t("tripConsent.decline")} variant="secondary" onPress={onDecline} />
         </Card>
       ) : null}

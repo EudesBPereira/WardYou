@@ -128,7 +128,7 @@ export function ApproveMemberModal({ member, onClose }: ApproveMemberModalProps)
           onPress={() => {}}
         >
           <View className="mb-3 h-1 w-10 self-center rounded-full bg-border" />
-          <ScrollView showsVerticalScrollIndicator={false}>
+          <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
             <Text variant="h2">{t("approve.title", { name: member.name })}</Text>
             <Text variant="body" color="muted" className="mt-1">
               {requested
