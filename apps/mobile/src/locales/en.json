@@ -380,6 +380,18 @@
       "body": "Create a family or join one with an invite to get started.",
       "action": "Create family"
     },
+    "exit": {
+      "remove": "Remove from family",
+      "removeSubtitle": "{{name}} stops seeing the family and being seen by it",
+      "removeTitle": "Remove {{name}}?",
+      "removeBody": "{{name}} leaves the family right away. The family stops seeing this person's location and data, and they stop seeing yours. Their account still exists.",
+      "removeChildBody": "{{name}} leaves the family right away. Their phone is released: limits, blocks and filters stop working, and you stop seeing the location. The account still exists.",
+      "leave": "Leave family",
+      "leaveNamed": "Leave “{{family}}”",
+      "leaveTitle": "Leave “{{family}}”?",
+      "leaveBody": "You leave right away, no approval needed. The family stops seeing your location and data, and whoever manages it is told you left.",
+      "lastGuardian": "You are the only guardian in this family. Invite another guardian, or remove the other members, before leaving."
+    },
     "memberDetail": {
       "status": {
         "online": "Online now",
@@ -406,7 +418,7 @@
       "elderBody": "Medications and follow-up",
       "changeRole": "Change role",
       "changeRoleBody": "Sets this member's app experience",
-      "roleNeedsConsent": "{{name}} is an adult and can't become a child or elder without their own consent. To do that, invite {{name}} again choosing the right role and approve the request."
+      "roleNeedsConsent": "{{name}} is an adult and can't become a child or elder without agreeing to it. To do that, remove {{name}} from the family and invite them again with the right role."
     },
     "presenceTracking": {
       "notificationTitle": "Sharing location with family",
@@ -1130,6 +1142,8 @@
       "ExtraTimeRejected": "Extra time rejected",
       "DeviceRegistered": "Device registered",
       "DeviceRemoved": "Device removed",
+      "FamilyMemberRemoved": "Member removed from family",
+      "FamilyMemberLeft": "Left the family",
       "FamilyCreated": "Family created",
       "UserDataExportRequested": "Data export",
       "AccountDeletionRequested": "Account deletion requested",

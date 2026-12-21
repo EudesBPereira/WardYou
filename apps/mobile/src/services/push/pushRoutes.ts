@@ -29,6 +29,8 @@ export function routeForPush(data: Record<string, unknown> | undefined): string 
     case "member-role-changed":
     case "member-account-deleted":
     case "family-dissolved":
+    case "family-removed":
+    case "family-left":
       return "/family";
     // Pedidos de tempo extra e tarefas concluidas moram na home do responsavel
     // ("Aguardando voce"); alertas de protecao/silencio tambem aparecem no hero.

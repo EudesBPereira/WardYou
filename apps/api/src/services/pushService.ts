@@ -20,10 +20,26 @@ export async function pushToUsers(userIds: string[], message: PushMessage): Prom
   if (ids.length === 0) return;
 
   try {
-    const devices = await prisma.devices.findMany({
-      where: { UserId: { in: ids }, IsActive: true, PushToken: { not: null } },
-      select: { Id: true, Platform: true, PushToken: true },
-    });
+    await pushToDevices(await pushDevicesOf(ids), message);
+  } catch {
+    /* best-effort */
+  }
+}
+
+/** The phones a push to these users would reach. Read BEFORE deleting an
+ *  account: afterwards the rows are gone and nobody can tell the phone. */
+export const pushDevicesOf = (userIds: string[]) =>
+  prisma.devices.findMany({
+    where: { UserId: { in: userIds }, IsActive: true, PushToken: { not: null } },
+    select: { Id: true, Platform: true, PushToken: true },
+  });
+
+/** Same delivery as pushToUsers, for a list taken earlier. Never throws. */
+export async function pushToDevices(devices: Awaited<ReturnType<typeof pushDevicesOf>>, message: PushMessage): Promise<void> {
+  const fcmOn = isPushConfigured();
+  const apnsOn = isApnsConfigured();
+  if ((!fcmOn && !apnsOn) || devices.length === 0) return;
+  try {
     const invalid = await dispatchToDevices(devices, message, {
       fcm: { configured: fcmOn, send: sendPush },
       apns: { configured: apnsOn, send: sendApns, onSkipped: warnApnsDisabledOnce },

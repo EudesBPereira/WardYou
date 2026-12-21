@@ -1,7 +1,7 @@
 import * as Notifications from "expo-notifications";
 import * as TaskManager from "expo-task-manager";
 import { resumeTripTrackingFromPush } from "@/services/location/tripLocationTracking";
-import { fullParentalSync, PARENTAL_LOG } from "@/features/parental/enforcement";
+import { fullParentalSync, PARENTAL_LOG, releaseFromPush } from "@/features/parental/enforcement";
 import * as AppBlock from "@modules/app-block";
 import { refreshGeofencesFromServer } from "@/services/location/geofenceSync";
 import { useSession } from "@/stores/session";
@@ -17,13 +17,14 @@ const TASK_NAME = "wardyou-push-background";
 
 /** The payload shape varies across expo-notifications versions/platforms —
  *  hunt for our `type` field wherever the FCM data ended up. */
-function extractType(raw: unknown): string | null {
+function extractField(raw: unknown, field: string): string | null {
   const seen = new Set<unknown>();
   const walk = (node: unknown, depth: number): string | null => {
     if (!node || typeof node !== "object" || depth > 4 || seen.has(node)) return null;
     seen.add(node);
     const obj = node as Record<string, unknown>;
-    if (typeof obj.type === "string") return obj.type;
+    const value = obj[field];
+    if (typeof value === "string") return value;
     // Some paths deliver the FCM data JSON-encoded under `body`/`dataString`.
     for (const key of ["body", "dataString"]) {
       const v = obj[key];
@@ -47,7 +48,7 @@ function extractType(raw: unknown): string | null {
 
 TaskManager.defineTask(TASK_NAME, async ({ data, error }) => {
   if (error) return;
-  const type = extractType(data);
+  const type = extractField(data, "type");
   if (type === "ring-device") {
     // "Sinal Alto": um responsavel esta tocando este aparelho. Toca em volume
     // alto (STREAM_ALARM) mesmo no silencioso e confirma ao servidor.
@@ -58,6 +59,8 @@ TaskManager.defineTask(TASK_NAME, async ({ data, error }) => {
     }
   } else if (type === "trip-resume") {
     await resumeTripTrackingFromPush();
+  } else if (type === "parental-release") {
+    await releaseFromPush(extractField(data, "childUserId")).catch(() => {});
   } else if (type === "parental-sync") {
     // Guardian changed the policy/rules: re-sync enforcement NOW, even with
     // the app killed. In headless the session store starts empty — hydrate it

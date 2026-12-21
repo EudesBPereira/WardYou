@@ -90,6 +90,8 @@ export interface FamilySummaryDto {
   inviteCode: string;
   memberCount: number;
   myRole: FamilyRole;
+  /** STATUS of the API (0 = waiting for approval, 1 = active). */
+  myStatus?: number;
 }
 
 export interface FamilyInviteDto {

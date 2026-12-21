@@ -27,6 +27,7 @@ import {
 } from "@/features/family/queries";
 import { pickAvatarDataUri } from "@/features/profile/pickAvatar";
 import { RoleSelectModal } from "@/features/family/RoleSelectModal";
+import { useConfirmExit } from "@/features/family/useConfirmExit";
 import { PendingRequestsCard } from "@/features/parental/PendingRequestsCard";
 import { RingMemberCard } from "@/features/ring/RingMemberCard";
 
@@ -38,6 +39,7 @@ export default function FamilyMemberDetailScreen() {
   const setRole = useSetMemberRole();
   const setAvatar = useSetMemberAvatar();
   const setNickname = useSetMemberNickname();
+  const exit = useConfirmExit();
   const [roleOpen, setRoleOpen] = useState(false);
   const [nicknameOpen, setNicknameOpen] = useState(false);
   const myUserId = useSession((s) => s.session?.userId);
@@ -340,6 +342,22 @@ export default function FamilyMemberDetailScreen() {
                           <Ionicons name="chevron-forward" size={18} color={colors["ink-subtle"]} />
                         )
                       }
+                    />
+                    <View className="h-px bg-border" />
+                    <ListItem
+                      icon="person-remove"
+                      iconTone="danger"
+                      title={t("family.exit.remove")}
+                      subtitle={t("family.exit.removeSubtitle", { name: member.name })}
+                      onPress={() =>
+                        exit.confirmExit({
+                          familyId: member.familyId,
+                          familyName: "",
+                          member: { id: member.id, name: member.name, isChild: member.role === "child" },
+                          onDone: () => router.back(),
+                        })
+                      }
+                      trailing={exit.isPending ? <ActivityIndicator color={colors.brand[500]} /> : undefined}
                     />
                   </>
                 ) : null}

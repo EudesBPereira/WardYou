@@ -104,7 +104,7 @@ export function useRealtimeSync() {
       // A member's own device is likely parked on /pending-approval or the
       // full tabs with a stale role — refetching /profile/me flips it live.
       MembershipApproved: () => invalidate([["profile", "me"], ["family"]]),
-      MemberRoleChanged: () => invalidate([["profile", "me"]]),
+      MemberRoleChanged: () => invalidate([["profile", "me"], ["family"], ["zones"]]),
       ElderCheckedIn: () => invalidate([["elder", "check-in"], ["elder", "check-in-history"]]),
       ElderMedicationTaken: () => invalidate([["elder", "adherence"]]),
       // The caregiver changed the schedule: this is the elder's own phone.
@@ -116,6 +116,8 @@ export function useRealtimeSync() {
       // Someone pasted an invite code and is now awaiting this admin's approval
       // — refresh the family lists so the pending request shows up live.
       FamilyJoinRequested: () => invalidate([["family"]]),
+      // Someone left or was taken out.
+      FamilyMembersChanged: () => invalidate([["family"], ["parental"], ["elder"], ["zones"], ["family-consents"]]),
     };
 
     // Token lido na hora de cada (re)conexao, nunca o capturado por este efeito.

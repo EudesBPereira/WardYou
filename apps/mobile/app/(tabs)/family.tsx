@@ -12,6 +12,7 @@ import {
   Badge,
   ListItem,
   InputModal,
+  Button,
 } from "@/components/ui";
 import { colors } from "@/theme";
 import { suppressNextRelock } from "@/stores/appLock";
@@ -27,6 +28,7 @@ import { ProfileButton } from "@/components/ProfileButton";
 import { InviteGuardianCard } from "@/features/family/InviteGuardianCard";
 import { useMyProfile } from "@/features/profile/queries";
 import { useSession } from "@/stores/session";
+import { useConfirmExit } from "@/features/family/useConfirmExit";
 import { RoleSelectModal, type AssignableRole } from "@/features/family/RoleSelectModal";
 import { ApproveMemberModal } from "@/features/family/ApproveMemberModal";
 
@@ -126,6 +128,7 @@ export default function FamilyScreen() {
   const createFamily = useCreateFamily();
   const invite = useFamilyInvite();
   const join = useJoinFamily();
+  const exit = useConfirmExit();
   const { data: profile } = useMyProfile();
   const myUserId = useSession((s) => s.session?.userId ?? null);
 
@@ -202,7 +205,8 @@ ${data.inviteLink}`);
       // Encadeia: criada a familia, o proximo passo e convidar alguem (R3).
       setInviteRoleOpen(true);
     } catch {
-      /* error surfaced by the disabled state; keep the modal open */
+      // Keep the modal open so the name is not lost.
+      Alert.alert(t("family.create.title"), t("common.genericError"));
     }
   }
 
@@ -288,6 +292,21 @@ ${data.inviteLink}`);
           <Group title={t("family.dependents")} members={dependents} />
         </>
       )}
+
+      {/* Leaving is always possible for an adult, without asking anyone. */}
+      {families
+        .filter((f) => f.myRole !== "child" && f.myRole !== "dependent" && f.myStatus === 1)
+        .map((f) => (
+          <Button
+            key={f.id}
+            label={families.length > 1 ? t("family.exit.leaveNamed", { family: f.name }) : t("family.exit.leave")}
+            variant="ghost"
+            icon="exit-outline"
+            className="mt-6"
+            loading={exit.isPending}
+            onPress={() => exit.confirmExit({ familyId: f.id, familyName: f.name })}
+          />
+        ))}
 
       <RoleSelectModal
         visible={inviteRoleOpen}

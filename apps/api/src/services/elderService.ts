@@ -14,7 +14,8 @@ import { matchMedications } from "../lib/medicationMatch.js";
 const ALL_DAYS = 0b111_1111;
 
 const MANAGEMENT_ROLES = new Set<number>([ROLE.admin, ROLE.guardian]);
-const ELDER_ROLES = new Set<number>([ROLE.elder, ROLE.member]);
+// Elders only: with `member` here every other adult showed up under "elder care".
+const ELDER_ROLES = new Set<number>([ROLE.elder]);
 
 interface MedicationRow {
   Id: string;
@@ -50,7 +51,7 @@ async function ensureManages(tutorUserId: string, elderUserId: string) {
     throw new AppError("Forbidden", "Apenas responsáveis podem gerenciar lembretes de medicação.", 403);
   }
   const shares = await prisma.family_members.findFirst({
-    where: { UserId: elderUserId, FamilyId: { in: familyIds } },
+    where: { UserId: elderUserId, FamilyId: { in: familyIds }, Role: { in: [...ELDER_ROLES] }, Status: STATUS.active },
     select: { Id: true },
   });
   if (!shares) {
@@ -82,7 +83,7 @@ export async function getElders(userId: string) {
   const familyIds = [...new Set(managed.map((m) => m.FamilyId))];
   if (familyIds.length === 0) return [];
   const elders = await prisma.family_members.findMany({
-    where: { FamilyId: { in: familyIds }, UserId: { not: null }, Role: { in: [...ELDER_ROLES] } },
+    where: { FamilyId: { in: familyIds }, UserId: { not: null }, Role: { in: [...ELDER_ROLES] }, Status: STATUS.active },
     include: { users: { select: { FullName: true, Email: true, AvatarUrl: true } } },
     orderBy: { JoinedAt: "asc" },
   });
@@ -179,7 +180,7 @@ export async function upsertMedications(userId: string, elderUserId: string, med
 
 export async function getManagerUserIds(elderUserId: string): Promise<string[]> {
   const elderMemberships = await prisma.family_members.findMany({
-    where: { UserId: elderUserId, Role: { in: [...ELDER_ROLES] } },
+    where: { UserId: elderUserId, Role: { in: [...ELDER_ROLES] }, Status: STATUS.active },
     select: { FamilyId: true },
   });
   const familyIds = [...new Set(elderMemberships.map((m) => m.FamilyId))];

@@ -380,6 +380,18 @@
       "body": "Créez une famille ou rejoignez-en une avec une invitation pour commencer.",
       "action": "Créer une famille"
     },
+    "exit": {
+      "remove": "Retirer de la famille",
+      "removeSubtitle": "{{name}} ne voit plus la famille et n'est plus visible",
+      "removeTitle": "Retirer {{name}} ?",
+      "removeBody": "{{name}} quitte la famille immédiatement. La famille ne voit plus la position ni les données de cette personne, et elle ne voit plus les vôtres. Son compte existe toujours.",
+      "removeChildBody": "{{name}} quitte la famille immédiatement. Son téléphone est libéré : limites, blocages et filtres cessent, et vous ne voyez plus la position. Le compte existe toujours.",
+      "leave": "Quitter la famille",
+      "leaveNamed": "Quitter « {{family}} »",
+      "leaveTitle": "Quitter « {{family}} » ?",
+      "leaveBody": "Vous partez immédiatement, sans approbation. La famille ne voit plus votre position ni vos données, et la personne qui la gère est prévenue.",
+      "lastGuardian": "Vous êtes la seule personne responsable de cette famille. Invitez un autre responsable, ou retirez les autres membres, avant de partir."
+    },
     "memberDetail": {
       "status": {
         "online": "En ligne",
@@ -406,7 +418,7 @@
       "elderBody": "Médicaments et suivi",
       "changeRole": "Changer le rôle",
       "changeRoleBody": "Définit l'expérience de l'appli pour ce membre",
-      "roleNeedsConsent": "{{name}} est un adulte et ne peut pas devenir enfant ou personne âgée sans son propre accord. Pour cela, invitez à nouveau {{name}} en choisissant le bon rôle, puis approuvez la demande."
+      "roleNeedsConsent": "{{name}} est adulte et ne peut pas devenir enfant ou senior sans son accord. Pour cela, retirez {{name}} de la famille et invitez à nouveau avec le bon rôle."
     },
     "presenceTracking": {
       "notificationTitle": "Partage de position avec la famille",
@@ -1130,6 +1142,8 @@
       "ExtraTimeRejected": "Temps supplémentaire refusé",
       "DeviceRegistered": "Appareil enregistré",
       "DeviceRemoved": "Appareil supprimé",
+      "FamilyMemberRemoved": "Membre retiré de la famille",
+      "FamilyMemberLeft": "Départ de la famille",
       "FamilyCreated": "Famille créée",
       "UserDataExportRequested": "Export de données",
       "AccountDeletionRequested": "Suppression de compte demandée",

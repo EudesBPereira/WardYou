@@ -76,6 +76,8 @@ const USAGE_CLOSED_DAY_KEY = "wardyou_usage_closed_day";
 const APPS_SENT_KEY = "wardyou_apps_sent";
 /** "0" when this account is not a supervised child: spares adults the background call. */
 const HAS_POLICY_KEY = "wardyou_has_child_policy";
+/** User id of the child whose rules are applied on this phone (absent = none). */
+const ENFORCED_CHILD_KEY = "wardyou_enforced_child";
 
 /** Short stand-in for the app list: SecureStore is meant for small values. */
 function fingerprint(names: string[]): string {
@@ -215,6 +217,7 @@ export async function syncEnforcement(childUserId: string, budget: TimeBudget): 
       usageLimitsJson: JSON.stringify(usageLimitsFor(policy, appRules, budget, localDateString())),
     });
     await storage.setItem(HAS_POLICY_KEY, "1");
+    await storage.setItem(ENFORCED_CHILD_KEY, childUserId);
     // O RESULTADO (o que foi entregue ao nativo), nao a intencao de sincronizar.
     AppBlock.nativeLog(
       PARENTAL_LOG,
@@ -276,13 +279,68 @@ export async function fullParentalSync(childUserId: string): Promise<void> {
     const status = await apiClient.get<{ hasPolicy: boolean } & TimeBudget>("/api/v1/parental/my-status");
     await storage.setItem(HAS_POLICY_KEY, status?.hasPolicy ? "1" : "0");
     if (!status?.hasPolicy) {
-      AppBlock.nativeLog(PARENTAL_LOG, "fullParentalSync: my-status sem politica -- nada aplicado");
+      // The server says this account is not (or no longer) a child of any family.
+      if ((await storage.getItem(ENFORCED_CHILD_KEY)) === childUserId) await releaseEnforcement("sem familia");
       return;
     }
     await syncEnforcement(childUserId, status);
   } catch (e) {
     /* best-effort — the 60s loop is the fallback */
     AppBlock.nativeLog(PARENTAL_LOG, `fullParentalSync FALHOU (${errName(e)})`);
+  }
+}
+
+/**
+ * Takes every block off this phone. The rules live in native storage and
+ * outlive the session, so someone has to lift them when the phone stops being a
+ * child's: out of the family, account deleted, or handed to an adult.
+ */
+export async function releaseEnforcement(reason: string): Promise<void> {
+  if (Platform.OS !== "android") return;
+  AppBlock.setEnforcementState({
+    enabled: false,
+    blockAll: false,
+    blockedPackages: [],
+    whitelistedPackages: [],
+    categoryWindowsJson: "[]",
+    packageCategoriesJson: "{}",
+    hardBlockWindowsJson: "[]",
+    tempAllowsJson: "{}",
+    pauseUntilMillis: "0",
+    blockedWebsites: [],
+    blockAdultContent: false,
+    usageLimitsJson: "{}",
+  });
+  await storage.setItem(HAS_POLICY_KEY, "0");
+  await storage.removeItem(ENFORCED_CHILD_KEY);
+  await storage.removeItem(APPS_SENT_KEY);
+  AppBlock.nativeLog(PARENTAL_LOG, `celular liberado (${reason})`);
+}
+
+/** Push `parental-release`: the child's account was deleted, so nothing on this
+ *  phone can ask the server anymore. Ignored if the rules are another child's. */
+export async function releaseFromPush(childUserId: unknown): Promise<void> {
+  const enforced = await storage.getItem(ENFORCED_CHILD_KEY);
+  if (enforced && enforced === childUserId) await releaseEnforcement("conta da crianca excluida");
+}
+
+/**
+ * Someone who is not a child is signed in on a phone that still carries a
+ * child's rules. Same person (left the family, became an adult member): ask the
+ * server. Another person: lift them only for a guardian of THAT child -- if any
+ * new account would do, a child could sign up again and be free.
+ */
+export async function releaseIfNoLongerChildPhone(userId: string, appProfile: string): Promise<void> {
+  if (Platform.OS !== "android" || appProfile === "child") return;
+  const enforced = await storage.getItem(ENFORCED_CHILD_KEY);
+  if (!enforced) return;
+  if (enforced === userId) return fullParentalSync(userId);
+  if (appProfile !== "guardian") return;
+  try {
+    const children = await apiClient.get<{ userId: string }[]>("/api/v1/parental/children");
+    if (children.some((c) => c.userId === enforced)) await releaseEnforcement("responsavel entrou neste celular");
+  } catch {
+    /* next time the profile loads */
   }
 }
 

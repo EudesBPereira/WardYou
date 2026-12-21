@@ -51,6 +51,8 @@ export const AUDIT_ACTION = {
   DeviceRingResult: 57,
   // Memoria do agendador ("este aviso ja saiu"); ver claimService.ts. Nunca e acao do usuario.
   SchedulerNoticeSent: 58,
+  FamilyMemberRemoved: 59,
+  FamilyMemberLeft: 60,
 } as const;
 export type AuditActionName = keyof typeof AUDIT_ACTION;
 const ACTION_NAMES: Record<number, string> = Object.fromEntries(

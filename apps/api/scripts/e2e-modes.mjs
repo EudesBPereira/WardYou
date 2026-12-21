@@ -236,6 +236,45 @@ await share(pai);
 await beat(pai, -23.32);
 check("religar volta a mostrar", (await pin(mae, pai))?.latitude === -23.32);
 
+// ============================================================ SAIR / REMOVER
+section("Sair da familia e ser removido");
+const del = (path, u) => api(path, { method: "DELETE", token: u.token });
+const memberOf = async (admin, fam, u) =>
+  ((await get(`/api/v1/families/${fam.id}`, admin)).json?.members ?? []).find((m) => m.userId === u.userId);
+const [tia, menor] = await Promise.all([user("tia"), user("menor", 2015)]);
+check("adulto entra como membro", ok(await joinAs(mae, fam2, tia, "member")));
+const kids = (await get("/api/v1/parental/children", mae)).json ?? [];
+check("adulto com papel membro NAO e tratado como crianca", !kids.some((k) => k.userId === tia.userId), JSON.stringify(kids.map((k) => k.role)));
+const polTia = await get(`/api/v1/parental/children/${tia.userId}/policy`, mae);
+check("...nem da para por limite no celular dele -> 403", polTia.status === 403, String(polTia.status));
+check("...e o celular dele nao recebe bloqueio", (await get("/api/v1/parental/my-status", tia)).json?.hasPolicy === false);
+await share(tia);
+await beat(tia, -23.4);
+check("mae ve a tia no mapa", (await pin(mae, tia))?.latitude === -23.4);
+check("quem nao e admin nao remove ninguem -> 403", (await del(`/api/v1/families/${fam2.id}/members/${(await memberOf(mae, fam2, tia))?.id}`, pai)).status === 403);
+check("adulto sai sozinho da familia", (await post(`/api/v1/families/${fam2.id}/leave`, tia)).status === 204);
+check("...e a familia para de ve-lo", (await pin(mae, tia)) === undefined);
+check("...e ele para de ver a familia", !((await get("/api/v1/families/map", tia)).json ?? []).some?.((m) => m.userId === mae.userId));
+check("...e nao consegue sair duas vezes", (await post(`/api/v1/families/${fam2.id}/leave`, tia)).status === 404);
+
+const parental = { parentalConsent: { accepted: true, textVersion: "2026-12-06" } };
+const codigo = (await get(`/api/v1/families/${fam2.id}/invites/current?role=child`, mae)).json;
+await post("/api/v1/families/join", menor, { inviteCode: codigo.inviteCode, role: "child" });
+const pend = await memberOf(mae, fam2, menor);
+check("crianca aprovada", ok(await post(`/api/v1/families/${fam2.id}/members/${pend?.id}/approve`, mae, { role: "child", ...parental })));
+check("celular da crianca tem regras", (await get("/api/v1/parental/my-status", menor)).json?.hasPolicy === true);
+const fuga = await post(`/api/v1/families/${fam2.id}/leave`, menor);
+check("crianca NAO sai sozinha -> 403", fuga.status === 403 && fuga.json?.code === "CHILD_CANNOT_LEAVE", `${fuga.status} ${fuga.json?.code}`);
+check("responsavel (nao admin) sai: ainda fica a admin", (await post(`/api/v1/families/${fam2.id}/leave`, pai)).status === 204);
+const presa = await post(`/api/v1/families/${fam2.id}/leave`, mae);
+check("unica responsavel com crianca NAO sai -> 409", presa.status === 409 && presa.json?.code === "LAST_GUARDIAN", `${presa.status} ${presa.json?.code}`);
+check("admin remove a crianca", (await del(`/api/v1/families/${fam2.id}/members/${pend.id}`, mae)).status === 204);
+check("...e o celular dela fica livre", (await get("/api/v1/parental/my-status", menor)).json?.hasPolicy === false);
+check("...e ela sai da lista de criancas", !((await get("/api/v1/parental/children", mae)).json ?? []).some((k) => k.userId === menor.userId));
+check("...e o responsavel perde o acesso aos apps dela -> 403", (await get(`/api/v1/parental/children/${menor.userId}/apps`, mae)).status === 403);
+check("...e o perfil dela volta ao inicio", (await get("/api/v1/profile/me", menor)).json?.appProfile === "onboarding");
+check("ultima pessoa pode sair", (await post(`/api/v1/families/${fam2.id}/leave`, mae)).status === 204);
+
 // ============================================================ AGENDADOR
 if (WITH_SCHEDULER) {
   section("Agendador: trajeto que comeca sozinho e lembrete de remedio");

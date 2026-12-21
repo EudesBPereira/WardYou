@@ -49,6 +49,7 @@ import { usePushRegistration } from "@/services/push/usePushRegistration";
 import { DisclosureHost } from "@/features/disclosure/DisclosureHost";
 import { useAppBlockRequests } from "@/features/parental/useAppBlockRequests";
 import { useMyProfile } from "@/features/profile/queries";
+import { releaseIfNoLongerChildPhone } from "@/features/parental/enforcement";
 import { useConnection } from "@/stores/connection";
 import { ApiError } from "@/services/api/client";
 import { ConnectionBanner } from "@/components/ConnectionBanner";
@@ -147,6 +148,12 @@ function AuthGate() {
   const modeByUserId = useOnboardingStore((s) => s.modeByUserId);
   // D6/E8: idoso decide o proprio consentimento; crianca ve o aviso do que o responsavel ve.
   const consentGate = useConsentGateTarget();
+
+  // A phone that carried a child's rules and is no longer a child's phone.
+  useEffect(() => {
+    if (status !== "authenticated" || !profile) return;
+    void releaseIfNoLongerChildPhone(profile.userId, profile.appProfile);
+  }, [status, profile]);
 
   useEffect(() => {
     if (status === "loading") return;

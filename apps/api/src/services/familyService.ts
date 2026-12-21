@@ -724,6 +724,9 @@ export async function setMemberNickname(
 /** Reject a pending join request — soft-disable the membership (admin only). */
 export async function rejectMember(adminUserId: string, familyId: string, memberId: string) {
   const member = await memberForAdmin(familyId, memberId, adminUserId);
+  // Only a request can be rejected. Someone already in goes through
+  // familyExitService, which keeps an admin in place and frees a child's phone.
+  if (member.Status === STATUS.active) throw memberAlreadyDecided();
   // Condicional pelo mesmo motivo da aprovacao (ver approveMember).
   const claimed = await prisma.family_members.updateMany({
     where: { Id: member.Id, Status: member.Status },

@@ -26,7 +26,7 @@ test("aviso que abre uma aba volta para as abas, sem empilhar outra copia", () =
 });
 
 // Pushes silenciosas (sem notificacao para tocar).
-const SILENT = new Set(["parental-sync", "zones-sync", "trip-resume", "ring-device"]);
+const SILENT = new Set(["parental-sync", "parental-release", "zones-sync", "trip-resume", "ring-device"]);
 
 test("todo tipo de push que a API envia tem destino", () => {
   const files: string[] = [];

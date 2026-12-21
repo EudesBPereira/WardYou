@@ -1,6 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { prisma } from "../db.js";
+import { leaveFamily, removeMember } from "../services/familyExitService.js";
 import * as familyService from "../services/familyService.js";
 import * as locationService from "../services/locationService.js";
 import * as deviceService from "../services/deviceService.js";
@@ -229,5 +230,25 @@ export async function registerFamilyRoutes(app: FastifyInstance) {
     { preHandler: app.authenticate },
     async (request) =>
       familyService.rejectMember(request.user.sub, request.params.familyId, request.params.memberId),
+  );
+
+  // DELETE /:familyId/members/:memberId — take someone out of the family (admin).
+  app.delete<{ Params: { familyId: string; memberId: string } }>(
+    "/:familyId/members/:memberId",
+    { preHandler: app.authenticate },
+    async (request, reply) => {
+      await removeMember(request.user.sub, request.params.familyId, request.params.memberId);
+      return reply.code(204).send();
+    },
+  );
+
+  // POST /:familyId/leave — leave the family yourself (any adult).
+  app.post<{ Params: { familyId: string } }>(
+    "/:familyId/leave",
+    { preHandler: app.authenticate },
+    async (request, reply) => {
+      await leaveFamily(request.user.sub, request.params.familyId);
+      return reply.code(204).send();
+    },
   );
 }

@@ -40,7 +40,9 @@ async function displayName(userId: string): Promise<string> {
 }
 
 const MANAGEMENT_ROLES = new Set<number>([ROLE.admin, ROLE.guardian]);
-const CHILD_ROLES = new Set<number>([ROLE.child, ROLE.member]);
+// Only who uses the app in child mode (deriveAppProfile). `member` is an ADULT:
+// it used to be here, so a guardian could read an adult's apps and set limits.
+const CHILD_ROLES = new Set<number>([ROLE.child, ROLE.dependent]);
 
 // ExtraTimeRequestStatus / Source (legacy domain enums).
 const EXTRA_STATUS = { Pending: 1, Approved: 2, Rejected: 3, Expired: 4 } as const;
@@ -70,7 +72,7 @@ const PAUSE_SENTINEL = "__wardyou.pause";
  * push task re-fetches policy/rules and reapplies). Call after ANY mutation
  * that changes what the child may use. Best-effort.
  */
-function notifyChildPolicyChanged(childUserId: string): void {
+export function notifyChildPolicyChanged(childUserId: string): void {
   try {
     emitToUser(childUserId, "ParentalPolicyChanged", { childUserId });
     void pushToUser(childUserId, {
@@ -136,7 +138,7 @@ async function requireTutorChild(tutorUserId: string, childUserId: string) {
   }
   const familyIds = [...new Set(managerMemberships.map((m) => m.FamilyId))];
   const child = await prisma.family_members.findFirst({
-    where: { FamilyId: { in: familyIds }, UserId: childUserId, Role: { in: [...CHILD_ROLES] } },
+    where: { FamilyId: { in: familyIds }, UserId: childUserId, Role: { in: [...CHILD_ROLES] }, Status: STATUS.active },
   });
   if (!child) {
     throw new AppError("Forbidden", "A criança informada não pertence a uma família gerenciada pelo tutor.", 403);
@@ -281,6 +283,7 @@ export async function getChildren(userId: string) {
       FamilyId: { in: familyIds },
       UserId: { not: null },
       Role: { in: [...CHILD_ROLES] },
+      Status: STATUS.active,
     },
     include: { users: { select: { Id: true, FullName: true, Email: true, AvatarUrl: true } } },
     orderBy: { JoinedAt: "asc" },
@@ -329,7 +332,7 @@ export async function getPolicy(userId: string, childUserId: string) {
 
 async function resolveDefaultManager(childUserId: string): Promise<string> {
   const childMemberships = await prisma.family_members.findMany({
-    where: { UserId: childUserId, Role: { in: [...CHILD_ROLES] } },
+    where: { UserId: childUserId, Role: { in: [...CHILD_ROLES] }, Status: STATUS.active },
     select: { FamilyId: true },
   });
   const familyIds = [...new Set(childMemberships.map((m) => m.FamilyId))];
@@ -808,16 +811,19 @@ export async function sweepSilentChildren(now: Date = new Date()): Promise<{ che
  * guardian set up parental controls yet — the child app shows a neutral state.
  */
 export async function getMyStatus(userId: string) {
+  // Not a child in any family (left, removed, or became an adult member): no
+  // policy, even if an old one is stored. The phone reads this and unlocks --
+  // otherwise it would stay blocked with nobody able to turn it off.
+  const childMembership = await prisma.family_members.findFirst({
+    where: { UserId: userId, Role: { in: [...CHILD_ROLES] }, Status: STATUS.active },
+    select: { Id: true },
+  });
+  if (!childMembership) return { hasPolicy: false as const };
+  // A child without a policy yet gets one (enabled by default) so the device
+  // starts enforcing immediately instead of waiting for a guardian to open the
+  // policy screen first.
   let policy = await prisma.child_device_policies.findFirst({ where: { ChildUserId: userId } });
-  // If this user is a child in some family but no policy exists yet, create one
-  // (enabled by default) so the device starts enforcing immediately instead of
-  // waiting for a guardian to open the policy screen first.
   if (!policy) {
-    const childMembership = await prisma.family_members.findFirst({
-      where: { UserId: userId, Role: { in: [...CHILD_ROLES] }, Status: STATUS.active },
-      select: { Id: true },
-    });
-    if (!childMembership) return { hasPolicy: false as const };
     try {
       const managerId = await resolveDefaultManager(userId);
       policy = await getOrCreatePolicy(userId, managerId);
@@ -1325,7 +1331,7 @@ export async function requestAppAccess(userId: string, packageName: string, labe
 
 async function getTutorsForChild(childUserId: string): Promise<string[]> {
   const childMemberships = await prisma.family_members.findMany({
-    where: { UserId: childUserId, Role: { in: [...CHILD_ROLES] } },
+    where: { UserId: childUserId, Role: { in: [...CHILD_ROLES] }, Status: STATUS.active },
     select: { FamilyId: true },
   });
   const familyIds = [...new Set(childMemberships.map((m) => m.FamilyId))];
@@ -1506,7 +1512,7 @@ async function getManagedChildIds(userId: string): Promise<string[]> {
   const familyIds = [...new Set(managed.map((m) => m.FamilyId))];
   if (familyIds.length === 0) return [];
   const children = await prisma.family_members.findMany({
-    where: { FamilyId: { in: familyIds }, UserId: { not: null }, Role: { in: [...CHILD_ROLES] } },
+    where: { FamilyId: { in: familyIds }, UserId: { not: null }, Role: { in: [...CHILD_ROLES] }, Status: STATUS.active },
     select: { UserId: true },
   });
   return [...new Set(children.map((c) => c.UserId!).filter((id) => id && id !== userId))];

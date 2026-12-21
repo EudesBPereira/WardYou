@@ -2,9 +2,10 @@ import { View, ActivityIndicator } from "react-native";
 import { router } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { Ionicons } from "@expo/vector-icons";
-import { ScreenContainer, ScreenHeader, Card, Text, ListItem, Avatar, TypeScaleProvider } from "@/components/ui";
+import { Button, ScreenContainer, ScreenHeader, Card, Text, ListItem, Avatar, TypeScaleProvider } from "@/components/ui";
 import { colors } from "@/theme";
-import { useFamilyMembers } from "@/features/family/queries";
+import { useFamilyMembers, useMyFamilies } from "@/features/family/queries";
+import { useConfirmExit } from "@/features/family/useConfirmExit";
 import { useSession } from "@/stores/session";
 
 /**
@@ -17,6 +18,8 @@ import { useSession } from "@/stores/session";
 export default function ElderFamilyScreen() {
   const { t } = useTranslation();
   const { data: members = [], isLoading } = useFamilyMembers();
+  const { data: families = [] } = useMyFamilies();
+  const exit = useConfirmExit();
   const myId = useSession((s) => s.session?.userId);
   const people = members.filter((m) => m.membershipStatus === "active" && m.userId !== myId);
 
@@ -56,6 +59,19 @@ export default function ElderFamilyScreen() {
         <Text variant="caption" color="muted" className="mt-4 text-center">
           {t("elderHome.family.readOnly")}
         </Text>
+        {families.map((f) => (
+          <Button
+            key={f.id}
+            label={families.length > 1 ? t("family.exit.leaveNamed", { family: f.name }) : t("family.exit.leave")}
+            variant="ghost"
+            icon="exit-outline"
+            className="mt-4"
+            loading={exit.isPending}
+            onPress={() =>
+              exit.confirmExit({ familyId: f.id, familyName: f.name, onDone: () => router.dismissTo("/(tabs)") })
+            }
+          />
+        ))}
       </ScreenContainer>
     </TypeScaleProvider>
   );

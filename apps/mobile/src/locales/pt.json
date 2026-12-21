@@ -380,6 +380,18 @@
       "body": "Crie uma família ou entre com um convite para começar.",
       "action": "Criar família"
     },
+    "exit": {
+      "remove": "Remover da família",
+      "removeSubtitle": "{{name}} deixa de ver e de ser visto pela família",
+      "removeTitle": "Remover {{name}}?",
+      "removeBody": "{{name}} sai da família na hora. A família deixa de ver a localização e os dados dessa pessoa, e ela deixa de ver os de vocês. A conta dela continua existindo.",
+      "removeChildBody": "{{name}} sai da família na hora. O celular dela é liberado: limites, bloqueios e filtros param de valer, e vocês deixam de ver a localização. A conta continua existindo.",
+      "leave": "Sair da família",
+      "leaveNamed": "Sair de “{{family}}”",
+      "leaveTitle": "Sair de “{{family}}”?",
+      "leaveBody": "Você sai na hora, sem precisar de aprovação. A família deixa de ver sua localização e seus dados, e quem cuida dela é avisado que você saiu.",
+      "lastGuardian": "Você é a única pessoa responsável nesta família. Convide outro responsável, ou remova os outros membros, antes de sair."
+    },
     "memberDetail": {
       "status": {
         "online": "Online agora",
@@ -406,7 +418,7 @@
       "elderBody": "Medicações e acompanhamento",
       "changeRole": "Alterar papel",
       "changeRoleBody": "Define a experiência do app deste membro",
-      "roleNeedsConsent": "{{name}} é adulto(a) e não pode virar criança ou idoso sem o aceite dele(a). Para isso, convide {{name}} de novo escolhendo o papel certo e aprove o pedido."
+      "roleNeedsConsent": "{{name}} é adulto(a) e não pode virar criança ou idoso sem o aceite dele(a). Para isso, remova {{name}} da família e convide de novo escolhendo o papel certo."
     },
     "presenceTracking": {
       "notificationTitle": "Compartilhando localização com a família",
@@ -1130,6 +1142,8 @@
       "ExtraTimeRejected": "Tempo extra rejeitado",
       "DeviceRegistered": "Dispositivo registrado",
       "DeviceRemoved": "Dispositivo removido",
+      "FamilyMemberRemoved": "Membro removido da família",
+      "FamilyMemberLeft": "Saída da família",
       "FamilyCreated": "Família criada",
       "UserDataExportRequested": "Exportação de dados",
       "AccountDeletionRequested": "Exclusão de conta solicitada",

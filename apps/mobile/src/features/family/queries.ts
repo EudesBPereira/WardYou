@@ -247,6 +247,19 @@ export function useRejectMember() {
   });
 }
 
+/** Ends a membership: mine (`memberId` omitted) or, as admin, someone else's. */
+export function useEndMembership() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ familyId, memberId }: { familyId: string; memberId?: string }) =>
+      memberId
+        ? apiClient.del(`/api/v1/families/${familyId}/members/${memberId}`)
+        : apiClient.post(`/api/v1/families/${familyId}/leave`, {}),
+    // Location, zones, children, elders: everything on screen may have changed.
+    onSuccess: () => qc.invalidateQueries(),
+  });
+}
+
 async function fetchMyFamilies(): Promise<FamilySummaryDto[]> {
   if (useMocks) return [];
   return apiClient.get<FamilySummaryDto[]>("/api/v1/families");

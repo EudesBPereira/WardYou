@@ -8,7 +8,7 @@ import { revokeUserSessions } from "../lib/revokedUsers.js";
 import { disconnectUser, emitToUsers } from "../realtime.js";
 import { AUDIT_ACTION, writeAudit } from "./auditService.js";
 import { ROLE, STATUS } from "./familyService.js";
-import { pushToUsers } from "./pushService.js";
+import { pushDevicesOf, pushToDevices, pushToUsers } from "./pushService.js";
 import { deletedEmail, planFamilyAfterRemoval, type FamilyPlan } from "./accountDeletionPlan.js";
 
 type Tx = Prisma.TransactionClient;
@@ -329,11 +329,27 @@ async function afterErasure(userId: string, n: ErasureNotifications, by: { kind:
   }
 }
 
+/**
+ * The blocking rules live on the child's phone. With the account gone the phone
+ * can no longer ask the server, so it is told to unlock -- it used to stay
+ * blocked for good, and WardYou itself refuses to be uninstalled while blocking.
+ */
+function releaseChildPhones(phones: Awaited<ReturnType<typeof pushDevicesOf>>, childUserId: string): void {
+  void pushToDevices(phones, {
+    title: "",
+    body: "",
+    dataOnly: true,
+    data: { type: "parental-release", childUserId },
+  });
+}
+
 /** K4 — `DELETE /privacy/account`. */
 export async function deleteOwnAccount(userId: string, password: string | undefined): Promise<void> {
   await assertCanDeleteSelf(userId, password);
   await withKeyedLock(`delete-account:${userId}`, async () => {
+    const phones = await pushDevicesOf([userId]);
     const result = await prisma.$transaction((tx) => eraseAccount(tx, userId), { timeout: 120_000, maxWait: 15_000 });
+    if (result.isChild) releaseChildPhones(phones, userId);
     await afterErasure(userId, result, { kind: "self" });
     console.info(`[account-deletion] conta excluida (propria) familias=${result.familyIds.length}`);
   });
@@ -368,7 +384,9 @@ export async function deleteChildAccount(guardianUserId: string, childUserId: st
   }
 
   await withKeyedLock(`delete-account:${childUserId}`, async () => {
+    const phones = await pushDevicesOf([childUserId]);
     const result = await prisma.$transaction((tx) => eraseAccount(tx, childUserId), { timeout: 120_000, maxWait: 15_000 });
+    releaseChildPhones(phones, childUserId);
     await afterErasure(childUserId, result, { kind: "guardian", guardianUserId });
     console.info(`[account-deletion] conta de crianca excluida pelo responsavel familias=${result.familyIds.length}`);
   });
