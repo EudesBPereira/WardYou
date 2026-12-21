@@ -1501,6 +1501,12 @@
         "how": "Activez « Alarmes et rappels » pour WardYou sur l'écran qui s'ouvre.",
         "action": "Autoriser les alarmes"
       },
+      "hibernation": {
+        "title": "Empêcher Android de mettre WardYou en pause",
+        "why": "Si l'appli reste quelques mois sans être ouverte, Android lui retire ses autorisations et la protection s'arrête sans prévenir.",
+        "how": "Sur l'écran qui s'ouvre, désactivez « Suspendre l'activité de l'appli si elle est inutilisée ».",
+        "action": "Ouvrir les réglages de l'appli"
+      },
       "location": {
         "title": "Voir où se trouve l'appareil",
         "why": "Avec la localisation, le responsable voit l'appareil sur la carte, reçoit les alertes d'arrivée et de départ des zones, et le SOS porte la position.",

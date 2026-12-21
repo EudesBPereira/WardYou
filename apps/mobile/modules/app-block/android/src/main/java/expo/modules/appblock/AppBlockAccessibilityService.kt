@@ -1,6 +1,7 @@
 package expo.modules.appblock
 
 import android.accessibilityservice.AccessibilityService
+import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Rect
@@ -266,6 +267,7 @@ class AppBlockAccessibilityService : AccessibilityService() {
      *  `adb logcat -s wardyou-a11y`. Deliberately NOT logging the visited
      *  host/URL itself (personal data) — only whether a read succeeded, and
      *  whether it matched a blocked rule. */
+    private const val GOOGLE_APP = "com.google.android.googlequicksearchbox"
     private const val LOG_TAG = AppBlockModule.A11Y_LOG
 
     /** Logcat tag for the parental-sync -> enforcement chain: `adb logcat -s wardyou-parental`. */
@@ -447,6 +449,7 @@ class AppBlockAccessibilityService : AccessibilityService() {
       AppBlockWatchdog.schedule(applicationContext)
     }
     if (essentialAllow().contains(packageName)) return
+    if (isLauncherFeed(packageName, event.className)) return
 
     // Website block, checked on the window-state-changed transition too (a
     // blocked tab already showing the instant the browser comes to the
@@ -469,6 +472,24 @@ class AppBlockAccessibilityService : AccessibilityService() {
       // `onShown` fires after the add attempt (success or fail) → Home always
       // runs, so enforcement never depends on the overlay succeeding.
       showBlockedOverlay(packageName) { performGlobalAction(GLOBAL_ACTION_HOME) }
+    }
+  }
+
+  /**
+   * On stock-like Android (Pixel, Motorola) the Google feed lives INSIDE the
+   * launcher, but its window reports the Google app. Going HOME after a block
+   * raised a second one: the child who opened YouTube read "Google is not
+   * allowed now" over the home screen (measured on 2026-12-21). The real Google
+   * app is an activity; the embedded feed is not.
+   */
+  private fun isLauncherFeed(packageName: String, className: CharSequence?): Boolean {
+    if (packageName != GOOGLE_APP) return false
+    val cls = className?.toString() ?: return true
+    return try {
+      packageManager.getActivityInfo(ComponentName(packageName, cls), 0)
+      false
+    } catch (e: PackageManager.NameNotFoundException) {
+      true
     }
   }
 

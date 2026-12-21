@@ -14,6 +14,7 @@ export type StepId =
   | "deviceAdmin"
   | "battery"
   | "exactAlarm"
+  | "hibernation"
   | "location"
   | "push"
   /** Autostart/recentes/pop-up de OEM agressiva: nao ha API para ler, so o
@@ -27,8 +28,8 @@ export type StepId =
  *  3. sobreposicao -- sem ela a tela de "bloqueado" vira um fantasma que a
  *     crianca atravessa tocando (medido no Redmi, MIUI);
  *  4. administrador -- sem ele a crianca desinstala o app e tudo se vai;
- *  5. bateria e alarmes exatos -- sem eles o sistema mata a protecao e ela nao
- *     volta sozinha;
+ *  5. bateria, alarmes exatos e hibernacao -- sem eles o sistema mata a protecao
+ *     e ela nao volta sozinha;
  *  6. localizacao e notificacao -- o responsavel deixa de ver/ser avisado, mas
  *     o bloqueio em si segue de pe;
  *  7. blindagem do fabricante, por ultimo (nao verificavel).
@@ -40,6 +41,7 @@ export const STEP_ORDER: readonly StepId[] = [
   "deviceAdmin",
   "battery",
   "exactAlarm",
+  "hibernation",
   "location",
   "push",
   "oemShield",
@@ -63,6 +65,8 @@ export function stepForProblem(problemId: string): StepId | null {
       return "battery";
     case "exactAlarm":
       return "exactAlarm";
+    case "hibernation":
+      return "hibernation";
     case "locationPermission":
     case "locationServices":
     case "locationBackground":

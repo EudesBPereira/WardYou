@@ -1501,6 +1501,12 @@
         "how": "Turn on \"Alarms & reminders\" for WardYou on the screen that opens.",
         "action": "Allow alarms"
       },
+      "hibernation": {
+        "title": "Keep Android from pausing WardYou",
+        "why": "If the app goes a few months without being opened, Android removes its permissions and the protection stops without warning.",
+        "how": "On the screen that opens, turn off \"Pause app activity if unused\".",
+        "action": "Open app settings"
+      },
       "location": {
         "title": "See where the device is",
         "why": "With location, the guardian sees the device on the map, gets arrival and departure alerts for zones, and SOS carries the position.",

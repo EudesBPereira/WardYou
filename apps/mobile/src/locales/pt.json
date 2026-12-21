@@ -1501,6 +1501,12 @@
         "how": "Ligue “Alarmes e lembretes” para o WardYou na tela que abrir.",
         "action": "Permitir alarmes"
       },
+      "hibernation": {
+        "title": "Não deixar o Android pausar o WardYou",
+        "why": "Se o app ficar alguns meses sem ser aberto, o Android tira as permissões dele e a proteção para sem avisar.",
+        "how": "Na tela que abrir, desligue “Pausar atividade do app se não for usado”.",
+        "action": "Abrir ajustes do app"
+      },
       "location": {
         "title": "Ver onde o aparelho está",
         "why": "Com a localização, o responsável vê o aparelho no mapa, recebe aviso de chegada e saída das zonas e o SOS leva a posição.",

@@ -1501,6 +1501,12 @@
         "how": "Activa «Alarmas y recordatorios» para WardYou en la pantalla que se abre.",
         "action": "Permitir alarmas"
       },
+      "hibernation": {
+        "title": "Evitar que Android pause WardYou",
+        "why": "Si la app pasa unos meses sin abrirse, Android le quita los permisos y la protección se detiene sin avisar.",
+        "how": "En la pantalla que se abre, desactiva “Pausar la actividad de la app si no se usa”.",
+        "action": "Abrir ajustes de la app"
+      },
       "location": {
         "title": "Ver dónde está el dispositivo",
         "why": "Con la ubicación, el responsable ve el dispositivo en el mapa, recibe avisos de llegada y salida de las zonas y el SOS lleva la posición.",

@@ -14,6 +14,10 @@ test("a acessibilidade vem antes de tudo; a blindagem do fabricante por ultimo",
   assert.deepEqual(todos, ["accessibility", "usageAccess", "overlay", "deviceAdmin", "exactAlarm", "push", "oemShield"]);
 });
 
+test("hibernacao tambem e passo: 'Tudo pronto' com a home dizendo '1 item para resolver'", () => {
+  assert.deepEqual(pendingSteps(["hibernation"]), ["hibernation"]);
+});
+
 test("'nao deu para medir', rede e avisos do antifurto nao viram passo", () => {
   assert.equal(stepForProblem("accessibilityUnknown"), null);
   assert.equal(stepForProblem("network"), null);

@@ -37,6 +37,7 @@ const STEP_ICON: Record<StepId, keyof typeof Ionicons.glyphMap> = {
   deviceAdmin: "lock-closed",
   battery: "battery-charging",
   exactAlarm: "alarm",
+  hibernation: "moon",
   location: "location",
   push: "notifications",
   oemShield: "rocket-outline",
@@ -168,6 +169,9 @@ function ChildSetupScreenImpl() {
         break;
       case "exactAlarm":
         AppBlock.requestScheduleExactAlarm();
+        break;
+      case "hibernation":
+        AppBlock.openHibernationSettings();
         break;
       case "location": {
         // GPS do sistema desligado: nenhuma permissao adianta, liga-se la.
