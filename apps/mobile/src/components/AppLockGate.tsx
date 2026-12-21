@@ -201,12 +201,16 @@ export function AppLockGate({ children }: { children: React.ReactNode }) {
               BiometricPrompt no logcat. O feedback visual aqui e o proprio
               prompt do sistema; a guarda `prompting` dentro de promptUnlock ja
               evita prompt duplicado. */}
-          <Button
-            label={t("appLock.unlock")}
-            icon="finger-print"
-            onPress={() => void promptUnlock("usuario")}
-            fullWidth={false}
-          />
+          {/* O View encolhe ao tamanho do botao e e centralizado pelo pai; sozinho, o
+              Button sem fullWidth usa self-start e ia para a esquerda. */}
+          <View>
+            <Button
+              label={t("appLock.unlock")}
+              icon="finger-print"
+              onPress={() => void promptUnlock("usuario")}
+              fullWidth={false}
+            />
+          </View>
         </View>
       ) : null}
     </View>
