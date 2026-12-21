@@ -59,7 +59,7 @@ export function TripConsentScreen() {
       if (location) void requestLocationAlways();
       router.replace("/(tabs)/trips");
     } catch (e) {
-      const invalid = e instanceof ApiError && (e.status === 404 || e.status === 400 || e.status === 410);
+      const invalid = e instanceof ApiError && [400, 404, 409, 410].includes(e.status);
       Alert.alert(t("tripConsent.title"), invalid ? t("trips.join.invalid") : t("common.genericError"));
     } finally {
       setBusy(false);

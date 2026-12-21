@@ -113,7 +113,11 @@ export interface TripDto {
   id: string;
   name: string;
   type: TripType;
+  /** Open (not closed nor over) -- includes a trip that has not started yet. */
   isActive: boolean;
+  hasStarted: boolean;
+  /** Must THIS phone be sending its position now? (running + I agreed to share) */
+  isSharing: boolean;
   startsAt: string;
   endsAt: string;
   memberCount: number;
@@ -171,6 +175,7 @@ export interface TripMapDto {
   startsAt: string;
   endsAt: string;
   isActive: boolean;
+  hasStarted: boolean;
   allowMembersToSeeEachOther: boolean;
   createdByUserId: string;
   members: TripMapMemberDto[];

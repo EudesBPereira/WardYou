@@ -37,11 +37,14 @@ export default function TripDetailScreen() {
   const { tripId } = useLocalSearchParams<{ tripId: string }>();
   const { data: trip, isLoading } = useTrip(tripId);
   const isActive = trip?.isActive ?? false;
-  const { data: map } = useTripMap(tripId, isActive);
+  // Scheduled for later: open for invites, but nobody shares anything yet.
+  const isLive = isActive && (trip?.hasStarted ?? true);
+  const isSharing = trip?.isSharing ?? false;
+  const { data: map } = useTripMap(tripId, isLive);
   // Uma unica medicao alimenta o card de aviso, o selo "Ao vivo" e a linha do
   // proprio usuario -- ver useTripSharingHealth para o porque da re-medicao
   // periodica e TripSharingStatusCard para o porque de ser uma fonte so.
-  const sharing = useTripSharingHealth(isActive);
+  const sharing = useTripSharingHealth(isSharing);
   const update = useUpdateTrip();
   const close = useCloseTrip();
   const leave = useLeaveTrip();
@@ -163,17 +166,17 @@ export default function TripDetailScreen() {
           {/* Status */}
           <Card className="mt-2 flex-row items-center gap-3">
             <View
-              className={`h-11 w-11 items-center justify-center rounded-2xl ${isActive ? "bg-safe-50" : "bg-surface-alt"}`}
+              className={`h-11 w-11 items-center justify-center rounded-2xl ${isLive ? "bg-safe-50" : isActive ? "bg-brand-50" : "bg-surface-alt"}`}
             >
               <Ionicons
-                name={isActive ? "navigate" : "checkmark-done"}
+                name={isLive ? "navigate" : isActive ? "calendar" : "checkmark-done"}
                 size={22}
-                color={isActive ? colors.safe[600] : colors["ink-muted"]}
+                color={isLive ? colors.safe[600] : isActive ? colors.brand[500] : colors["ink-muted"]}
               />
             </View>
             <View className="flex-1">
               <Text variant="title">
-                {isActive ? t("trips.detail.active") : t("trips.detail.closed")}
+                {isLive ? t("trips.detail.active") : isActive ? t("trips.detail.upcoming") : t("trips.detail.closed")}
               </Text>
               <Text variant="caption" color="muted">
                 {timeRange} · {t("trips.members", { count: trip.memberCount })}
@@ -185,7 +188,7 @@ export default function TripDetailScreen() {
                 consegue te acompanhar -- duas afirmacoes contraditorias a
                 dois centimetros uma da outra. `null` (ainda medindo) nao
                 afirma nenhum dos dois. */}
-            {isActive ? (
+            {isSharing ? (
               sharing.transmitindo === false ? (
                 <Badge label={t("trips.detail.notLive")} tone="danger" />
               ) : sharing.transmitindo ? (
@@ -216,7 +219,7 @@ export default function TripDetailScreen() {
               <View className="h-[200px] items-center justify-center gap-2">
                 <Ionicons name="location-outline" size={28} color={colors["ink-subtle"]} />
                 <Text variant="caption" color="muted" className="px-6 text-center">
-                  {t("trips.detail.mapEmpty")}
+                  {isActive && !isLive ? t("trips.detail.upcomingBody") : t("trips.detail.mapEmpty")}
                 </Text>
               </View>
             )}
@@ -235,11 +238,11 @@ export default function TripDetailScreen() {
               // QA 2026-09-11: nesse meio tempo a pessoa via o proprio nome
               // com horario fresco e nenhuma indicacao de problema.
               const seen =
-                m.isMe && sharing.transmitindo === false
+                m.isMe && isLive && (!isSharing || sharing.transmitindo === false)
                   ? t("trips.detail.youNotSharing")
                   : m.capturedAt
                     ? t("trips.detail.lastSeen", { time: formatSeenAt(m.capturedAt) })
-                    : m.canViewLocation
+                    : m.canViewLocation || !isLive
                       ? t("trips.detail.noFix")
                       : t("trips.detail.locationHidden");
               return (

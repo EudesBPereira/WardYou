@@ -494,7 +494,9 @@
       "leave": "Sair do trajeto",
       "leaveConfirm": "Sair deste trajeto? Você deixará de compartilhar e ver posições.",
       "delete": "Excluir trajeto",
-      "deleteConfirm": "Excluir este trajeto do histórico? Esta ação não pode ser desfeita."
+      "deleteConfirm": "Excluir este trajeto do histórico? Esta ação não pode ser desfeita.",
+      "upcoming": "Trajeto agendado",
+      "upcomingBody": "Ninguém compartilha a localização antes de o trajeto começar."
     },
     "map": {
       "expand": "Ampliar",
@@ -504,7 +506,9 @@
     "tracking": {
       "notificationTitle": "Viagem compartilhada ativa",
       "notificationBody": "Compartilhando sua localização com o grupo da viagem."
-    }
+    },
+    "upcoming": "Próximos trajetos",
+    "startsAt": "Começa {{time}}"
   },
   "sos": {
     "title": "SOS",

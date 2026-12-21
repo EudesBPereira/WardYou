@@ -6,6 +6,7 @@ import { useMocks } from "@/lib/env";
 import { useSession } from "@/stores/session";
 import { apiClient, ApiError } from "@/services/api/client";
 import {
+  getBatteryPercent,
   watchPosition,
   useLocationGrantNonce,
   type Coords,
@@ -76,7 +77,12 @@ export function useTripLocationBroadcast() {
   // the trip is still active. This was exactly the "stops sending when the app
   // is closed" bug.
   const tripsKnown = tripsQuery.isSuccess;
-  const activeTripIds = trips.filter((tr) => tr.status === "active").map((tr) => tr.id);
+  // `sharing`, not "active": a trip scheduled for next week must not track
+  // anyone today, nor a trip the person joined without sharing location.
+  const activeTripIds = trips.filter((tr) => tr.sharing).map((tr) => tr.id);
+  const nextStart = Math.min(
+    ...trips.filter((tr) => tr.status === "upcoming" && tr.startsAt).map((tr) => new Date(tr.startsAt!).getTime()),
+  );
   const idsKey = activeTripIds.join(",");
   // Guarda QUANDO o fix foi observado, nao so a coordenada -- ver MAX_FIX_AGE_MS.
   const lastCoordsRef = useRef<{ coords: Coords; at: number } | null>(null);
@@ -97,6 +103,17 @@ export function useTripLocationBroadcast() {
     });
     return () => sub.remove();
   }, []);
+
+  // App open when a scheduled trip begins: refetch, so sharing starts by itself.
+  // (App closed: the server's `trip-resume` push does it.)
+  useEffect(() => {
+    if (!enabled || !Number.isFinite(nextStart)) return;
+    // setTimeout overflows (fires at once) above ~24.8 days; long waits re-arm on resume.
+    const wait = nextStart - Date.now() + 2_000;
+    if (wait > 24 * 60 * 60_000) return;
+    const id = setTimeout(() => qc.invalidateQueries({ queryKey: ["trips"] }), Math.max(wait, 0));
+    return () => clearTimeout(id);
+  }, [enabled, nextStart, qc, resumeNonce]);
 
   // --- Native: OS foreground-service tracking (survives background/kill) ---
   useEffect(() => {
@@ -133,6 +150,7 @@ export function useTripLocationBroadcast() {
       // do que ver um horario novo em cima de uma coordenada congelada.
       if (Date.now() - fix.at > MAX_FIX_AGE_MS) return;
       const coords = fix.coords;
+      const batteryLevel = await getBatteryPercent();
       for (const tripId of activeTripIds) {
         if (skip.has(tripId)) continue;
         try {
@@ -140,6 +158,7 @@ export function useTripLocationBroadcast() {
             latitude: coords.latitude,
             longitude: coords.longitude,
             accuracyMeters: coords.accuracy,
+            ...(batteryLevel != null ? { batteryLevel } : {}),
             // Manda o instante REAL da observacao. Sem isto o servidor carimba
             // `now` (ver CapturedAt em routes/trips.ts), e um fix de um minuto
             // atras chegava registrado como se fosse deste segundo.
@@ -150,9 +169,10 @@ export function useTripLocationBroadcast() {
           await markTripPostOk();
           qc.invalidateQueries({ queryKey: ["trips", tripId, "map"] });
         } catch (err) {
-          if (err instanceof ApiError && (err.status === 403 || err.status === 410)) {
+          // 404: trip deleted, or this person is no longer in it.
+          if (err instanceof ApiError && (err.status === 403 || err.status === 404 || err.status === 410)) {
             skip.add(tripId);
-            if (err.status === 410) qc.invalidateQueries({ queryKey: ["trips"] });
+            if (err.status !== 403) qc.invalidateQueries({ queryKey: ["trips"] });
           }
         }
       }

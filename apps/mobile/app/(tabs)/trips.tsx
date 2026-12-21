@@ -27,19 +27,21 @@ import type { CreateTripRequest } from "@/services/api/types";
 function TripRow({ trip }: { trip: MockTrip }) {
   const { t } = useTranslation();
   const meta =
-    trip.status === "active"
+    trip.status !== "closed"
       ? `${t(`trips.types.${trip.type}`)} · ${t("trips.members", { count: trip.memberCount })}`
       : t("trips.closedAt", { date: trip.closedLabel });
   return (
     <ListItem
-      icon={trip.status === "active" ? "navigate" : "checkmark-done"}
-      iconTone={trip.status === "active" ? "brand" : "neutral"}
+      icon={trip.status === "active" ? "navigate" : trip.status === "upcoming" ? "calendar" : "checkmark-done"}
+      iconTone={trip.status === "closed" ? "neutral" : "brand"}
       title={trip.name}
       subtitle={meta}
       onPress={() => router.navigate(`/trips/${trip.id}` as never)}
       trailing={
         trip.status === "active" ? (
           <Badge label={t("trips.endsAt", { time: trip.endsLabel })} tone="safe" />
+        ) : trip.status === "upcoming" ? (
+          <Badge label={t("trips.startsAt", { time: trip.startsLabel })} tone="brand" />
         ) : undefined
       }
     />
@@ -74,7 +76,8 @@ export default function TripsScreen() {
   const [joinOpen, setJoinOpen] = useState(false);
 
   const active = trips.filter((tr) => tr.status === "active");
-  const sharing = useTripSharingHealth(active.length > 0);
+  const upcoming = trips.filter((tr) => tr.status === "upcoming");
+  const sharing = useTripSharingHealth(active.some((tr) => tr.sharing));
   const history = trips.filter((tr) => tr.status === "closed");
 
   async function handleCreate(req: CreateTripRequest) {
@@ -156,9 +159,10 @@ export default function TripsScreen() {
       {isLoading ? <ActivityIndicator className="mt-8" color={colors.brand[500]} /> : null}
 
       <Section title={t("trips.active")} trips={active} />
+      <Section title={t("trips.upcoming")} trips={upcoming} />
       <Section title={t("trips.history")} trips={history} />
 
-      {!isLoading && active.length === 0 && history.length === 0 ? (
+      {!isLoading && trips.length === 0 ? (
         <Card className="mt-6 items-center gap-2 py-10">
           <View className="h-16 w-16 items-center justify-center rounded-full bg-surface-alt">
             <Ionicons name="navigate" size={30} color={colors["ink-muted"]} />

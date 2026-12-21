@@ -70,7 +70,8 @@ export function usePresenceLocationBroadcast() {
   const tripsQuery = useTrips(enabled);
   const trips = tripsQuery.data ?? [];
   const tripsKnown = tripsQuery.isSuccess;
-  const hasActiveTrip = trips.some((tr) => tr.status === "active");
+  // `sharing`: only a trip that is really transmitting replaces the presence task.
+  const hasActiveTrip = trips.some((tr) => tr.sharing);
 
   // Reflete a permissão real do SO — mesmo padrão de app/consents.tsx.
   // NUNCA pede a permissão por conta própria (ver o porquê no topo de

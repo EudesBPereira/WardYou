@@ -494,7 +494,9 @@
       "leave": "Leave trip",
       "leaveConfirm": "Leave this trip? You will stop sharing and seeing positions.",
       "delete": "Delete trip",
-      "deleteConfirm": "Delete this trip from history? This can't be undone."
+      "deleteConfirm": "Delete this trip from history? This can't be undone.",
+      "upcoming": "Scheduled trip",
+      "upcomingBody": "Nobody shares their location before the trip starts."
     },
     "map": {
       "expand": "Expand",
@@ -504,7 +506,9 @@
     "tracking": {
       "notificationTitle": "Shared trip active",
       "notificationBody": "Sharing your location with the trip group."
-    }
+    },
+    "upcoming": "Upcoming trips",
+    "startsAt": "Starts {{time}}"
   },
   "sos": {
     "title": "SOS",

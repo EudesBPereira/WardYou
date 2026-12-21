@@ -1,6 +1,9 @@
 import { prisma } from "./db.js";
-import { ROLE } from "./services/familyService.js";
-import { getManagerUserIds } from "./services/elderService.js";
+import { ROLE, STATUS } from "./services/familyService.js";
+import { adherenceTodayFor, getManagerUserIds } from "./services/elderService.js";
+import { claimOnce } from "./services/claimService.js";
+import { announceStartedTrips } from "./routes/trips.js";
+import { dueDoses, isWithinCatchUp, localMinutesBetween, type LocalMinute } from "./lib/dueTimes.js";
 import { AUDIT_ACTION } from "./services/auditService.js";
 import { pushToUser, pushToUsers } from "./services/pushService.js";
 import { emitToUsers } from "./realtime.js";
@@ -20,8 +23,12 @@ import { sweepSilentChildren } from "./services/parentalService.js";
  *  3. Inactivity alert     — a push to the caregivers at ELDER_INACTIVITY_ALERT
  *     (default 14:00 local) if the elder STILL hasn't checked in.
  *
- * Times are family-local (lib/localTime, env ELDER_TZ). In-memory dedupe keyed
- * by local date — a restart may re-send at most the current minute's batch.
+ *  4. Trip start          — members are told (and their phones start sharing)
+ *     when a trip scheduled for later begins.
+ *
+ * Times are family-local (lib/localTime, env ELDER_TZ). Each tick covers every
+ * minute since the previous one (lib/dueTimes), and "already sent" lives in the
+ * database (claimOnce), so neither timer drift nor a restart loses or repeats one.
  * Disable entirely with ELDER_SCHEDULER=off (e.g. in tests).
  */
 
@@ -29,29 +36,22 @@ const REMINDER_HHMM = normalizeHhmm(process.env.ELDER_CHECKIN_REMINDER, "09:00")
 const ALERT_HHMM = normalizeHhmm(process.env.ELDER_INACTIVITY_ALERT, "14:00");
 const TICK_MS = 60_000;
 
-const fired = new Set<string>();
-let firedDate = "";
+/** How far back a tick (or a restart) looks for doses it missed. */
+const DOSE_CATCH_UP_MS = 15 * 60_000;
+/** Check-in reminder and inactivity alert are still useful hours later. */
+const CHECK_IN_CATCH_UP_MIN = 4 * 60;
+
+let lastTickAt: Date | null = null;
 let timer: ReturnType<typeof setInterval> | null = null;
 
 function normalizeHhmm(raw: string | undefined, fallback: string): string {
   return raw && /^\d{2}:\d{2}$/.test(raw.trim()) ? raw.trim() : fallback;
 }
 
-function once(key: string, date: string): boolean {
-  if (firedDate !== date) {
-    fired.clear();
-    firedDate = date;
-  }
-  const full = `${date}:${key}`;
-  if (fired.has(full)) return false;
-  fired.add(full);
-  return true;
-}
-
 /** Elder-role members with a real account (userId), deduped. */
 async function elderUserIds(): Promise<string[]> {
   const rows = await prisma.family_members.findMany({
-    where: { Role: ROLE.elder, UserId: { not: null } },
+    where: { Role: ROLE.elder, Status: STATUS.active, UserId: { not: null } },
     select: { UserId: true },
   });
   return [...new Set(rows.map((r) => r.UserId!).filter(Boolean))];
@@ -69,14 +69,13 @@ async function hasCheckedInToday(elderUserId: string): Promise<boolean> {
   return !!last;
 }
 
-async function tickMedications(hhmm: string, dayBit: number, date: string): Promise<void> {
+async function tickMedications(minutes: LocalMinute[]): Promise<void> {
+  if (minutes.length === 0) return;
   const meds = await prisma.medication_reminders.findMany({ where: { IsActive: true } });
-  for (const med of meds) {
-    const times = med.Times.split(",").map((t) => t.trim());
-    if (!times.includes(hhmm)) continue;
-    // DaysOfWeek 0 = every day (legacy convention), otherwise Monday-bit mask.
-    if (med.DaysOfWeek !== 0 && (med.DaysOfWeek & dayBit) === 0) continue;
-    if (!once(`med:${med.Id}:${hhmm}`, date)) continue;
+  for (const { med, hhmm, date } of dueDoses(meds, minutes)) {
+    // Already confirmed ("tomei"): reminding again invites a second dose.
+    const taken = (await adherenceTodayFor(med.ElderUserId)).some((e) => e.medicationId === med.Id && e.time === hhmm);
+    if (taken || !(await claimOnce(`med:${med.Id}:${date}:${hhmm}`, med.ElderUserId, "Elder"))) continue;
     void pushToUser(med.ElderUserId, {
       title: "💊 Hora do remédio",
       body: med.Dosage ? `${med.Name} — ${med.Dosage}` : med.Name,
@@ -87,46 +86,75 @@ async function tickMedications(hhmm: string, dayBit: number, date: string): Prom
 }
 
 async function tickCheckIns(hhmm: string, date: string): Promise<void> {
-  const isReminder = hhmm === REMINDER_HHMM;
-  const isAlert = hhmm === ALERT_HHMM;
+  const isAlert = isWithinCatchUp(hhmm, ALERT_HHMM, CHECK_IN_CATCH_UP_MIN);
+  // Once the family is being alerted, the late reminder adds nothing.
+  const isReminder = !isAlert && isWithinCatchUp(hhmm, REMINDER_HHMM, CHECK_IN_CATCH_UP_MIN);
   if (!isReminder && !isAlert) return;
 
   for (const elderId of await elderUserIds()) {
+    const key = `${isAlert ? "inactivity-alert" : "checkin-reminder"}:${elderId}:${date}`;
+    if (settledToday.has(key)) continue;
     if (await hasCheckedInToday(elderId)) continue;
+    const mine = await claimOnce(key, elderId, "Elder");
+    settledToday.add(key);
+    if (!mine) continue;
 
-    if (isReminder && once(`checkin-reminder:${elderId}`, date)) {
+    if (isReminder) {
       void pushToUser(elderId, {
         title: "💚 Como você está hoje?",
         body: "Toque para avisar sua família de que está tudo bem.",
         data: { type: "elder-check-in-reminder" },
       });
+      continue;
     }
 
-    if (isAlert && once(`inactivity-alert:${elderId}`, date)) {
-      const managers = await getManagerUserIds(elderId);
-      if (managers.length === 0) continue;
-      const elder = await prisma.users.findFirst({ where: { Id: elderId }, select: { FullName: true } });
-      emitToUsers(managers, "ElderInactivityAlert", { elderUserId: elderId });
-      void pushToUsers(managers, {
-        title: "⚠️ Sem sinal hoje",
-        body: `${elder?.FullName ?? "Seu familiar"} ainda não confirmou que está bem hoje. Que tal ligar?`,
-        data: { type: "elder-inactivity", elderUserId: elderId },
-        highPriority: true,
-      });
-    }
+    const managers = await getManagerUserIds(elderId);
+    if (managers.length === 0) continue;
+    const elder = await prisma.users.findFirst({ where: { Id: elderId }, select: { FullName: true } });
+    emitToUsers(managers, "ElderInactivityAlert", { elderUserId: elderId });
+    void pushToUsers(managers, {
+      title: "⚠️ Sem sinal hoje",
+      body: `${elder?.FullName ?? "Seu familiar"} ainda não confirmou que está bem hoje. Que tal ligar?`,
+      data: { type: "elder-inactivity", elderUserId: elderId },
+      highPriority: true,
+    });
   }
 }
+
+/** Notices already settled today: saves a query per elder per minute. The
+ *  truth is claimOnce; losing this set on restart is harmless. */
+const settledToday = new Set<string>();
+let settledDate = "";
 
 const SILENCE_SWEEP_EVERY_MS = 15 * 60_000;
 let lastSilenceSweepAt = 0;
 
 async function tick(): Promise<void> {
+  const now = new Date();
+  const since = new Date(Math.max(lastTickAt?.getTime() ?? 0, now.getTime() - DOSE_CATCH_UP_MS));
+  const { date, hhmm } = localParts(now);
+  if (settledDate !== date) {
+    settledToday.clear();
+    settledDate = date;
+  }
+  // Independentes: um erro num nao pode calar os outros, nem ficar invisivel.
+  // `lastTickAt` so avanca se os remedios foram processados: numa queda do banco
+  // a proxima volta refaz os minutos perdidos (claimOnce impede repeticao).
   try {
-    const { date, hhmm, dayBit } = localParts();
-    await tickMedications(hhmm, dayBit, date);
+    await tickMedications(localMinutesBetween(since, now));
+    lastTickAt = now;
+  } catch (err) {
+    console.error("[elder] lembretes de remedio falharam:", err instanceof Error ? err.message : err);
+  }
+  try {
     await tickCheckIns(hhmm, date);
-  } catch {
-    /* a failed tick never kills the server; next minute retries */
+  } catch (err) {
+    console.error("[elder] check-in/inatividade falhou:", err instanceof Error ? err.message : err);
+  }
+  try {
+    await announceStartedTrips(now);
+  } catch (err) {
+    console.error("[trips] aviso de inicio falhou:", err instanceof Error ? err.message : err);
   }
   // Tarefas de ciclo de vida (A2): independentes entre si e do tick acima — uma
   // falha numa nao impede as outras.

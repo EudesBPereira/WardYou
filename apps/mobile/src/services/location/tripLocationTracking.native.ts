@@ -5,6 +5,7 @@ import * as TaskManager from "expo-task-manager";
 import { nativeLog, requestIgnoreBatteryOptimizations } from "@modules/app-block";
 import { env } from "@/lib/env";
 import { storage } from "@/lib/storage";
+import { batteryPercentFromLevel } from "./presenceDeliveryRules";
 import {
   clearTripDelivery,
   markTripFixReceived,
@@ -141,6 +142,12 @@ async function postTripLocation(tripId: string, token: string, coords: PostCoord
 }
 
 async function postTripLocationRaw(tripId: string, token: string, coords: PostCoords): Promise<number> {
+  let batteryLevel: number | null = null;
+  try {
+    batteryLevel = batteryPercentFromLevel(await Battery.getBatteryLevelAsync());
+  } catch {
+    /* the position matters more than the battery */
+  }
   const res = await fetch(`${env.apiBaseUrl}/api/v1/travels/${tripId}/location`, {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
@@ -148,6 +155,7 @@ async function postTripLocationRaw(tripId: string, token: string, coords: PostCo
       latitude: coords.latitude,
       longitude: coords.longitude,
       accuracyMeters: coords.accuracy,
+      ...(batteryLevel != null ? { batteryLevel } : {}),
       ...(coords.capturedAt ? { capturedAt: new Date(coords.capturedAt).toISOString() } : {}),
     }),
   });
@@ -235,9 +243,11 @@ TaskManager.defineTask<LocationTaskData>(TASK_NAME, async ({ data, error }) => {
       nativeLog(LOG, `POST recusado trip=${tripId} status=${status}`);
       await markTripPostFailed(`HTTP ${status}`);
     }
-    // Keep the trip unless the server says we can't share (403) or it ended (410).
+    // Keep the trip unless the server says we can't share (403), it is gone or
+    // we are no longer in it (404), or it ended (410). Without the 404 a deleted
+    // trip kept the GPS and its notification running until the app was opened.
     // Transient/network failures keep the trip for the next tick.
-    if (status !== 403 && status !== 410) stillActive.push(tripId);
+    if (status !== 403 && status !== 404 && status !== 410) stillActive.push(tripId);
   }
 
   if (stillActive.length !== ids.length) {
@@ -380,7 +390,7 @@ export async function stopTripLocationTracking(): Promise<void> {
 
 interface TripListItem {
   id: string;
-  isActive: boolean;
+  isSharing: boolean;
 }
 
 /**
@@ -412,7 +422,7 @@ export async function resumeTripTrackingFromPush(): Promise<void> {
     if (!res.ok) return;
 
     const trips = (await res.json()) as TripListItem[];
-    const activeIds = trips.filter((t) => t.isActive).map((t) => t.id);
+    const activeIds = trips.filter((t) => t.isSharing).map((t) => t.id);
     if (activeIds.length === 0) {
       await stopTripLocationTracking();
       return;

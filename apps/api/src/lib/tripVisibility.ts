@@ -10,11 +10,16 @@ export interface TripVisibilityTrip {
   CreatedByUserId: string;
   AllowMembersToSeeEachOther: boolean;
   IsActive: boolean;
+  StartsAt: Date;
   EndsAt: Date;
 }
 
-export function isTripLive(trip: Pick<TripVisibilityTrip, "IsActive" | "EndsAt">, now: Date = new Date()): boolean {
-  return trip.IsActive && trip.EndsAt > now;
+/** Running right now: a trip scheduled for next week shares nothing until it starts. */
+export function isTripLive(
+  trip: Pick<TripVisibilityTrip, "IsActive" | "StartsAt" | "EndsAt">,
+  now: Date = new Date(),
+): boolean {
+  return trip.IsActive && trip.StartsAt <= now && trip.EndsAt > now;
 }
 
 /**

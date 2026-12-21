@@ -15,24 +15,27 @@ import type {
 import { mockTrips, mockMembers, mockMemberCoords, type MockTrip } from "@/lib/mockData";
 
 function mapDto(dto: TripDto): MockTrip {
+  const shortDateTime = (iso: string) =>
+    new Date(iso).toLocaleString(i18n.language, {
+      day: "2-digit",
+      month: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+    });
   return {
     id: dto.id,
     name: dto.name,
     type: dto.type,
-    status: dto.isActive ? "active" : "closed",
+    status: !dto.isActive ? "closed" : dto.hasStarted ? "active" : "upcoming",
     memberCount: dto.memberCount,
+    sharing: dto.isSharing,
+    startsAt: dto.startsAt,
+    startsLabel: shortDateTime(dto.startsAt),
     // Achado de QA 2026-09-11: `toLocaleString([], ...)` usa o idioma do
     // SISTEMA, nao o do app -- ver formatDateTime em src/lib/formatTime.ts
     // para o caso mais grave (closedLabel abaixo, sem opcoes nenhuma).
-    endsLabel: dto.isActive
-      ? new Date(dto.endsAt).toLocaleString(i18n.language, {
-          day: "2-digit",
-          month: "2-digit",
-          hour: "2-digit",
-          minute: "2-digit",
-          hour12: false,
-        })
-      : undefined,
+    endsLabel: dto.isActive ? shortDateTime(dto.endsAt) : undefined,
     closedLabel: dto.closedAt ? formatDateTime(dto.closedAt) : undefined,
   };
 }
@@ -73,6 +76,8 @@ export function useTrip(tripId: string | undefined) {
           name: m.name,
           type: m.type,
           isActive: m.status === "active",
+          hasStarted: true,
+          isSharing: m.status === "active",
           startsAt: new Date().toISOString(),
           endsAt: new Date(Date.now() + 3600_000).toISOString(),
           memberCount: m.memberCount,
@@ -126,6 +131,7 @@ export function useTripMap(tripId: string | undefined, active = true) {
           startsAt: new Date().toISOString(),
           endsAt: new Date(Date.now() + 3600_000).toISOString(),
           isActive: m.status === "active",
+          hasStarted: true,
           allowMembersToSeeEachOther: true,
           createdByUserId: mockMembers[0]?.id ?? "me",
           members: mockMembers.slice(0, 3).map((mm, i) => ({

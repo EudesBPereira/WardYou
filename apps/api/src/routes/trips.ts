@@ -8,7 +8,8 @@ import { withAdvisoryLock } from "../lib/dbLock.js";
 import { emitToUsers } from "../realtime.js";
 import { pushToUsers } from "../services/pushService.js";
 import { writeAudit } from "../services/auditService.js";
-import { canViewTripLocation } from "../lib/tripVisibility.js";
+import { canViewTripLocation, isTripLive } from "../lib/tripVisibility.js";
+import { claimOnce } from "../services/claimService.js";
 
 const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 // LocationSourceType.Travel (legacy domain enum) — a travel-group broadcast.
@@ -77,6 +78,46 @@ async function notifyTripMembers(
     /* notifications are best-effort */
   }
 }
+
+/** How late a start may still be announced (API asleep or restarting). */
+const START_CATCH_UP_MS = 2 * 60 * 60_000;
+
+/**
+ * Trips scheduled for later that have just begun: tells every member, and wakes
+ * the phones of those who agreed to share (`trip-resume` starts the location
+ * service with the app closed). Called by the scheduler each minute.
+ */
+export async function announceStartedTrips(now: Date): Promise<void> {
+  const started = await prisma.travel_groups.findMany({
+    where: { IsActive: true, StartsAt: { lte: now, gt: new Date(now.getTime() - START_CATCH_UP_MS) }, EndsAt: { gt: now } },
+    select: { Id: true, Name: true, CreatedByUserId: true, StartsAt: true, CreatedAt: true },
+  });
+  for (const trip of started) {
+    // Created already running ("start now"): nothing to announce.
+    if (trip.StartsAt.getTime() - trip.CreatedAt.getTime() < 60_000) continue;
+    if (!(await claimOnce(`trip-start:${trip.Id}`, trip.CreatedByUserId, "Travel"))) continue;
+    const members = await activeTripMembers(trip.Id);
+    const sharing = members.filter((m) => m.ShareLiveLocation).map((m) => m.UserId);
+    const watching = members.filter((m) => !m.ShareLiveLocation).map((m) => m.UserId);
+    emitToUsers(members.map((m) => m.UserId), "TravelMembersChanged", { travelGroupId: trip.Id });
+    const data = { type: "trip", travelGroupId: trip.Id };
+    if (sharing.length > 0) {
+      void pushToUsers(sharing, {
+        title: "",
+        body: "",
+        dataOnly: true,
+        data: { type: "trip-resume", travelGroupId: trip.Id },
+      });
+      void pushToUsers(sharing, {
+        title: trip.Name,
+        body: "O trajeto começou. Sua localização está sendo compartilhada até o fim dele.",
+        data,
+      });
+    }
+    if (watching.length > 0) void pushToUsers(watching, { title: trip.Name, body: "O trajeto começou.", data });
+  }
+}
+
 const TRIP_TYPE_TO_INT: Record<string, number> = { individual: 1, group: 2, temporary: 3 };
 const TRIP_TYPE_NAMES: Record<number, "individual" | "group" | "temporary"> = {
   1: "individual",
@@ -93,6 +134,8 @@ interface TripRow {
   EndsAt: Date;
   ClosedAt: Date | null;
   _count: { travel_group_members: number };
+  /** Only the caller's own active membership (see tripInclude). */
+  travel_group_members: { ShareLiveLocation: boolean }[];
 }
 
 function mapTrip(g: TripRow) {
@@ -100,7 +143,11 @@ function mapTrip(g: TripRow) {
     id: g.Id,
     name: g.Name,
     type: TRIP_TYPE_NAMES[g.Type] ?? "group",
+    // Open for changes and invites, including a trip that has not started yet.
     isActive: g.IsActive && g.EndsAt > new Date(),
+    hasStarted: g.StartsAt <= new Date(),
+    // Should the CALLER's phone be sending its position right now?
+    isSharing: isTripLive(g) && g.travel_group_members.some((m) => m.ShareLiveLocation),
     startsAt: g.StartsAt.toISOString(),
     endsAt: g.EndsAt.toISOString(),
     memberCount: g._count.travel_group_members,
@@ -123,7 +170,13 @@ async function closeOverdueTravelGroups(): Promise<void> {
   });
 }
 
-const activeMemberCount = { _count: { select: { travel_group_members: { where: { IsActive: true } } } } } as const;
+const tripInclude = (userId: string) =>
+  ({
+    _count: { select: { travel_group_members: { where: { IsActive: true } } } },
+    travel_group_members: { where: { UserId: userId, IsActive: true }, select: { ShareLiveLocation: true } },
+  }) satisfies Prisma.travel_groupsInclude;
+
+const CLOCK_SKEW_MS = 5 * 60_000;
 
 const createSchema = z.object({
   name: z.string().min(1),
@@ -204,13 +257,13 @@ async function activeTripMembers(travelGroupId: string): Promise<TripMemberRow[]
  * ultimos 2min. Remover qualquer um dos dois filtros reabre o ciclo.
  */
 function nudgeStaleTripMembers(
-  trip: { Id: string; IsActive: boolean; EndsAt: Date },
+  trip: { Id: string; IsActive: boolean; StartsAt: Date; EndsAt: Date },
   members: TripMemberRow[],
   latestByUser: Map<string, { ReceivedAt: Date }>,
   callerUserId: string,
   now: number,
 ): void {
-  if (!trip.IsActive || trip.EndsAt <= new Date()) return;
+  if (!isTripLive(trip)) return;
   const staleIds = members
     .filter((m) => {
       if (!m.UserId || m.UserId === callerUserId || !m.ShareLiveLocation) return false;
@@ -306,7 +359,7 @@ export async function registerTripsRoutes(app: FastifyInstance) {
         ],
       },
       orderBy: [{ IsActive: "desc" }, { StartsAt: "desc" }],
-      include: activeMemberCount,
+      include: tripInclude(userId),
     });
     return groups.map(mapTrip);
   });
@@ -318,7 +371,10 @@ export async function registerTripsRoutes(app: FastifyInstance) {
     const d = parsed.data;
     const userId = request.user.sub;
     const now = new Date();
-    const startsAt = d.startsAt ? new Date(d.startsAt) : now;
+    // "Starting now" comes stamped by the phone's clock, which may run a little
+    // ahead of ours; without the tolerance the trip would open as "upcoming".
+    const requestedStart = d.startsAt ? new Date(d.startsAt) : now;
+    const startsAt = Math.abs(requestedStart.getTime() - now.getTime()) <= CLOCK_SKEW_MS ? now : requestedStart;
     const endsAt = d.endsAt ? new Date(d.endsAt) : new Date(now.getTime() + 4 * 60 * 60_000);
     if (endsAt <= startsAt) {
       return reply.code(400).send({ message: "O fim do trajeto deve ser após o início." });
@@ -349,7 +405,7 @@ export async function registerTripsRoutes(app: FastifyInstance) {
         },
       },
     });
-    const created = await prisma.travel_groups.findUniqueOrThrow({ where: { Id: id }, include: activeMemberCount });
+    const created = await prisma.travel_groups.findUniqueOrThrow({ where: { Id: id }, include: tripInclude(userId) });
     return reply.code(201).send(mapTrip(created));
   });
 
@@ -365,7 +421,7 @@ export async function registerTripsRoutes(app: FastifyInstance) {
           { travel_group_members: { some: { UserId: userId, IsActive: true } } },
         ],
       },
-      include: activeMemberCount,
+      include: tripInclude(userId),
     });
     if (!trip) throw new AppError("TravelNotFound", "Trajeto não encontrado.", 404);
     return mapTrip(trip);
@@ -404,7 +460,7 @@ export async function registerTripsRoutes(app: FastifyInstance) {
           : {}),
       },
     });
-    const updated = await prisma.travel_groups.findUniqueOrThrow({ where: { Id: trip.Id }, include: activeMemberCount });
+    const updated = await prisma.travel_groups.findUniqueOrThrow({ where: { Id: trip.Id }, include: tripInclude(userId) });
     return mapTrip(updated);
   });
 
@@ -453,6 +509,7 @@ export async function registerTripsRoutes(app: FastifyInstance) {
       startsAt: trip.StartsAt.toISOString(),
       endsAt: trip.EndsAt.toISOString(),
       isActive: trip.IsActive && trip.EndsAt > new Date(),
+      hasStarted: trip.StartsAt <= new Date(),
       allowMembersToSeeEachOther: trip.AllowMembersToSeeEachOther,
       createdByUserId: trip.CreatedByUserId,
       members: members.map((m) => {
@@ -505,6 +562,10 @@ export async function registerTripsRoutes(app: FastifyInstance) {
     if (!trip || trip.EndsAt <= new Date()) {
       throw new AppError("Gone", "Este trajeto já foi encerrado.", 410);
     }
+    if (!isTripLive(trip)) {
+      // Not 403/410: those make the phone forget the trip for good.
+      throw new AppError("TripNotStarted", "Este trajeto ainda não começou.", 409);
+    }
 
     const now = new Date();
     const event = await prisma.location_events.create({
@@ -515,8 +576,9 @@ export async function registerTripsRoutes(app: FastifyInstance) {
         Latitude: d.latitude,
         Longitude: d.longitude,
         AccuracyMeters: d.accuracyMeters ?? null,
-        BatteryLevel: d.batteryLevel ?? null,
-        IsCharging: d.isCharging ?? null,
+        // Not shared = not stored, instead of stored and hidden on the map.
+        BatteryLevel: member.ShareBatteryStatus ? (d.batteryLevel ?? null) : null,
+        IsCharging: member.ShareBatteryStatus ? (d.isCharging ?? null) : null,
         SourceType: LOCATION_SOURCE_TRAVEL,
         TravelGroupId: trip.Id,
         CapturedAt: d.capturedAt ? new Date(d.capturedAt) : now,
@@ -579,7 +641,7 @@ export async function registerTripsRoutes(app: FastifyInstance) {
     });
     const trip = await prisma.travel_groups.findUniqueOrThrow({
       where: { Id: request.params.id },
-      include: activeMemberCount,
+      include: tripInclude(userId),
     });
     // Members' devices stop broadcasting right away (realtime) instead of
     // discovering the closure on their next 410, and get a visible heads-up.
@@ -756,7 +818,7 @@ export async function registerTripsRoutes(app: FastifyInstance) {
         excludePush: userId,
         push: { title: trip.Name, body: `${joiner?.FullName ?? "Um membro"} entrou no trajeto.` },
       });
-      const updated = await prisma.travel_groups.findUniqueOrThrow({ where: { Id: trip.Id }, include: activeMemberCount });
+      const updated = await prisma.travel_groups.findUniqueOrThrow({ where: { Id: trip.Id }, include: tripInclude(userId) });
       return mapTrip(updated);
     },
   );

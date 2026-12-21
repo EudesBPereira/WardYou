@@ -494,7 +494,9 @@
       "leave": "Quitter le trajet",
       "leaveConfirm": "Quitter ce trajet ? Vous ne partagerez plus et ne verrez plus les positions.",
       "delete": "Supprimer le trajet",
-      "deleteConfirm": "Supprimer ce trajet de l'historique ? Cette action est irréversible."
+      "deleteConfirm": "Supprimer ce trajet de l'historique ? Cette action est irréversible.",
+      "upcoming": "Trajet programmé",
+      "upcomingBody": "Personne ne partage sa position avant le début du trajet."
     },
     "map": {
       "expand": "Agrandir",
@@ -504,7 +506,9 @@
     "tracking": {
       "notificationTitle": "Voyage partagé actif",
       "notificationBody": "Partage de votre position avec le groupe du voyage."
-    }
+    },
+    "upcoming": "Trajets à venir",
+    "startsAt": "Commence {{time}}"
   },
   "sos": {
     "title": "SOS",

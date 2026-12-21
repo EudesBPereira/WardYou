@@ -253,6 +253,60 @@ export function buildSosPushData(i: SosReceivedInput): Record<string, string> {
   return data;
 }
 
+/** Trajetos EM ANDAMENTO (ja comecaram, nao acabaram) de que a pessoa participa. */
+async function liveTripsOf(userId: string, now = new Date()): Promise<{ Id: string; Name: string }[]> {
+  return prisma.travel_groups.findMany({
+    where: {
+      IsActive: true,
+      StartsAt: { lte: now },
+      EndsAt: { gt: now },
+      travel_group_members: { some: { UserId: userId, IsActive: true, LeftAt: null } },
+    },
+    select: { Id: true, Name: true },
+  });
+}
+
+/** Quem, nesses trajetos, aceitou receber SOS -- sem quem acionou. */
+async function tripSosCompanions(tripIds: string[], triggererId: string): Promise<string[]> {
+  if (tripIds.length === 0) return [];
+  const rows = await prisma.travel_group_members.findMany({
+    where: { TravelGroupId: { in: tripIds }, IsActive: true, LeftAt: null, ReceiveSosAlerts: true, UserId: { not: triggererId } },
+    select: { UserId: true },
+  });
+  return [...new Set(rows.map((r) => r.UserId))];
+}
+
+/** O inverso: de quem eu recebo SOS por dividir um trajeto em andamento. */
+async function tripMatesWhoAlertMe(userId: string): Promise<string[]> {
+  const now = new Date();
+  const rows = await prisma.travel_group_members.findMany({
+    where: {
+      UserId: { not: userId },
+      IsActive: true,
+      LeftAt: null,
+      travel_groups: {
+        IsActive: true,
+        StartsAt: { lte: now },
+        EndsAt: { gt: now },
+        travel_group_members: { some: { UserId: userId, IsActive: true, LeftAt: null, ReceiveSosAlerts: true } },
+      },
+    },
+    select: { UserId: true },
+  });
+  return [...new Set(rows.map((r) => r.UserId))];
+}
+
+/** Melhor esforco: o estado do SOS ja esta gravado quando isto roda. */
+async function emitToTripCompanions(triggererId: string, payload: Record<string, unknown>): Promise<void> {
+  try {
+    const trips = await liveTripsOf(triggererId);
+    const ids = await tripSosCompanions(trips.map((t) => t.Id), triggererId);
+    if (ids.length > 0) emitToUsers(ids, "SosUpdated", payload);
+  } catch (err) {
+    console.error("[sos] falha ao avisar companheiros de trajeto", err);
+  }
+}
+
 /** sosId -> quantas pessoas foram avisadas, lido da auditoria `SosTriggered` do proprio disparo. */
 async function recipientCounts(
   userId: string,
@@ -453,27 +507,10 @@ export async function triggerSosForUser(
   // opted into ReceiveSosAlerts — they may not share a family with the
   // triggerer at all (traveler mode). Additive: family flow above unchanged.
   try {
-    const memberships = await prisma.travel_group_members.findMany({
-      where: { UserId: userId, IsActive: true, LeftAt: null },
-      select: { TravelGroupId: true },
-    });
-    const tripIds = memberships.map((m) => m.TravelGroupId);
-    if (tripIds.length > 0) {
-      const activeTrips = await prisma.travel_groups.findMany({
-        where: { Id: { in: tripIds }, IsActive: true, EndsAt: { gt: now } },
-        select: { Id: true, Name: true },
-      });
-      if (activeTrips.length > 0) {
-        // UserId is non-nullable on travel_group_members (unlike family_members).
-        const companions = await prisma.travel_group_members.findMany({
-          where: {
-            TravelGroupId: { in: activeTrips.map((t) => t.Id) },
-            IsActive: true,
-            LeftAt: null,
-            ReceiveSosAlerts: true,
-          },
-          select: { UserId: true },
-        });
+    const activeTrips = await liveTripsOf(userId, now);
+    if (activeTrips.length > 0) {
+      const companions = await tripSosCompanions(activeTrips.map((t) => t.Id), userId);
+      if (companions.length > 0) {
         // Family recipients already got realtime+push above — don't double-alert.
         const familyMemberIds = familyId
           ? new Set(
@@ -485,17 +522,12 @@ export async function triggerSosForUser(
               ).map((m) => m.UserId!),
             )
           : new Set<string>();
-        const companionIds = [
-          ...new Set(
-            companions
-              .map((c) => c.UserId)
-              .filter((id) => id !== userId && !familyMemberIds.has(id)),
-          ),
-        ];
+        const companionIds = companions.filter((id) => !familyMemberIds.has(id));
         recipientCount += companionIds.length;
         if (companionIds.length > 0) {
           const tripName = activeTrips[0].Name;
-          emitToUsers(companionIds, "SosTriggered", buildSosRealtimePayload(received));
+          // Sem telefone: quem so divide um trajeto recebeu localizacao, nao contato.
+          emitToUsers(companionIds, "SosTriggered", buildSosRealtimePayload({ ...received, triggeredByPhone: null }));
           pushToUsers(companionIds, {
             title: "🆘 SOS no trajeto",
             body: `${received.triggeredByName} precisa de ajuda (${tripName}).`,
@@ -762,10 +794,13 @@ export async function registerSosRoutes(app: FastifyInstance) {
       select: { FamilyId: true },
     });
     const familyIds = minhasFamilias.map((m) => m.FamilyId).filter((id): id is string => !!id);
-    if (familyIds.length === 0) return [];
+    // Quem divide um trajeto em andamento tambem foi avisado (push "SOS no
+    // trajeto"); sem isto o toque na notificacao abria a tela de SOS vazia.
+    const companheiros = await tripMatesWhoAlertMe(userId);
+    if (familyIds.length === 0 && companheiros.length === 0) return [];
     const eventos = await prisma.sos_events.findMany({
       where: {
-        FamilyId: { in: familyIds },
+        OR: [{ FamilyId: { in: familyIds } }, { TriggeredByUserId: { in: companheiros } }],
         TriggeredByUserId: { not: userId },
         Status: { in: [SOS_ACTIVE, SOS_ACKNOWLEDGED] },
       },
@@ -790,7 +825,11 @@ export async function registerSosRoutes(app: FastifyInstance) {
       ...mapSos(e),
       triggeredByUserId: e.TriggeredByUserId,
       triggeredByName: e.users_sos_events_TriggeredByUserIdTousers?.FullName ?? null,
-      triggeredByPhone: e.users_sos_events_TriggeredByUserIdTousers?.PhoneNumber?.trim() || null,
+      // Telefone so para a familia; companheiro de trajeto nao recebe contato.
+      triggeredByPhone:
+        e.FamilyId && familyIds.includes(e.FamilyId)
+          ? e.users_sos_events_TriggeredByUserIdTousers?.PhoneNumber?.trim() || null
+          : null,
       batteryLevel: e.location_events?.BatteryLevel ?? baterias.get(e.TriggeredByUserId) ?? null,
       acknowledgedAt: e.AcknowledgedAt?.toISOString() ?? null,
       acknowledgedByUserId: e.AcknowledgedByUserId ?? null,
@@ -812,7 +851,7 @@ export async function registerSosRoutes(app: FastifyInstance) {
   // PUT /api/v1/sos/:sosId/acknowledge — mark an active SOS as acknowledged.
   app.put<{ Params: { sosId: string } }>("/:sosId/acknowledge", { preHandler: app.authenticate }, async (request) => {
     const sos = await loadSos(request.params.sosId);
-    await assertPodeAgirNoSos(sos, request.user.sub);
+    await assertPodeAgirNoSos(sos, request.user.sub, { companheiroDeTrajeto: true });
     // Terminal states are terminal. Without this, acknowledging an SOS that
     // already auto-expired (a stale push still sitting in someone's tray is
     // the likely path) would write Status back to ACKNOWLEDGED on a row that
@@ -840,6 +879,7 @@ export async function registerSosRoutes(app: FastifyInstance) {
     const ackPayload = { id: updated.Id, status: "acknowledged", byUserId: request.user.sub, byName };
     emitToUser(updated.TriggeredByUserId, "SosUpdated", ackPayload);
     if (updated.FamilyId) emitToFamily(updated.FamilyId, "SosUpdated", ackPayload);
+    await emitToTripCompanions(updated.TriggeredByUserId, ackPayload);
     // Push, e nao so realtime: quem acionou um SOS pode estar com o app
     // fechado, e saber que alguem esta vindo e justamente o que o recurso
     // entrega. Sem isto o "estou indo" morreria no servidor.
@@ -875,6 +915,7 @@ export async function registerSosRoutes(app: FastifyInstance) {
     });
     emitToUser(updated.TriggeredByUserId, "SosUpdated", { id: updated.Id, status: "closed" });
     if (updated.FamilyId) emitToFamily(updated.FamilyId, "SosUpdated", { id: updated.Id, status: "closed" });
+    await emitToTripCompanions(updated.TriggeredByUserId, { id: updated.Id, status: "closed" });
     await writeAudit({ actorUserId: request.user.sub, action: "SosClosed", sourceType: "Sos", targetUserId: updated.TriggeredByUserId, familyId: updated.FamilyId, metadata: { sosId: updated.Id } });
     return mapSos(updated);
   });
@@ -923,7 +964,12 @@ async function loadSos(sosId: string) {
  * teorica. Responde 404, e nao 403, para nao confirmar a existencia de um id
  * a quem nao tem nada com ele.
  */
-async function assertPodeAgirNoSos(sos: { Id: string; TriggeredByUserId: string; FamilyId: string | null }, userId: string) {
+async function assertPodeAgirNoSos(
+  sos: { Id: string; TriggeredByUserId: string; FamilyId: string | null },
+  userId: string,
+  /** Companheiro de trajeto pode dizer "estou indo", mas nao encerrar o alerta de outra pessoa. */
+  opts: { companheiroDeTrajeto?: boolean } = {},
+) {
   if (sos.TriggeredByUserId === userId) return;
   if (sos.FamilyId) {
     const membro = await prisma.family_members.findFirst({
@@ -932,6 +978,7 @@ async function assertPodeAgirNoSos(sos: { Id: string; TriggeredByUserId: string;
     });
     if (membro) return;
   }
+  if (opts.companheiroDeTrajeto && (await tripMatesWhoAlertMe(userId)).includes(sos.TriggeredByUserId)) return;
   throw new AppError("SosNotFound", "Evento de SOS não encontrado.", 404);
 }
 

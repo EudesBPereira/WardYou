@@ -48,8 +48,13 @@ export interface MockTrip {
   id: string;
   name: string;
   type: TripType;
-  status: "active" | "closed";
+  /** "upcoming": scheduled for later -- shares nothing until it starts. */
+  status: "active" | "upcoming" | "closed";
   memberCount: number;
+  /** See TripDto.isSharing. */
+  sharing?: boolean;
+  startsAt?: string;
+  startsLabel?: string;
   endsLabel?: string;
   closedLabel?: string;
 }

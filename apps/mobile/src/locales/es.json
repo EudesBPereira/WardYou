@@ -494,7 +494,9 @@
       "leave": "Salir del trayecto",
       "leaveConfirm": "¿Salir de este trayecto? Dejarás de compartir y ver posiciones.",
       "delete": "Eliminar trayecto",
-      "deleteConfirm": "¿Eliminar este trayecto del historial? Esta acción no se puede deshacer."
+      "deleteConfirm": "¿Eliminar este trayecto del historial? Esta acción no se puede deshacer.",
+      "upcoming": "Trayecto programado",
+      "upcomingBody": "Nadie comparte su ubicación antes de que empiece el trayecto."
     },
     "map": {
       "expand": "Ampliar",
@@ -504,7 +506,9 @@
     "tracking": {
       "notificationTitle": "Viaje compartido activo",
       "notificationBody": "Compartiendo tu ubicación con el grupo del viaje."
-    }
+    },
+    "upcoming": "Próximos trayectos",
+    "startsAt": "Empieza {{time}}"
   },
   "sos": {
     "title": "SOS",
