@@ -105,11 +105,16 @@ class AppBlockModule : Module() {
       android.util.Log.i(tag, message)
     }
 
-    // Returns and clears the pending overlay requests as a JSON array string
-    // `[{"type":"access","packageName":"...","label":"..."},{"type":"extra","minutes":30}]`.
-    Function("drainPendingRequestsJson") {
+    // The pending overlay requests as a JSON array string
+    // `[{"id":"...","at":<ms>,"type":"access","packageName":"...","label":"..."},{...,"type":"extra","minutes":30}]`.
+    Function("pendingRequestsJson") {
       val context = appContext.reactContext ?: return@Function "[]"
-      AppBlockPrefs.drainPendingRequests(context)
+      AppBlockPrefs.pendingRequests(context)
+    }
+
+    Function("ackPendingRequest") { id: String ->
+      val context = appContext.reactContext ?: return@Function
+      AppBlockPrefs.ackPendingRequest(context, id)
     }
 
     // Self-diagnostic of the last blocked-screen overlay attempt, as JSON

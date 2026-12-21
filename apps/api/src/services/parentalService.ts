@@ -8,7 +8,7 @@ import { ROLE, STATUS } from "./familyService.js";
 import { emitToUser, emitToUsers } from "../realtime.js";
 import { pushToUser, pushToUsers } from "./pushService.js";
 import { writeAudit, AUDIT_ACTION } from "./auditService.js";
-import { localParts } from "../lib/localTime.js";
+import { localDayStartUtc, localParts } from "../lib/localTime.js";
 import { computeTaskScore, isTaskDueOn, nextDueDayIndex, normalizeRecurrence } from "../lib/taskRules.js";
 import { buildNewAppAlert } from "../lib/newAppAlert.js";
 import { countableRows, isUncountedPackage } from "../lib/usageCounting.js";
@@ -112,6 +112,10 @@ function dateOnlyToString(d: Date): string {
  * (lib/localTime.ts) already exists for exactly this "schema has no per-user
  * timezone" problem (built for the elder-care scheduler) — reuse it here so
  * the boundary matches a real family-local midnight instead of UTC's.
+ *
+ * This is a DATE LABEL for `UsageDate` columns (00:00Z of the local date), not an
+ * instant: comparing a timestamp with it starts "today" at 21:00 of the day before
+ * in Brazil. For timestamps use `localDayStartUtc()`.
  */
 function todayLocal(now: Date = new Date()): Date {
   return new Date(`${localParts(now).date}T00:00:00Z`);
@@ -834,7 +838,7 @@ export async function getMyStatus(userId: string) {
     }),
     prisma.extra_time_requests.aggregate({
       _sum: { RequestedMinutes: true },
-      where: { ChildUserId: userId, Status: EXTRA_STATUS.Approved, RespondedAt: { gte: today } },
+      where: { ChildUserId: userId, Status: EXTRA_STATUS.Approved, RespondedAt: { gte: localDayStartUtc() } },
     }),
     prisma.extra_time_requests.findFirst({
       where: { ChildUserId: userId, Status: EXTRA_STATUS.Pending, ExpiresAt: { gt: now } },

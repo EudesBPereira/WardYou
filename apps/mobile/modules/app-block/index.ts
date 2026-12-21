@@ -183,6 +183,9 @@ export function isDeviceSecure(): boolean {
 }
 
 export interface PendingBlockRequest {
+  id: string;
+  /** Epoch ms of the tap. */
+  at: number;
   type: "access" | "extra";
   packageName?: string;
   label?: string;
@@ -250,8 +253,12 @@ export function requestOverlayPermission(): void {
   // no-op
 }
 
-export function drainPendingRequests(): PendingBlockRequest[] {
+export function pendingRequests(): PendingBlockRequest[] {
   return [];
+}
+
+export function ackPendingRequest(_id: string): void {
+  // no-op
 }
 
 export function subscribeAppBlockPoke(_listener: () => void): () => void {

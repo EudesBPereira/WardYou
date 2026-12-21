@@ -482,6 +482,7 @@ object AppBlockOverlay {
     askAccess.setOnClickListener {
       AppBlockPrefs.queuePendingRequest(ctx, "access", pkg, label, null)
       AppBlockEventBus.poke()
+      AppBlockRequestService.start(ctx)
       markSent(askAccess, askTime, chipsRow)
     }
 
@@ -498,6 +499,7 @@ object AppBlockOverlay {
       chip.setOnClickListener {
         AppBlockPrefs.queuePendingRequest(ctx, "extra", null, null, minutes)
         AppBlockEventBus.poke()
+        AppBlockRequestService.start(ctx)
         markSent(askAccess, askTime, chipsRow)
       }
       chipsRow.addView(chip)

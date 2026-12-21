@@ -5,8 +5,8 @@ package expo.modules.appblock
  * same process) to the AppBlockModule instance, which forwards it to JS as an
  * event. The payload itself travels via the AppBlockPrefs pending-request
  * queue — the poke only says "there's something to drain", so a missed poke
- * (JS runtime dead) costs nothing: the queue is also drained on app open and
- * on the ChildHome tick.
+ * (JS runtime dead) costs nothing: AppBlockRequestService wakes JS to deliver it,
+ * and the queue is also drained on app open and by the location task.
  */
 object AppBlockEventBus {
   @Volatile

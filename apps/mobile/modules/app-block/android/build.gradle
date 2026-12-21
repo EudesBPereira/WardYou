@@ -15,6 +15,8 @@ android {
 }
 
 dependencies {
+  // HeadlessJsTaskService (AppBlockRequestService.kt)
+  implementation 'com.facebook.react:react-android'
   // Geofencing API + FusedLocationProviderClient (alertas de zona sem o FGS 24 h;
   // ver AppBlockGeofence.kt). Mesma versao do expo-location (api no build dele),
   // para o Gradle nao resolver duas. Sem Play Services o app segue so com o FGS

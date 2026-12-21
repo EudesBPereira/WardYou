@@ -136,7 +136,8 @@ interface AppBlockNativeModule {
   autostartState?(): string;
   openAppSettings(): void;
   openLocationSettings(): void;
-  drainPendingRequestsJson(): string;
+  pendingRequestsJson?(): string;
+  ackPendingRequest?(id: string): void;
   lastOverlayResultJson(): string;
   canDrawOverlays(): boolean;
   requestOverlayPermission(): void;
@@ -168,6 +169,9 @@ export interface OverlayDiagnostic {
 }
 
 export interface PendingBlockRequest {
+  id: string;
+  /** Epoch ms of the tap. */
+  at: number;
   type: "access" | "extra";
   packageName?: string;
   label?: string;
@@ -848,15 +852,23 @@ export function requestOverlayPermission(): void {
 }
 
 /** Requests queued by the blocked-screen overlay (native side can't call the
- *  API — no auth session there). Returns and CLEARS the queue; the caller owns
- *  delivery from here on. */
-export function drainPendingRequests(): PendingBlockRequest[] {
+ *  API — no auth session there). They stay queued until ackPendingRequest. */
+export function pendingRequests(): PendingBlockRequest[] {
   try {
-    const json = nativeModule?.drainPendingRequestsJson() ?? "[]";
+    const json = nativeModule?.pendingRequestsJson?.() ?? "[]";
     const parsed = JSON.parse(json) as PendingBlockRequest[];
     return Array.isArray(parsed) ? parsed : [];
   } catch {
     return [];
+  }
+}
+
+/** Call once the server has the request. */
+export function ackPendingRequest(id: string): void {
+  try {
+    nativeModule?.ackPendingRequest?.(id);
+  } catch {
+    /* it stays queued and is sent again; the server throttles repeats */
   }
 }
 

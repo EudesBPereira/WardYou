@@ -140,7 +140,8 @@ object AppBlockPrefs {
 
   // --- Pending child requests (blocked-screen overlay → JS → API) ---
   // The overlay can't call the API (no auth session in native land); it queues
-  // here and the JS layer drains + posts. Capped so a button-mashing kid can't
+  // here and the JS layer posts, acknowledging each one only after the server
+  // answered (a request taken out first was lost if the process died). Capped so a button-mashing kid can't
   // grow the prefs unbounded; the server throttles duplicates anyway.
 
   private const val KEY_PENDING_REQUESTS = "pending_requests"
@@ -156,6 +157,8 @@ object AppBlockPrefs {
       }
       if (arr.length() >= MAX_PENDING) return
       val obj = org.json.JSONObject().put("type", type)
+        .put("id", java.util.UUID.randomUUID().toString())
+        .put("at", System.currentTimeMillis())
       if (packageName != null) obj.put("packageName", packageName)
       if (label != null) obj.put("label", label)
       if (minutes != null) obj.put("minutes", minutes)
@@ -166,11 +169,23 @@ object AppBlockPrefs {
     }
   }
 
+  fun pendingRequests(context: Context): String =
+    prefs(context).getString(KEY_PENDING_REQUESTS, null) ?: "[]"
+
+  /** Removes one delivered (or expired) request. */
   @Synchronized
-  fun drainPendingRequests(context: Context): String {
-    val json = prefs(context).getString(KEY_PENDING_REQUESTS, null) ?: "[]"
-    prefs(context).edit().remove(KEY_PENDING_REQUESTS).apply()
-    return json
+  fun ackPendingRequest(context: Context, id: String) {
+    try {
+      val arr = JSONArray(pendingRequests(context))
+      val left = JSONArray()
+      for (i in 0 until arr.length()) {
+        val o = arr.optJSONObject(i) ?: continue
+        if (o.optString("id") != id) left.put(o)
+      }
+      prefs(context).edit().putString(KEY_PENDING_REQUESTS, left.toString()).apply()
+    } catch (e: Exception) {
+      prefs(context).edit().remove(KEY_PENDING_REQUESTS).apply()
+    }
   }
 
   // --- Overlay self-diagnostic ---

@@ -46,6 +46,7 @@
 import "./src/services/location/tripLocationTracking";
 import "./src/services/location/presenceLocationTracking";
 import "./src/services/push/pushBackgroundTask";
+import "./src/features/parental/blockRequestsTask";
 
 // Só depois o router assume e monta o app normalmente.
 import "expo-router/entry";

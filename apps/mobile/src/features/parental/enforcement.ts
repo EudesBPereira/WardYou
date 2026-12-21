@@ -4,6 +4,7 @@ import { storage } from "@/lib/storage";
 import { useSession } from "@/stores/session";
 import * as AppBlock from "@modules/app-block";
 import { isDisclosureAccepted } from "@/features/disclosure/disclosureStore";
+import { sendBlockRequests } from "./blockRequests";
 import type { PolicyDto, AppRuleDto, SleepDto, BlockDto } from "./queries";
 import {
   computeEnforcementState,
@@ -71,8 +72,17 @@ export const PARENTAL_LOG = "wardyou-parental";
 
 /** Last local day whose final usage was already sent. */
 const USAGE_CLOSED_DAY_KEY = "wardyou_usage_closed_day";
+/** Fingerprint of the last app list the server accepted. */
+const APPS_SENT_KEY = "wardyou_apps_sent";
 /** "0" when this account is not a supervised child: spares adults the background call. */
 const HAS_POLICY_KEY = "wardyou_has_child_policy";
+
+/** Short stand-in for the app list: SecureStore is meant for small values. */
+function fingerprint(names: string[]): string {
+  let h = 5381;
+  for (const c of [...names].sort().join(",")) h = ((h * 33) ^ c.charCodeAt(0)) >>> 0;
+  return `${names.length}:${h}`;
+}
 
 function errName(e: unknown): string {
   if (e && typeof e === "object") {
@@ -223,9 +233,11 @@ export async function syncEnforcement(childUserId: string, budget: TimeBudget): 
 /**
  * Reports the child device's installed apps to the server so the guardian sees
  * the real list (exact package names) to allow/time-limit. Best-effort,
- * Android-only. Meant to run occasionally (app open), not every tick.
+ * Android-only. Runs on app open and, with `onlyIfChanged`, from the
+ * background task - otherwise the "new app installed" alert waited for the child
+ * to open WardYou.
  */
-export async function reportInstalledApps(): Promise<void> {
+export async function reportInstalledApps(onlyIfChanged = false): Promise<void> {
   if (Platform.OS !== "android") return;
   // A lista de apps instalados SAI do aparelho (para o responsavel): so envia
   // depois de a divulgacao `usageAccess` (que cobre a lista e o tempo por app)
@@ -240,7 +252,10 @@ export async function reportInstalledApps(): Promise<void> {
       category: a.category,
     }));
     if (apps.length === 0) return;
+    const list = fingerprint(apps.map((a) => a.packageName));
+    if (onlyIfChanged && (await storage.getItem(APPS_SENT_KEY)) === list) return;
     await apiClient.post("/api/v1/parental/my-apps", { apps });
+    await storage.setItem(APPS_SENT_KEY, list);
   } catch {
     /* best-effort */
   }
@@ -282,7 +297,10 @@ export async function backgroundParentalSync(): Promise<void> {
     if ((await storage.getItem(HAS_POLICY_KEY)) === "0") return;
     await useSession.getState().hydrate();
     const userId = useSession.getState().session?.userId;
-    if (userId) await fullParentalSync(userId);
+    if (!userId) return;
+    await sendBlockRequests(userId);
+    await fullParentalSync(userId);
+    await reportInstalledApps(true);
   } catch (e) {
     AppBlock.nativeLog(PARENTAL_LOG, `backgroundParentalSync FALHOU (${errName(e)})`);
   }

@@ -140,6 +140,9 @@
         android:name="android.accessibilityservice"
         android:resource="@xml/app_block_accessibility_service_config" />
     </service>
+    <!-- Delivers the block panel's requests with the app closed. Plain background
+         service: always started from the accessibility service's process. -->
+    <service android:name=".AppBlockRequestService" android:exported="false" />
     <!-- FIXED 2026-09-11 (field bug, Redmi Note 10/Android 12): this used to
          declare android:process=":shield" on the theory that a separate
          process would survive a recents swipe even if the app's main process
