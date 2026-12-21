@@ -60,6 +60,24 @@ function findPackageDir() {
   return null;
 }
 
+/** O app pede para compilar o expo-task-manager do fonte (e nao do AAR)? */
+function buildsFromSource() {
+  try {
+    const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "package.json"), "utf8"));
+    const al = (pkg.expo && pkg.expo.autolinking) || {};
+    const list = [...((al.android && al.android.buildFromSource) || []), ...(al.buildFromSource || [])];
+    return list.some((p) => {
+      try {
+        return new RegExp(`^(?:${p})$`).test("expo-task-manager");
+      } catch {
+        return false;
+      }
+    });
+  } catch {
+    return false;
+  }
+}
+
 /** Pura (exportada para teste): o que fazer com o arquivo instalado. */
 function decide(installedSha, patchedSha, originalSha) {
   if (installedSha === patchedSha) return "already";
@@ -77,6 +95,18 @@ function main() {
   const version = JSON.parse(fs.readFileSync(path.join(pkgDir, "package.json"), "utf8")).version;
   const problems = [];
   let applied = 0;
+
+  // O SDK 56 traz o modulo PRE-COMPILADO (local-maven-repo/.../*.aar) e o
+  // Gradle usa esse AAR: corrigir os .java sem isto e um patch "aplicado" que
+  // nunca entra no APK (aconteceu em 2026-12-20 -- nenhuma linha "taskmgr:" no
+  // logcat). apps/mobile/package.json expo.autolinking.android.buildFromSource
+  // precisa listar o pacote.
+  if (!buildsFromSource()) {
+    problems.push(
+      'apps/mobile/package.json: falta "expo.autolinking.android.buildFromSource": ["expo-task-manager"] ' +
+        "-- sem isso o Gradle usa o AAR pre-compilado e o patch nao entra no APK",
+    );
+  }
 
   for (const f of FILES) {
     const src = path.join(PATCH_DIR, f.name);
