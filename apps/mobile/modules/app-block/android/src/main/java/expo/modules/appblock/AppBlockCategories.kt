@@ -48,6 +48,61 @@ object AppBlockCategories {
     return "Other"
   }
 
+  private val ENTERTAINMENT = setOf("Games", "Social", "Video")
+
+  /**
+   * The phone's own messaging / e-mail / contacts apps and its browsers, as
+   * resolved on THIS device. Android files several of them under
+   * CATEGORY_SOCIAL (seen on the Redmi, 2026-12-21: Mensagens, Contatos, Gmail
+   * and Chrome all arrived as "Social"), so a "block social media" schedule or
+   * the entertainment limit took SMS and contacts away from the child.
+   * Third-party messengers (WhatsApp, Telegram) are deliberately NOT matched:
+   * only the default SMS app and apps that register the system's
+   * APP_MESSAGING/APP_EMAIL/APP_CONTACTS launcher categories or mailto:.
+   * Visibility: every app with a launcher icon is visible (<queries> MAIN+LAUNCHER),
+   * which covers all of these. Never throws.
+   */
+  class ToolPackages(val communication: Set<String>, val browsers: Set<String>)
+
+  fun toolPackages(context: Context): ToolPackages {
+    val pm = context.packageManager
+    val comm = HashSet<String>()
+    val browsers = HashSet<String>()
+    fun collect(intent: Intent, into: MutableSet<String>) {
+      try {
+        pm.queryIntentActivities(intent, 0).forEach { ri -> ri.activityInfo?.packageName?.let { into.add(it) } }
+      } catch (e: Exception) {
+        // best-effort
+      }
+    }
+    for (cat in listOf(Intent.CATEGORY_APP_MESSAGING, Intent.CATEGORY_APP_EMAIL, Intent.CATEGORY_APP_CONTACTS)) {
+      collect(Intent(Intent.ACTION_MAIN).addCategory(cat), comm)
+    }
+    collect(Intent(Intent.ACTION_SENDTO, android.net.Uri.parse("mailto:")), comm)
+    try {
+      android.provider.Telephony.Sms.getDefaultSmsPackage(context)?.let { comm.add(it) }
+    } catch (e: Exception) {
+      // best-effort
+    }
+    collect(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_BROWSER), browsers)
+    collect(
+      Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://example.com")).addCategory(Intent.CATEGORY_BROWSABLE),
+      browsers,
+    )
+    return ToolPackages(comm, browsers)
+  }
+
+  /** [categoryOf], except that a communication tool or browser Android filed
+   *  as entertainment is reported as "Communication" / "Browser" (informational:
+   *  no schedule or limit acts on them). Mirrors apps/api/src/lib/appCategory.ts. */
+  fun categoryFor(pkg: String, info: ApplicationInfo?, tools: ToolPackages): String {
+    val base = categoryOf(info)
+    if (base !in ENTERTAINMENT) return base
+    if (tools.browsers.contains(pkg)) return "Browser"
+    if (tools.communication.contains(pkg)) return "Communication"
+    return base
+  }
+
   /**
    * Packages whose foreground time is not screen time. Resolved at RUNTIME -
    * never hardcode `com.miui.home`: every OEM ships its own launcher, and the

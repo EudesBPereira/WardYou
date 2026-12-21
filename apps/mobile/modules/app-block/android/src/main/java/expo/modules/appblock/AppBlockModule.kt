@@ -826,13 +826,6 @@ class AppBlockModule : Module() {
     return spaced.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
   }
 
-  private fun categoryOfPackage(pm: android.content.pm.PackageManager, pkg: String): String =
-    try {
-      AppBlockCategories.categoryOf(pm.getApplicationInfo(pkg, 0))
-    } catch (e: Exception) {
-      "Other"
-    }
-
   private fun getInstalledAppsJson(): String {
     val context = appContext.reactContext ?: return "[]"
     val pm = context.packageManager
@@ -845,13 +838,14 @@ class AppBlockModule : Module() {
     } catch (e: Exception) {
       emptyList()
     }
+    val tools = AppBlockCategories.toolPackages(context)
     for (ri in activities) {
       val pkg = ri.activityInfo?.packageName ?: continue
       if (pkg == context.packageName) continue
       if (!seen.add(pkg)) continue
       arr.put(
         JSONObject().put("packageName", pkg).put("label", resolveLabel(pm, pkg))
-          .put("category", AppBlockCategories.categoryOf(ri.activityInfo?.applicationInfo)),
+          .put("category", AppBlockCategories.categoryFor(pkg, ri.activityInfo?.applicationInfo, tools)),
       )
     }
 

@@ -45,3 +45,15 @@ test("sem categoria reportada nada muda", () => {
 test("cabe no varchar(40) mesmo com a maior categoria + expiracao", () => {
   assert.ok(encodeCategory("Accessibility", inOneHour).length <= 40);
 });
+
+test("Mensagens/Contatos/Chrome reportados como Social sao corrigidos pelo APK novo", () => {
+  assert.equal(normalizeReportedCategory("Communication"), "Communication");
+  assert.equal(normalizeReportedCategory("browser"), "Browser");
+  assert.equal(pickCategoryUpdate("Social", "Communication", now), "Communication");
+  assert.equal(pickCategoryUpdate("Video", "Browser", now), "Browser");
+  // ...mas so a partir de uma categoria de entretenimento, e preservando a liberacao ativa
+  assert.equal(pickCategoryUpdate("Education", "Communication", now), null);
+  assert.equal(pickCategoryUpdate("Productivity", "Browser", now), null);
+  const raw = encodeCategory("Social", inOneHour);
+  assert.equal(decodeCategory(pickCategoryUpdate(raw, "Communication", now)!).until?.getTime(), Math.floor(inOneHour.getTime() / 1000) * 1000);
+});

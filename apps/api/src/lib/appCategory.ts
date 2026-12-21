@@ -31,7 +31,7 @@ export function activeUntil(raw: string, now = new Date()): Date | null {
  *  "Games" | "Social" | "Video" drive enforcement; the rest are informational.
  *  "Other" is the default and is never reported as a value to store. */
 const REPORTABLE = new Map(
-  ["Games", "Social", "Video", "Audio", "Image", "News", "Maps", "Productivity", "Accessibility"].map((c) => [
+  ["Games", "Social", "Video", "Audio", "Image", "News", "Maps", "Productivity", "Accessibility", "Communication", "Browser"].map((c) => [
     c.toLowerCase(),
     c,
   ]),
@@ -55,6 +55,19 @@ export function normalizeReportedCategory(raw: unknown): string | null {
 export function pickCategoryUpdate(currentRaw: string, reported: string | null, now = new Date()): string | null {
   if (!reported) return null;
   const { category } = decodeCategory(currentRaw);
-  if (category.trim() && category !== "Other") return null;
+  if (category.trim() && category !== "Other" && !isCorrection(category, reported)) return null;
   return encodeCategory(reported, activeUntil(currentRaw, now));
+}
+
+/** Entertainment categories a device may have reported by mistake before
+ *  2026-12-21: Android files the phone's SMS, contacts, e-mail and browser
+ *  under CATEGORY_SOCIAL, so they arrived as "Social" and a "block social"
+ *  schedule took Messages away from the child. A newer APK reports them as
+ *  "Communication"/"Browser"; that report may replace an entertainment value.
+ *  Safe because the guardian UI never edits a category (it only round-trips
+ *  it): a stored "Social" can only have come from a device report. */
+const ENTERTAINMENT = new Set(["Games", "Social", "Video"]);
+const CORRECTIONS = new Set(["Communication", "Browser"]);
+function isCorrection(stored: string, reported: string): boolean {
+  return ENTERTAINMENT.has(stored) && CORRECTIONS.has(reported);
 }
