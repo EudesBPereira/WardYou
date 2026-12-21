@@ -228,6 +228,33 @@ check(
   discovered.length === 1 && discovered[0].childUserId === child.userId && discovered[0].count === 1,
   JSON.stringify(discovered),
 );
+
+// App que o aparelho deixa de reportar sai da lista (lib/installedApps.ts).
+const E2E = (...names) => names.map((n) => ({ packageName: `com.e2e.${n}`, label: n }));
+const appsUrl = `/api/v1/parental/children/${child.userId}/apps`;
+const listed = async () => ((await api(appsUrl, { token: admin.token })).json ?? []).map((a) => a.appPackageName.replace("com.e2e.", "")).sort().join(",");
+const saveApps = async (allowed) => {
+  const rows = (await api(appsUrl, { token: admin.token })).json;
+  return api(`${appsUrl}/rules`, {
+    method: "PUT", token: admin.token,
+    body: { rules: rows.map((r) => ({ appPackageName: r.appPackageName, appDisplayName: r.appDisplayName, isBlocked: r.isBlocked, dailyLimitMinutes: r.dailyLimitMinutes, isWhitelisted: r.isWhitelisted || r.appPackageName === allowed, appCategory: r.appCategory })) },
+  });
+};
+await myApps(E2E("alpha", "beta"));
+check("sem celular registrado nao remove nada", (await listed()) === "alpha,beta,gamma", await listed());
+const phone = await api("/api/v1/devices", { method: "POST", token: child.token, body: { deviceName: "E2E 1", platform: "Android" } });
+const pruned = await myApps(E2E("alpha", "beta"));
+check("app desinstalado sai da lista", pruned.json?.removed === 1 && (await listed()) === "alpha,beta", `registro=${phone.status} removed=${pruned.json?.removed} lista=${await listed()}`);
+const saved = await saveApps("com.e2e.beta");
+await myApps(E2E("alpha"));
+check("app liberado pelo responsavel fica, mesmo desinstalado", saved.status === 200 && (await listed()) === "alpha,beta", `${saved.status} ${await listed()}`);
+const before = discovered.length;
+await myApps(E2E("alpha", "beta", "delta"));
+await new Promise((r) => setTimeout(r, 1200));
+check("app novo avisa mesmo depois de o responsavel salvar a tela", discovered.length === before + 1, `eventos=${discovered.length - before}`);
+await api("/api/v1/devices", { method: "POST", token: child.token, body: { deviceName: "E2E 2", platform: "Android" } });
+await myApps(E2E("alpha", "beta"));
+check("com dois celulares nao remove nada", (await listed()) === "alpha,beta,delta", await listed());
 adminSock.close();
 
 // --- 7c. Zona segura: chegada/saida, sem oscilar na borda (histerese)
@@ -255,6 +282,7 @@ await childAt(150);
 await childAt(240);
 check("oscilar na borda NAO gera saida/chegada", zEvents.length === 1, JSON.stringify(zEvents.map((e) => e.entered)));
 await childAt(600);  // saiu de verdade
+for (let i = 0; i < 20 && zEvents.length < 2; i++) await new Promise((r) => setTimeout(r, 250)); // o aviso pode atrasar na rede
 check("saida real avisa", zEvents.length === 2 && zEvents[1].entered === false, JSON.stringify(zEvents.map((e) => e.entered)));
 zSock.close();
 

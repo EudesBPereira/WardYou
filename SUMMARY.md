@@ -43,7 +43,7 @@ SOS", encerrar pelo diálogo) · teste de sirene.
 **Bugs achados e corrigidos (verificados no aparelho):**
 1. **Teclado bloqueado como app** (`22bbdf1`): o Gboard caía no default-deny e a criança **não digitava em
    lugar nenhum**. Teclados habilitados + o padrão viraram essenciais e deixaram de ser listados como app.
-   ⚠️ A linha antiga do Gboard em `app_rules` ainda aparece na lista do pai (limpeza pendente).
+   A linha antiga do Gboard sai da lista do pai pelo item 6.
 2. **Atalhos de permissão do WardYou caíam no firewall** (`22bbdf1`): no MIUI, Informações do app,
    Início automático e Bateria moram em `com.miui.securitycenter`, que o default-deny bloqueia. Agora
    `openAppSettings`/`openHibernationSettings`/`openAutostartSettings` abrem uma **janela de confiança de
@@ -61,6 +61,17 @@ SOS", encerrar pelo diálogo) · teste de sirene.
    e-mail e navegador como `CATEGORY_SOCIAL`, então "bloquear redes sociais" e o limite de entretenimento
    tiravam as mensagens da criança. Agora viram `Communication`/`Browser` (informativas); a API corrige o
    "Social" já gravado. Verificado no Redmi; WhatsApp/Instagram seguem Social.
+
+6. **App desinstalado ficava para sempre na lista do pai** (decisão do fundador: remover). Quando o celular
+   deixa de reportar um app, a API apaga a linha, se ela não tiver decisão do responsável (liberado, bloqueado,
+   limite, emergência, liberação temporária). Não apaga nada se a criança usa 2+ celulares Android (as regras
+   são da criança, não do aparelho; dois do mesmo nome contam como um) nem se faltar mais da metade dos apps
+   (relatório parcial). Regras em `apps/api/src/lib/installedApps.ts`.
+7. **Alerta de app novo se perdia** depois que o responsável salvava a tela de apps: ela regrava a lista
+   inteira no nome dele e o relatório seguinte parecia o primeiro. Agora também conta como "já reportou"
+   quando metade ou mais dos apps reportados já é conhecida.
+   Itens 6 e 7: e2e-launch 65/65 no QA. No Redmi só por simulação de leitura (sairia só o Gboard): falta
+   desbloquear o telefone e abrir o WardYou para o relatório real.
 
 **Presença em 2º plano — VALIDADA** (APK com `fea41b3`): job com processo frio logo após instalar (fila →
 JS → `POST ok`) e job **15 min depois, no mesmo processo** (`registro PRESERVADO`, `POST ok`); o mapa do

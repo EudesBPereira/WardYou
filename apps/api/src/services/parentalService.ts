@@ -19,6 +19,7 @@ import {
   normalizeReportedCategory,
   pickCategoryUpdate,
 } from "../lib/appCategory.js";
+import { DEVICE_IN_USE_DAYS, hasReportedBefore, pickStaleRules } from "../lib/installedApps.js";
 import {
   detectProtectionDrops,
   isQuietHour,
@@ -1075,13 +1076,19 @@ export async function reportInstalledApps(
   }
   const existing = await prisma.app_rules.findMany({
     where: { ChildDevicePolicyId: policy.Id },
-    select: { Id: true, AppPackageName: true, AppCategory: true, UpdatedByUserId: true },
+    select: {
+      Id: true,
+      AppPackageName: true,
+      AppCategory: true,
+      UpdatedByUserId: true,
+      IsBlocked: true,
+      DailyLimitMinutes: true,
+      IsEmergencyAllowed: true,
+      IsWhitelisted: true,
+    },
   });
-  // Ja houve relatorio deste aparelho? As regras que ELE cria levam o id da
-  // crianca em UpdatedByUserId; as do responsavel, o do responsavel. Sem
-  // nenhuma da crianca, este e o primeiro relatorio: traz o celular inteiro e
-  // nao e "instalou agora".
-  const reportedBefore = existing.some((e) => e.UpdatedByUserId === userId);
+  // O primeiro relatorio traz o celular inteiro e nao e "instalou agora".
+  const reportedBefore = hasReportedBefore(existing, apps.map((a) => a.packageName), userId);
   const known = new Set(existing.map((e) => e.AppPackageName.toLowerCase()));
   const existingByPkg = new Map(existing.map((e) => [e.AppPackageName.toLowerCase(), e]));
   const now = new Date();
@@ -1142,7 +1149,50 @@ export async function reportInstalledApps(
   if (toCreate.length > 0 && reportedBefore) {
     void notifyNewApps(userId, toCreate.map((r) => r.AppDisplayName));
   }
-  return { added: toCreate.length };
+  const removed = await pruneStaleApps(userId, existing, apps.map((a) => a.packageName), now);
+  return { added: toCreate.length, removed };
+}
+
+/** Drops apps the phone stopped reporting and no guardian decided on (rules in
+ *  lib/installedApps.ts). Best-effort: a failure must not fail the report. */
+async function pruneStaleApps(
+  childUserId: string,
+  existing: Parameters<typeof pickStaleRules>[0],
+  reportedPackages: string[],
+  now: Date,
+): Promise<number> {
+  try {
+    const seenAfter = new Date(now.getTime() - DEVICE_IN_USE_DAYS * 86_400_000);
+    const phonesInUse = await prisma.devices.count({
+      where: {
+        UserId: childUserId,
+        IsActive: true,
+        Platform: { equals: "android", mode: "insensitive" },
+        OR: [{ LastSeenAt: null }, { LastSeenAt: { gte: seenAfter } }],
+      },
+    });
+    const stale = pickStaleRules(existing, reportedPackages, {
+      phonesInUse,
+      isInternal: (pkg) => pkg.startsWith(SENTINEL_PREFIX) || pkg.toLowerCase().includes(PROTECTED_APP),
+      now,
+    });
+    if (stale.length === 0) return 0;
+    // Re-checks the settings in the DELETE itself: the guardian may have
+    // allowed or limited one of these apps since `existing` was read.
+    const { count } = await prisma.app_rules.deleteMany({
+      where: {
+        IsBlocked: false,
+        DailyLimitMinutes: null,
+        IsEmergencyAllowed: false,
+        IsWhitelisted: false,
+        OR: stale.map((r) => ({ Id: r.Id, AppCategory: r.AppCategory })),
+      },
+    });
+    return count;
+  } catch (err) {
+    console.error("[parental] falha ao limpar apps desinstalados", err instanceof Error ? err.message : err);
+    return 0;
+  }
 }
 
 /** Avisa os responsaveis de app novo no aparelho da crianca. Best-effort. */
