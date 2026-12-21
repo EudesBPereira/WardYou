@@ -42,6 +42,15 @@ const UNCOUNTED_PACKAGES = new Set<string>([
   "android",
   "com.android.systemui",
   "com.android.settings",
+  // System dialogs that are packages of their own (share with, photo picker,
+  // saved passwords, Wi-Fi sign-in). Same list in AppBlockCategories.kt.
+  "com.android.intentresolver",
+  "com.google.android.intentresolver",
+  "com.android.credentialmanager",
+  "com.android.providers.media.module",
+  "com.google.android.providers.media.module",
+  "com.android.captiveportallogin",
+  "com.google.android.captiveportallogin",
 ]);
 const LAUNCHER_NAME = /(^|\.)(launcher\d*|home|homescreen|nexuslauncher|trebuchet)$/i;
 

@@ -11,6 +11,8 @@ test("launchers, systemui, settings and WardYou nao contam como tempo de tela", 
     "com.android.systemui",
     "android",
     "com.android.settings",
+    "com.android.intentresolver",
+    "com.google.android.providers.media.module",
     "com.wardyou.app",
   ]) {
     assert.equal(isUncountedPackage(p), true, p);

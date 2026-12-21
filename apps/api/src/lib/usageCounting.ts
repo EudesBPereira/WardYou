@@ -14,7 +14,20 @@
  * (Wi-Fi etc.). Mirrors apps/mobile/src/features/parental/enforcementLogic.ts
  * `isUncountedPackage` - keep the two in sync.
  */
-const UNCOUNTED = new Set(["android", "com.android.systemui", "com.android.settings"]);
+const UNCOUNTED = new Set([
+  "android",
+  "com.android.systemui",
+  "com.android.settings",
+  // System dialogs that are packages of their own (share with, photo picker,
+  // saved passwords, Wi-Fi sign-in). Same list in AppBlockCategories.kt.
+  "com.android.intentresolver",
+  "com.google.android.intentresolver",
+  "com.android.credentialmanager",
+  "com.android.providers.media.module",
+  "com.google.android.providers.media.module",
+  "com.android.captiveportallogin",
+  "com.google.android.captiveportallogin",
+]);
 const LAUNCHER_NAME = /(^|\.)(launcher\d*|home|homescreen|nexuslauncher|trebuchet)$/i;
 
 export function isUncountedPackage(pkg: string): boolean {

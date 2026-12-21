@@ -568,6 +568,13 @@ class AppBlockAccessibilityService : AccessibilityService() {
     val pkg = AppBlockOverlay.currentPackage()
     if (pkg == null) {
       Log.i(PARENTAL_LOG, "reavaliacao: nenhum overlay na tela (motivo=$reason)")
+      // The other direction: the new rules may block what is open RIGHT NOW. A
+      // game or a video raises no window event, so "pause now" waited for the
+      // next tick (up to 20 s of extra play). Look immediately.
+      usageHandler?.let {
+        it.removeCallbacks(usageTick)
+        it.post(usageTick)
+      }
       return
     }
     val justified = try {
@@ -655,6 +662,7 @@ class AppBlockAccessibilityService : AccessibilityService() {
     val pm = applicationContext.packageManager
     val set = HashSet<String>()
     set.addAll(ALWAYS_ALLOW_PACKAGES)
+    set.addAll(AppBlockCategories.SYSTEM_DIALOG_PACKAGES)
     set.add(applicationContext.packageName)
     // EVERY installed launcher, not just the current default (see
     // PACKAGE_CACHE_TTL_MS): a Home-kick that lands on a launcher outside this

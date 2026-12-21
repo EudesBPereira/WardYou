@@ -138,10 +138,28 @@ object AppBlockCategories {
     return out
   }
 
+  /**
+   * System dialogs that open ON TOP of an app and are packages of their own:
+   * "share with", "open with", the photo picker, saved passwords, Wi-Fi sign-in.
+   * Until Android 13 the first two were part of "android"; from 14 on they are
+   * separate, so an ALLOWED app could not share a photo -- "App blocked" -- and
+   * they showed up as screen time (seen on 2026-12-21, "IntentResolver, 1 min").
+   */
+  val SYSTEM_DIALOG_PACKAGES = setOf(
+    "com.android.intentresolver",
+    "com.google.android.intentresolver",
+    "com.android.credentialmanager",
+    "com.android.providers.media.module",
+    "com.google.android.providers.media.module",
+    "com.android.captiveportallogin",
+    "com.google.android.captiveportallogin",
+  )
+
   fun uncountedPackages(context: Context): Set<String> {
     val out = HashSet<String>()
     out.add(context.packageName)
     out.addAll(keyboardPackages(context))
+    out.addAll(SYSTEM_DIALOG_PACKAGES)
     out.add("android")
     out.add("com.android.systemui")
     out.add("com.android.settings")
