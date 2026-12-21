@@ -618,12 +618,19 @@ class AppBlockModule : Module() {
     // estado "parado" -- e app parado NAO recebe FCM. Um responsavel que so abre
     // o WardYou quando algo acontece deixaria de receber SOS sem aviso.
     // `isAutoRevokeWhitelisted` = a pessoa desligou o "pausar" para este app.
+    // O sistema tambem isenta sozinho quem tem acessibilidade ligada ou e
+    // administrador do dispositivo (HibernationPolicy.ExemptServicesLiveData, igual
+    // do Android 12 ao 16), e ai a chave fica CINZA: cobrar o item seria pedir algo
+    // que a pessoa nao consegue fazer. Medido no Android 14 em 2026-12-21; isencao
+    // de bateria NAO conta.
     // Abaixo do Android 11 nao ha hibernacao por app: conta como isento.
     Function("isExemptFromHibernation") {
       val context = context() ?: return@Function true
       if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return@Function true
       try {
-        context.packageManager.isAutoRevokeWhitelisted
+        context.packageManager.isAutoRevokeWhitelisted ||
+          AppBlockLock.isAdminActive(context) ||
+          accessibilityStatus() == A11Y_RUNNING
       } catch (e: Exception) {
         true
       }
