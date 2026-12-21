@@ -741,7 +741,10 @@ class AppBlockModule : Module() {
     Function("stopSiren") {
       val context = appContext.reactContext
       AppBlockSirenPlayer.stop(context)
-      if (context != null) AppBlockSirenService.stop(context)
+      if (context != null) {
+        AppBlockSirenService.stop(context)
+        AppBlockAntifurtoService.clearTriggerNotification(context)
+      }
     }
 
     // Botao "Testar sirene": mesmo audio e mesmo STREAM_ALARM do disparo real,

@@ -18,6 +18,8 @@ import com.facebook.react.jstasks.HeadlessJsTaskConfig
  * Runs the headless JS task registered in index.js (blockRequestsTask.ts), which
  * has the session. The queue only shrinks after the server answers, so a failure
  * here (no network, start refused) loses nothing: the location task retries.
+ *
+ * Also delivers the "I'm fine" tapped on the ring notification (`ringId`).
  */
 class AppBlockRequestService : HeadlessJsTaskService() {
   override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -26,18 +28,24 @@ class AppBlockRequestService : HeadlessJsTaskService() {
   }
 
   override fun getTaskConfig(intent: Intent?): HeadlessJsTaskConfig =
-    HeadlessJsTaskConfig(TASK, Arguments.createMap(), TIMEOUT_MS, true)
+    HeadlessJsTaskConfig(
+      TASK,
+      Arguments.createMap().apply { intent?.getStringExtra(EXTRA_RING_ID)?.let { putString(EXTRA_RING_ID, it) } },
+      TIMEOUT_MS,
+      true,
+    )
 
   companion object {
     private const val TASK = "wardyou-block-requests"
+    private const val EXTRA_RING_ID = "ringId"
     private const val TIMEOUT_MS = 60_000L
     private const val LOG_TAG = "wardyou-parental"
 
-    fun start(context: Context) {
+    fun start(context: Context, answeredRingId: String? = null) {
       try {
-        context.startService(Intent(context, AppBlockRequestService::class.java))
+        context.startService(Intent(context, AppBlockRequestService::class.java).putExtra(EXTRA_RING_ID, answeredRingId))
       } catch (e: Exception) {
-        Log.w(LOG_TAG, "pedido do painel: envio imediato recusado (${e.javaClass.simpleName}) -- fica na fila")
+        Log.w(LOG_TAG, "envio imediato recusado (${e.javaClass.simpleName}); pedido do painel fica na fila")
       }
     }
   }

@@ -106,6 +106,11 @@ class AppBlockAntifurtoService : Service(), SensorEventListener {
     private const val WATCH_NOTIFICATION_ID = 4214
     private const val TRIGGER_CHANNEL_ID = "wardyou_antifurto_trigger"
     private const val TRIGGER_NOTIFICATION_ID = 4215
+
+    /** Alarm answered by the owner: "sudden movement detected" must not stay in the shade. */
+    fun clearTriggerNotification(context: Context) {
+      (context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager)?.cancel(TRIGGER_NOTIFICATION_ID)
+    }
     const val LOG_TAG = "wardyou-antifurto"
 
     // Same value as the retired JS detector (useRushDetection.ts) — see the

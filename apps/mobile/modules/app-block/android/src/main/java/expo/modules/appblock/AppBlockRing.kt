@@ -38,7 +38,8 @@ import android.util.Log
 object AppBlockRing {
   private const val LOG_TAG = "wardyou-ring"
   const val CHANNEL_ID = "wardyou_ring"
-  const val NOTIFICATION_ID = 4214
+  /** Was 4214, the id of the Guard Mode foreground notification: a ring replaced it for good. */
+  const val NOTIFICATION_ID = 4216
   const val ACTION_STOP = "com.wardyou.app.RING_STOP"
   private const val MIN_MS = 5_000L
   private const val MAX_MS = 60_000L
@@ -108,6 +109,8 @@ object AppBlockRing {
   }
 
   fun isRinging(): Boolean = AppBlockSirenPlayer.isRingMode()
+
+  fun currentRingId(): String? = info?.ringId
 
   private fun scheduleTimeout(ctx: Context, dur: Long) {
     timeout?.let { handler.removeCallbacks(it) }
@@ -201,6 +204,9 @@ object AppBlockRing {
 class AppBlockRingStopReceiver : BroadcastReceiver() {
   override fun onReceive(context: Context, intent: Intent?) {
     if (intent?.action != AppBlockRing.ACTION_STOP) return
+    val ringId = AppBlockRing.currentRingId()
     AppBlockRing.stop(context, "botao Estou bem (notificacao)")
+    // The button promises to tell whoever is calling, not only to stop the sound.
+    if (ringId != null) AppBlockRequestService.start(context, ringId)
   }
 }
