@@ -1,0 +1,47 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { encodeCategory, decodeCategory, normalizeReportedCategory, pickCategoryUpdate } from "./appCategory.js";
+
+const now = new Date("2026-12-20T12:00:00Z");
+const inOneHour = new Date(now.getTime() + 3_600_000);
+const anHourAgo = new Date(now.getTime() - 3_600_000);
+
+test("normalizeReportedCategory aceita o vocabulario e ignora o resto", () => {
+  assert.equal(normalizeReportedCategory("Games"), "Games");
+  assert.equal(normalizeReportedCategory(" video "), "Video");
+  assert.equal(normalizeReportedCategory("Other"), null);
+  assert.equal(normalizeReportedCategory("Games|until:1"), null);
+  assert.equal(normalizeReportedCategory(undefined), null);
+  assert.equal(normalizeReportedCategory(42), null);
+});
+
+test("regra em Other recebe a categoria reportada", () => {
+  assert.equal(pickCategoryUpdate("Other", "Games", now), "Games");
+});
+
+test("categoria ja definida (do responsavel ou de relatorio anterior) nao e sobrescrita", () => {
+  assert.equal(pickCategoryUpdate("Education", "Games", now), null);
+  assert.equal(pickCategoryUpdate("Social", "Games", now), null);
+});
+
+test("liberacao temporaria ativa sobrevive ao preenchimento da categoria", () => {
+  const raw = encodeCategory("Other", inOneHour);
+  const next = pickCategoryUpdate(raw, "Video", now);
+  assert.ok(next);
+  const d = decodeCategory(next!);
+  assert.equal(d.category, "Video");
+  assert.equal(d.until?.getTime(), Math.floor(inOneHour.getTime() / 1000) * 1000);
+});
+
+test("liberacao expirada nao e ressuscitada", () => {
+  const raw = encodeCategory("Other", anHourAgo);
+  assert.equal(pickCategoryUpdate(raw, "Video", now), "Video");
+});
+
+test("sem categoria reportada nada muda", () => {
+  assert.equal(pickCategoryUpdate("Other", null, now), null);
+});
+
+test("cabe no varchar(40) mesmo com a maior categoria + expiracao", () => {
+  assert.ok(encodeCategory("Accessibility", inOneHour).length <= 40);
+});

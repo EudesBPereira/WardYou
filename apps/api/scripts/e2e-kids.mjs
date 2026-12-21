@@ -318,6 +318,48 @@ if (racePend[0]) {
 const extraAfter = (await api("/api/v1/parental/my-status", { token: child.token })).json.extraMinutesToday;
 check("a recompensa creditou uma vez so (+10, nao +40)", extraAfter - extraBefore === 10, `+${extraAfter - extraBefore}`);
 
+// Tarefas recorrentes + placar (minutos ganhos, sequencia). Dias no fuso da familia
+// (America/Sao_Paulo), mesma convencao dos horarios: bit0 = seg ... bit6 = dom.
+const todayIdx = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].indexOf(
+  new Intl.DateTimeFormat("en-US", { timeZone: process.env.ELDER_TZ || "America/Sao_Paulo", weekday: "short" }).format(new Date()),
+);
+const otherIdx = (todayIdx + 3) % 7;
+const mkTask = (body) => api(`/api/v1/parental/children/${child.userId}/tasks`, { method: "POST", token: admin.token, body: { category: "Habit", rewardMinutes: 10, ...body } });
+const scoreBefore = (await api("/api/v1/parental/tasks/my", { token: child.token })).json.score;
+check("placar: hoje ja tem minutos e a sequencia conta hoje", scoreBefore?.todayMinutes >= 30 && scoreBefore.streakDays >= 1 && scoreBefore.doneToday === true, JSON.stringify(scoreBefore));
+
+const daily = await mkTask({ title: "Todo dia", isRecurring: true, recurringDays: 127 });
+check("tarefa 'todo dia' guarda isRecurring + 127", daily.status === 201 && daily.json.isRecurring === true && daily.json.recurringDays === 127, JSON.stringify(daily.json));
+const legacy = await mkTask({ title: "Legada", isRecurring: true, recurringDays: 0 });
+check("recorrente sem dias vira 127 (todo dia)", legacy.json.recurringDays === 127, String(legacy.json.recurringDays));
+const onceTask = await mkTask({ title: "Uma vez", isRecurring: false, recurringDays: 5 });
+check("nao recorrente descarta os dias (0)", onceTask.json.isRecurring === false && onceTask.json.recurringDays === 0, String(onceTask.json.recurringDays));
+const badDays = await mkTask({ title: "Dias ruins", isRecurring: true, recurringDays: 200 });
+check("recurringDays fora de 0..127 -> 400", badDays.status === 400, String(badDays.status));
+const offDay = await mkTask({ title: "Outro dia", isRecurring: true, recurringDays: 1 << otherIdx });
+const myT = (await api("/api/v1/parental/tasks/my", { token: child.token })).json.tasks;
+const dRow = myT.find((x) => x.id === daily.json.id);
+const oRow = myT.find((x) => x.id === offDay.json.id);
+check("crianca ve 'todo dia' como valida hoje", dRow?.isDueToday === true && dRow.nextDueDay === null, JSON.stringify(dRow));
+check("tarefa de outro dia: isDueToday=false e nextDueDay = o dia marcado", oRow?.isDueToday === false && oRow.nextDueDay === otherIdx, JSON.stringify({ d: oRow?.isDueToday, n: oRow?.nextDueDay, otherIdx }));
+const offTry = await api("/api/v1/parental/tasks/complete", { method: "POST", token: child.token, body: { taskId: offDay.json.id } });
+check("concluir fora do dia -> 409 TaskNotDueToday", offTry.status === 409 && offTry.json?.code === "TaskNotDueToday", `${offTry.status} ${offTry.json?.code}`);
+
+const dTry = await api("/api/v1/parental/tasks/complete", { method: "POST", token: child.token, body: { taskId: daily.json.id } });
+check("'todo dia' pode ser concluida hoje", dTry.status === 200 || dTry.status === 201, String(dTry.status));
+await api(`/api/v1/parental/tasks/completions/${dTry.json.id}/approve`, { method: "PUT", token: admin.token, body: { parentNote: "Muito bem!" } });
+const dAgain = await api("/api/v1/parental/tasks/complete", { method: "POST", token: child.token, body: { taskId: daily.json.id } });
+check("recorrente paga hoje: 2a conclusao no mesmo dia -> 409", dAgain.status === 409, String(dAgain.status));
+const scoreAfter = (await api("/api/v1/parental/tasks/my", { token: child.token })).json.score;
+check("placar sobe +10 hoje e na semana", scoreAfter.todayMinutes - scoreBefore.todayMinutes === 10 && scoreAfter.weekMinutes - scoreBefore.weekMinutes === 10, JSON.stringify(scoreAfter));
+check("sequencia nao regride (>= 1) e best >= streak", scoreAfter.streakDays >= 1 && scoreAfter.bestStreakDays >= scoreAfter.streakDays);
+const parentScore = await api(`/api/v1/parental/children/${child.userId}/tasks/score`, { token: admin.token });
+check("responsavel ve o mesmo placar da crianca", parentScore.status === 200 && parentScore.json.todayMinutes === scoreAfter.todayMinutes && parentScore.json.streakDays === scoreAfter.streakDays, JSON.stringify(parentScore.json));
+const childPeeksScore = await api(`/api/v1/parental/children/${child.userId}/tasks/score`, { token: child.token });
+check("crianca nao le o placar pela rota do responsavel (403)", childPeeksScore.status === 403, String(childPeeksScore.status));
+const hist = (await api("/api/v1/parental/tasks/my", { token: child.token })).json.completions.find((c) => c.id === dTry.json.id);
+check("recado do responsavel volta para a crianca", hist?.parentNote === "Muito bem!", String(hist?.parentNote));
+
 // Tempo extra: 4 pedidos simultaneos -> um unico pedido pendente.
 const exReqs = await par(4, () => api("/api/v1/parental/extra-time/request", {
   method: "POST", token: child.token, body: { childUserId: child.userId, requestedMinutes: 5 },

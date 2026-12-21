@@ -56,7 +56,8 @@ const taskSchema = z.object({
   category: z.string().optional(),
   rewardMinutes: z.number().int(),
   isRecurring: z.boolean().optional(),
-  recurringDays: z.number().int().optional(),
+  // Bitmask de dias (bit0 = seg ... bit6 = dom; 127 = todos), como DaysOfWeek.
+  recurringDays: z.number().int().min(0).max(127).optional(),
 });
 const updateTaskSchema = taskSchema.extend({ isActive: z.boolean() });
 const reviewSchema = z.object({ parentNote: z.string().optional() }).optional();
@@ -195,7 +196,18 @@ export async function registerParentalRoutes(app: FastifyInstance) {
   // Child self-reports its installed apps → guardian sees the real list.
   app.post("/my-apps", auth, async (req, reply) => {
     const p = z
-      .object({ apps: z.array(z.object({ packageName: z.string().min(1), label: z.string().optional() })).max(1000) })
+      .object({
+        apps: z
+          .array(
+            z.object({
+              packageName: z.string().min(1),
+              label: z.string().optional(),
+              // ApplicationInfo.category mapped on the device; normalized server-side.
+              category: z.string().max(40).optional(),
+            }),
+          )
+          .max(1000),
+      })
       .safeParse(req.body);
     if (!p.success) return reply.code(400).send({ message: "Payload de apps inválido." });
     return parental.reportInstalledApps(req.user.sub, p.data.apps);
@@ -280,6 +292,10 @@ export async function registerParentalRoutes(app: FastifyInstance) {
   );
   app.get<{ Params: Cid }>("/children/:childUserId/tasks/completions", auth, async (req) =>
     parental.getCompletionHistory(req.user.sub, req.params.childUserId),
+  );
+  // Placar (minutos ganhos hoje/semana + sequencia) visto pelo responsavel.
+  app.get<{ Params: Cid }>("/children/:childUserId/tasks/score", auth, async (req) =>
+    parental.getChildTaskScore(req.user.sub, req.params.childUserId),
   );
 
   // Tasks (child)

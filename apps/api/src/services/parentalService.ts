@@ -8,7 +8,16 @@ import { emitToUser, emitToUsers } from "../realtime.js";
 import { pushToUser, pushToUsers } from "./pushService.js";
 import { writeAudit, AUDIT_ACTION } from "./auditService.js";
 import { localParts } from "../lib/localTime.js";
+import { computeTaskScore, isTaskDueOn, nextDueDayIndex, normalizeRecurrence } from "../lib/taskRules.js";
 import { buildNewAppAlert } from "../lib/newAppAlert.js";
+import { countableRows, isUncountedPackage } from "../lib/usageCounting.js";
+import {
+  encodeCategory,
+  decodeCategory,
+  activeUntil,
+  normalizeReportedCategory,
+  pickCategoryUpdate,
+} from "../lib/appCategory.js";
 import {
   detectProtectionDrops,
   isQuietHour,
@@ -47,30 +56,11 @@ const PROTECTED_APP = "wardyou";
 // "Category|until:<epochSeconds>". Decoding happens ONLY here; clients get
 // clean `allowedUntil`/`pausedUntil` ISO fields. The timed remote pause uses a
 // synthetic app_rules row (PAUSE_SENTINEL) that is hidden from every listing.
-const UNTIL_SEP = "|until:";
 const SENTINEL_PREFIX = "__wardyou.";
 const PAUSE_SENTINEL = "__wardyou.pause";
 
-function encodeCategory(base: string | null | undefined, until: Date | null): string {
-  const clean = (base ?? "Other").split(UNTIL_SEP)[0].trim().slice(0, 20) || "Other";
-  return until ? `${clean}${UNTIL_SEP}${Math.floor(until.getTime() / 1000)}` : clean;
-}
-
-function decodeCategory(raw: string): { category: string; until: Date | null } {
-  const idx = raw.indexOf(UNTIL_SEP);
-  if (idx < 0) return { category: raw, until: null };
-  const epoch = Number(raw.slice(idx + UNTIL_SEP.length));
-  return {
-    category: raw.slice(0, idx) || "Other",
-    until: Number.isFinite(epoch) && epoch > 0 ? new Date(epoch * 1000) : null,
-  };
-}
-
-/** A decoded expiry that is still in the future, else null. */
-function activeUntil(raw: string, now = new Date()): Date | null {
-  const { until } = decodeCategory(raw);
-  return until && until > now ? until : null;
-}
+// encode/decode/activeUntil moved to lib/appCategory.ts (shared with the
+// installed-apps report, which must fill the category without losing the expiry).
 
 /**
  * Realtime + silent high-priority push so the CHILD device re-syncs its
@@ -365,7 +355,12 @@ export async function upsertPolicy(userId: string, childUserId: string, input: U
       DailyScreenTimeLimitMinutes: input.dailyScreenTimeLimitMinutes,
       IsEnabled: input.isEnabled,
       BlockAppInstall: input.blockAppInstall ?? policy.BlockAppInstall,
-      EntertainmentDailyLimitMinutes: input.entertainmentDailyLimitMinutes ?? null,
+      // undefined = caller didn't send it (the "Limite diario" stepper doesn't):
+      // KEEP the stored value. Only an explicit null clears the limit.
+      EntertainmentDailyLimitMinutes:
+        input.entertainmentDailyLimitMinutes === undefined
+          ? policy.EntertainmentDailyLimitMinutes
+          : input.entertainmentDailyLimitMinutes,
       UpdatedAt: new Date(),
     },
   });
@@ -815,10 +810,12 @@ export async function getMyStatus(userId: string) {
   const today = todayLocal();
   const now = new Date();
 
-  const [usage, extra, pending, sleep, blockedApps] = await Promise.all([
-    prisma.app_usage_summaries.aggregate({
-      _sum: { UsedMinutes: true },
+  const [usageRows, extra, pending, sleep, blockedApps] = await Promise.all([
+    // findMany + filter (not aggregate): launcher/Settings/systemui rows already
+    // stored today must stop counting -- see lib/usageCounting.ts.
+    prisma.app_usage_summaries.findMany({
       where: { ChildUserId: userId, UsageDate: today },
+      select: { AppPackageName: true, UsedMinutes: true },
     }),
     prisma.extra_time_requests.aggregate({
       _sum: { RequestedMinutes: true },
@@ -831,7 +828,7 @@ export async function getMyStatus(userId: string) {
     prisma.app_rules.count({ where: { ChildDevicePolicyId: policy.Id, IsBlocked: true } }),
   ]);
 
-  const usedMinutesToday = usage._sum.UsedMinutes ?? 0;
+  const usedMinutesToday = countableRows(usageRows).reduce((sum, r) => sum + r.UsedMinutes, 0);
   const extraMinutesToday = extra._sum.RequestedMinutes ?? 0;
   const allowance = policy.DailyScreenTimeLimitMinutes + extraMinutesToday;
 
@@ -1050,7 +1047,10 @@ export async function temporaryAllowApp(
  * (default: not allowed → firewall blocks it) without ever touching rules that
  * already exist — so the guardian's allow/time-limit choices are preserved.
  */
-export async function reportInstalledApps(userId: string, apps: { packageName: string; label?: string }[]) {
+export async function reportInstalledApps(
+  userId: string,
+  apps: { packageName: string; label?: string; category?: string }[],
+) {
   let policy = await prisma.child_device_policies.findFirst({ where: { ChildUserId: userId } });
   if (!policy) {
     try {
@@ -1061,7 +1061,7 @@ export async function reportInstalledApps(userId: string, apps: { packageName: s
   }
   const existing = await prisma.app_rules.findMany({
     where: { ChildDevicePolicyId: policy.Id },
-    select: { AppPackageName: true, UpdatedByUserId: true },
+    select: { Id: true, AppPackageName: true, AppCategory: true, UpdatedByUserId: true },
   });
   // Ja houve relatorio deste aparelho? As regras que ELE cria levam o id da
   // crianca em UpdatedByUserId; as do responsavel, o do responsavel. Sem
@@ -1069,7 +1069,29 @@ export async function reportInstalledApps(userId: string, apps: { packageName: s
   // nao e "instalou agora".
   const reportedBefore = existing.some((e) => e.UpdatedByUserId === userId);
   const known = new Set(existing.map((e) => e.AppPackageName.toLowerCase()));
+  const existingByPkg = new Map(existing.map((e) => [e.AppPackageName.toLowerCase(), e]));
   const now = new Date();
+  // Existing rules still in "Other" get the category the device now reports
+  // (rows created before 2026-12-20 all say "Other"). NEVER overwrites a
+  // category already set, and keeps a live temporary-allow expiry encoded in the
+  // same column (see lib/appCategory.ts). UpdatedAt/UpdatedByUserId are left
+  // alone on purpose: `configured` must not flip because a device filled in a
+  // category.
+  const categoryUpdates: { id: string; raw: string }[] = [];
+  for (const app of apps) {
+    const pkg = app.packageName?.trim().toLowerCase();
+    const row = pkg ? existingByPkg.get(pkg) : undefined;
+    if (!row || row.AppPackageName.startsWith(SENTINEL_PREFIX)) continue;
+    const next = pickCategoryUpdate(row.AppCategory, normalizeReportedCategory(app.category), now);
+    if (next) categoryUpdates.push({ id: row.Id, raw: next });
+  }
+  if (categoryUpdates.length > 0) {
+    await prisma.$transaction(
+      categoryUpdates.map((u) => prisma.app_rules.update({ where: { Id: u.id }, data: { AppCategory: u.raw } })),
+    );
+    // The category changes what a category schedule / entertainment limit blocks.
+    notifyChildPolicyChanged(userId);
+  }
   const toCreate: {
     Id: string;
     ChildDevicePolicyId: string;
@@ -1097,7 +1119,7 @@ export async function reportInstalledApps(userId: string, apps: { packageName: s
       DailyLimitMinutes: null,
       IsEmergencyAllowed: false,
       IsWhitelisted: false,
-      AppCategory: "Other",
+      AppCategory: normalizeReportedCategory(app.category) ?? "Other",
       UpdatedAt: now,
       UpdatedByUserId: userId,
     });
@@ -1488,15 +1510,18 @@ export async function saveUsageSummary(userId: string, input: UsageSummaryInput)
     if (!item.appPackageName?.trim()) throw new AppError("ValidationError", "O pacote do app é obrigatório.");
     if (item.usedMinutes < 0) throw new AppError("ValidationError", "O uso em minutos não pode ser negativo.");
   }
+  // Launcher/Settings/systemui/WardYou are not screen time (an older APK still
+  // reports them); never store them. See lib/usageCounting.ts.
+  const items = input.items.filter((i) => !isUncountedPackage(i.appPackageName));
 
   const usageDate = new Date(`${input.usageDate}T00:00:00Z`);
   await prisma.app_usage_summaries.deleteMany({
     where: { ChildUserId: input.childUserId, DeviceId: input.deviceId, UsageDate: usageDate },
   });
   const now = new Date();
-  if (input.items.length > 0) {
+  if (items.length > 0) {
     await prisma.app_usage_summaries.createMany({
-      data: input.items.map((item) => ({
+      data: items.map((item) => ({
         Id: randomUUID(),
         ChildUserId: input.childUserId,
         DeviceId: input.deviceId,
@@ -1514,11 +1539,13 @@ export async function saveUsageSummary(userId: string, input: UsageSummaryInput)
 export async function getUsageSummary(userId: string, childUserId: string, date?: string) {
   if (userId !== childUserId) await requireTutorChild(userId, childUserId);
   const target = date ? new Date(`${date}T00:00:00Z`) : todayLocal();
-  const items = await prisma.app_usage_summaries.findMany({
-    where: { ChildUserId: childUserId, UsageDate: target },
-    orderBy: [{ UsedMinutes: "desc" }, { AppDisplayName: "asc" }],
-    select: { AppPackageName: true, AppDisplayName: true, UsedMinutes: true },
-  });
+  const items = countableRows(
+    await prisma.app_usage_summaries.findMany({
+      where: { ChildUserId: childUserId, UsageDate: target },
+      orderBy: [{ UsedMinutes: "desc" }, { AppDisplayName: "asc" }],
+      select: { AppPackageName: true, AppDisplayName: true, UsedMinutes: true },
+    }),
+  );
   return {
     childUserId,
     usageDate: dateOnlyToString(target),
@@ -1538,10 +1565,12 @@ export async function getUsageOverview(userId: string, childUserId: string, days
   const today = todayLocal();
   const first = new Date(today.getTime() - (windowDays - 1) * 24 * 60 * 60_000);
 
-  const rows = await prisma.app_usage_summaries.findMany({
-    where: { ChildUserId: childUserId, UsageDate: { gte: first, lte: today } },
-    select: { UsageDate: true, AppPackageName: true, AppDisplayName: true, UsedMinutes: true },
-  });
+  const rows = countableRows(
+    await prisma.app_usage_summaries.findMany({
+      where: { ChildUserId: childUserId, UsageDate: { gte: first, lte: today } },
+      select: { UsageDate: true, AppPackageName: true, AppDisplayName: true, UsedMinutes: true },
+    }),
+  );
 
   const totalsByDate = new Map<string, number>();
   for (const r of rows) {
@@ -1789,6 +1818,20 @@ function mapTask(t: TaskRow) {
   };
 }
 
+/**
+ * Visao da crianca: acrescenta se a tarefa vale HOJE (dia local da familia) e,
+ * se nao vale, qual o proximo dia (0 = seg ... 6 = dom). O app so usa isto para
+ * decidir o que mostrar; quem bloqueia de verdade e submitCompletion.
+ */
+function mapTaskForChild(t: TaskRow, now: Date = new Date()) {
+  const dayBit = localParts(now).dayBit;
+  return {
+    ...mapTask(t),
+    isDueToday: isTaskDueOn(t.IsRecurring, t.RecurringDays, dayBit),
+    nextDueDay: nextDueDayIndex(t.IsRecurring, t.RecurringDays, dayBit),
+  };
+}
+
 interface CompletionRow {
   Id: string;
   ChildTaskId: string;
@@ -1856,6 +1899,7 @@ export async function createTask(userId: string, childUserId: string, input: Cre
   if (!input.title?.trim()) throw new AppError("ValidationError", "O título da tarefa é obrigatório.");
   if (input.rewardMinutes <= 0) throw new AppError("ValidationError", "A recompensa deve ser maior que zero.");
   await assertManagerOfChild(userId, childUserId);
+  const recurrence = normalizeRecurrence(input.isRecurring, input.recurringDays);
   const task = await prisma.child_tasks.create({
     data: {
       Id: randomUUID(),
@@ -1865,8 +1909,8 @@ export async function createTask(userId: string, childUserId: string, input: Cre
       Description: input.description?.trim() || null,
       Category: input.category?.trim() || "Other",
       RewardMinutes: input.rewardMinutes,
-      IsRecurring: input.isRecurring ?? false,
-      RecurringDays: input.recurringDays ?? 0,
+      IsRecurring: recurrence.isRecurring,
+      RecurringDays: recurrence.recurringDays,
       IsActive: true,
       CreatedAt: new Date(),
     },
@@ -1892,6 +1936,7 @@ export async function updateTask(userId: string, childUserId: string, taskId: st
   await assertManagerOfChild(userId, childUserId);
   const task = await prisma.child_tasks.findFirst({ where: { Id: taskId, ChildUserId: childUserId } });
   if (!task) throw new AppError("NotFound", "Tarefa não encontrada.", 404);
+  const recurrence = normalizeRecurrence(input.isRecurring, input.recurringDays);
   const updated = await prisma.child_tasks.update({
     where: { Id: taskId },
     data: {
@@ -1899,8 +1944,8 @@ export async function updateTask(userId: string, childUserId: string, taskId: st
       Description: input.description?.trim() || null,
       Category: input.category?.trim() || "Other",
       RewardMinutes: input.rewardMinutes,
-      IsRecurring: input.isRecurring ?? false,
-      RecurringDays: input.recurringDays ?? 0,
+      IsRecurring: recurrence.isRecurring,
+      RecurringDays: recurrence.recurringDays,
       IsActive: input.isActive,
       UpdatedAt: new Date(),
     },
@@ -1927,13 +1972,45 @@ export async function getMyTasks(userId: string) {
         });
   const taskMap = new Map(tasks.map((t) => [t.Id, t]));
   // Return the tasks plus the latest completion status (so the child sees what's
-  // available and what's pending/approved).
+  // available and what's pending/approved) and the score board.
+  const now = new Date();
   return {
-    tasks: tasks.map(mapTask),
+    tasks: tasks.map((t) => mapTaskForChild(t, now)),
     completions: completions
       .filter((c) => taskMap.has(c.ChildTaskId))
       .map((c) => mapCompletion(c, taskMap.get(c.ChildTaskId)!)),
+    score: await getTaskScore(userId, now),
   };
+}
+
+/**
+ * Placar da crianca: "pontos" = minutos de verdade, os mesmos que o responsavel
+ * creditou ao aprovar (extra_time_requests com Source = TaskReward). Nao ha
+ * moeda paralela nem tabela nova. Vem do credito, e nao da tarefa, para
+ * sobreviver a edicao de recompensa ou a exclusao da tarefa. Os dias sao os do
+ * fuso da familia -- ver lib/taskRules.ts.
+ */
+export async function getTaskScore(childUserId: string, now: Date = new Date()) {
+  const credits = await prisma.extra_time_requests.findMany({
+    where: {
+      ChildUserId: childUserId,
+      Source: EXTRA_SOURCE.TaskReward,
+      Status: EXTRA_STATUS.Approved,
+      RespondedAt: { not: null },
+    },
+    select: { RespondedAt: true, RequestedMinutes: true },
+    orderBy: { RespondedAt: "desc" },
+    take: 3000,
+  });
+  return computeTaskScore(
+    credits.map((c) => ({ at: c.RespondedAt as Date, minutes: c.RequestedMinutes })),
+    now,
+  );
+}
+
+export async function getChildTaskScore(userId: string, childUserId: string) {
+  await assertManagerOfChild(userId, childUserId);
+  return getTaskScore(childUserId);
 }
 
 /**
@@ -1951,10 +2028,9 @@ export async function getMyTasks(userId: string) {
  *   able to try again.
  * - Recurring task: payable once per local calendar day (the same
  *   family-local midnight `todayLocal()` uses for the daily screen-time
- *   limit, not server UTC — see its own comment for why). Explicit per
- *   `RecurringDays`-weekday gating is left to a later pass; the day-boundary
- *   gate alone already closes the duplicate-credit hole and matches how
- *   `getMyStatus` already buckets "approved today" extra time.
+ *   limit, not server UTC — see its own comment for why). Which weekdays a
+ *   recurring task is valid on (`RecurringDays`) is enforced separately, in
+ *   `submitCompletion` via `isTaskDueOn` (lib/taskRules.ts).
  */
 /**
  * Pure decision, exported for unit testing (parentalService.test.ts): given a
@@ -2000,6 +2076,10 @@ async function assertNotAlreadyCredited(
 export async function submitCompletion(userId: string, taskId: string, childNote?: string) {
   const task = await prisma.child_tasks.findFirst({ where: { Id: taskId, ChildUserId: userId, IsActive: true } });
   if (!task) throw new AppError("NotFound", "Tarefa não encontrada ou inativa.", 404);
+  // Tarefa recorrente so vale nos dias marcados (dia LOCAL da familia).
+  if (!isTaskDueOn(task.IsRecurring, task.RecurringDays, localParts().dayBit)) {
+    throw new AppError("TaskNotDueToday", "Esta tarefa não está disponível hoje.", 409);
+  }
   // "Ja ha uma pendente?" + "ja foi paga?" + criar e ler-checar-gravar sem indice
   // unico. Quatro envios simultaneos (toque duplo, rede lenta) criavam quatro
   // conclusoes pendentes, e CADA uma, aprovada, creditava a recompensa: 4 x 10 min
