@@ -15,6 +15,57 @@
 > **Todo o código acionável foi entregue** — o que resta é validação em aparelho (usuário) + ações externas
 > (Google OAuth público, LGPD, pagamentos, Play Store) — ver seções abaixo.
 
+## 🆕 2026-12-21 — bateria da criança, 2ª parte: filtro adulto, teclado, guarda de Configurações
+
+Mesmos aparelhos e contas da rodada de 2026-12-20. Commits `2f73eb1`..`22bbdf1` (branch `qa-environment`).
+
+**Recursos novos (código de agentes revisado + meu), todos commitados:**
+- **Categorias de app** (`AppBlockCategories.kt`, `lib/appCategory.ts`) + horário por categoria + **limite de
+  entretenimento** (soma de jogos/vídeo/social). Launcher e teclado não contam como uso.
+- **Tarefas recorrentes com pontuação** (`taskRules.ts`, `taskRecurrence.ts`, `TaskScoreCard`), nota do pai
+  na tarefa aprovada, botão Cancelar no "Pedir mais tempo".
+- **"Bloquear conteúdo adulto" com um botão** (tela Sites bloqueados). Lista Block List Project `porn-nl`
+  (Unlicense) = 952.250 domínios como impressões FNV-1a de 40 bits em `wardyou_adult_domains.bin` (2,86 MB,
+  gerado por `scripts/build-adult-list.mjs`), busca binária no host e nos domínios-pai + palavras no host +
+  **busca digitada** (`isAdultSearch`; "sexo"/"sex" ficam de fora de propósito). No servidor: sentinela
+  `__wardyou.adult` dentro da coluna CSV `BlockedWebsites` (`lib/websiteList.ts`) — **sem mudança de schema**.
+- **Guarda de Configurações** (`settingsGuard.ts` + espelho Kotlin): bloqueia detalhe da acessibilidade,
+  Device Admin, desinstalar e os diálogos de **forçar parada / limpar dados**.
+
+**Validado no Redmi (APK de 03:02):** lista carrega em 140ms com autoteste ok · `829pp.com` e
+`m.camylive.com` (domínio-pai) bloqueiam, `example.com`/`essex-…` passam · digitar "videos porno" bloqueia
+(`motivo=adulto-busca`), "receita de bolo de cenoura" não · teclado aparece e digita · atalhos do próprio
+WardYou (Início automático, Janelas em 2º plano) abrem a Segurança do MIUI · **forçar parada continua
+recusado mesmo na janela de confiança** (`tela=confirm acao=BLOQUEOU`, processo e acessibilidade intactos) ·
+tempo extra aprovado credita ao vivo · SOS completo (localização, bateria, ack do pai → push "Alguém viu seu
+SOS", encerrar pelo diálogo) · teste de sirene.
+
+**Bugs achados e corrigidos (verificados no aparelho):**
+1. **Teclado bloqueado como app** (`22bbdf1`): o Gboard caía no default-deny e a criança **não digitava em
+   lugar nenhum**. Teclados habilitados + o padrão viraram essenciais e deixaram de ser listados como app.
+   ⚠️ A linha antiga do Gboard em `app_rules` ainda aparece na lista do pai (limpeza pendente).
+2. **Atalhos de permissão do WardYou caíam no firewall** (`22bbdf1`): no MIUI, Informações do app,
+   Início automático e Bateria moram em `com.miui.securitycenter`, que o default-deny bloqueia. Agora
+   `openAppSettings`/`openHibernationSettings`/`openAutostartSettings` abrem uma **janela de confiança de
+   60s em memória** (`trustAppInfoShortcut`); os diálogos de forçar parada/limpar dados seguem bloqueados.
+   `Linking.openSettings()` trocado por `AppBlock.openAppSettings()` em localização, consentimentos e notificações.
+3. **Patch do expo-task-manager nunca entrava no APK** (`d397677`): no SDK 56 os módulos vêm como **AAR
+   pré-compilado** (`node_modules/<pkg>/local-maven-repo`) e editar o `.java` não muda nada. Fix:
+   `expo.autolinking.android.buildFromSource: ["expo-task-manager", "unimodules-app-loader"]` em
+   `apps/mobile/package.json` (o segundo é dependência `project(...)` do primeiro); o script de patch
+   agora falha se a entrada sumir. Verificado no dex + 1º job de presença com `registro PRESERVADO`.
+4. **UI** (`a6d666f`): barra de status clara no SOS (tela noturna), título estourando o card no aviso da
+   criança, botões do diálogo de encerrar SOS ("Manter alerta"/"Encerrar alerta").
+
+**Limites conhecidos:** o Chrome mostra só o host na barra para URL normal, então `?q=porno` dentro de uma URL
+não é visto (só texto digitado ou a busca do Google na barra) · aba anônima e navegadores dentro de apps
+não passam pelo leitor de barra — **filtro por DNS/VPN é a próxima etapa possível (decisão do fundador)**.
+
+**Ainda não validado:** jobs de presença seguintes com o app 12–15+ min em 2º plano · tudo na tela do pai
+(toggle adulto, tarefa recorrente, placar, limite de entretenimento) — o `eb2b48c0` desconectou e está com o
+APK de 02:36 · categorias/limite de entretenimento no aparelho da criança · cenários restantes do Sinal
+Alto, antifurto, alerta de app novo, limite diário esgotado, cerca com deslocamento.
+
 ## 🆕 2026-12-20 — bateria do modo criança em aparelho real (QA novo) + 3 bugs corrigidos
 
 Redmi `1166437c` = criança (`crianca@wardyou.test`), `eb2b48c0` = responsável (`responsavel@wardyou.test`),

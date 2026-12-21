@@ -362,3 +362,6 @@ ha BOM; um travessao ou acento dentro de string corrompe o parser dali em diante
 - Root `.npmrc` sets `legacy-peer-deps=true` — needed for the current dependency graph.
 - Reanimated 4 requires the `react-native-worklets/plugin` Babel plugin.
 - Don't run `expo export` while the dev server is running.
+- Expo SDK 56 ships modules as **prebuilt AARs** (`node_modules/<pkg>/local-maven-repo`): patching a
+  module's `.java` does nothing unless it is listed in `expo.autolinking.android.buildFromSource`
+  (`apps/mobile/package.json`). Our `expo-task-manager` patch depends on it -- see SUMMARY.md 2026-12-21.
