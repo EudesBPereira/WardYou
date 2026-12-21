@@ -12,6 +12,8 @@ import { canViewTripLocation, isTripLive } from "../lib/tripVisibility.js";
 import { claimOnce } from "../services/claimService.js";
 import { resolveCapturedAt } from "../services/locationService.js";
 import { fillSosWithoutPosition } from "./sos.js";
+import { clampReportSeconds, isLikelyDead, isLowBattery, nudgeStaleMs } from "../lib/tripBattery.js";
+import { localParts } from "../lib/localTime.js";
 
 const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 // LocationSourceType.Travel (legacy domain enum) — a travel-group broadcast.
@@ -46,6 +48,13 @@ const RESUME_NUDGE_THROTTLE_MS = 5 * 60_000;
 const lastResumeNudgeAt = new Map<string, number>();
 
 /**
+ * De quanto em quanto tempo cada viajante disse que envia (`nextReportSeconds`,
+ * ver lib/tripBattery.ts). Em memoria, como o teto acima: um cold start esquece,
+ * e entao vale o padrao de 2 min para cutucar e 5 min para "sem bateria".
+ */
+const reportSecondsByUser = new Map<string, number>();
+
+/**
  * Ultima vez que uma viagem foi ESCANEADA em busca de membros parados, a
  * partir do caminho de POST de localizacao. Existe por custo, nao por
  * corretude: `POST /:id/location` roda a cada ~10s POR MEMBRO, e varrer as
@@ -78,6 +87,59 @@ async function notifyTripMembers(
     }
   } catch {
     /* notifications are best-effort */
+  }
+}
+
+function firstName(full: string): string {
+  return full.trim().split(/\s+/)[0] || full;
+}
+
+async function warnLowBattery(trip: { Id: string }, userId: string, level: number, at: Date): Promise<void> {
+  if (!(await claimOnce(`trip-lowbat:${trip.Id}:${userId}`, userId, "Travel"))) return;
+  const members = await activeTripMembers(trip.Id);
+  const who = members.find((m) => m.UserId === userId);
+  const others = members.map((m) => m.UserId).filter((id) => id !== userId);
+  if (!who || others.length === 0) return;
+  await pushToUsers(others, {
+    title: "Bateria baixa no trajeto",
+    body: `${firstName(who.users.FullName)} está com ${level}% de bateria (às ${localParts(at).hhmm}). O WardYou passou a economizar para durar mais.`,
+    data: { type: "trip", travelGroupId: trip.Id },
+  });
+}
+
+/**
+ * Celular que provavelmente apagou por falta de bateria (lib/tripBattery.ts
+ * `isLikelyDead`): os companheiros recebem a ultima posicao conhecida, que e o
+ * que importa para achar a pessoa. Chamado pelo agendador a cada minuto. Uma vez
+ * por ultima posicao: se o celular voltar e apagar de novo, avisa de novo.
+ */
+export async function alertDeadBatteryTravelers(now: Date): Promise<void> {
+  const trips = await prisma.travel_groups.findMany({
+    where: { IsActive: true, StartsAt: { lte: now }, EndsAt: { gt: now } },
+    select: { Id: true },
+  });
+  for (const trip of trips) {
+    const members = (await activeTripMembers(trip.Id)).filter((m) => m.ShareLiveLocation && m.ShareBatteryStatus);
+    if (members.length === 0) continue;
+    const latest = await prisma.location_events.findMany({
+      where: { TravelGroupId: trip.Id, SourceType: LOCATION_SOURCE_TRAVEL, UserId: { in: members.map((m) => m.UserId) } },
+      orderBy: [{ UserId: "asc" }, { ReceivedAt: "desc" }],
+      distinct: ["UserId"],
+      select: { Id: true, UserId: true, BatteryLevel: true, IsCharging: true, ReceivedAt: true, CapturedAt: true },
+    });
+    for (const last of latest) {
+      if (!isLikelyDead(last, reportSecondsByUser.get(last.UserId), now.getTime())) continue;
+      if (!(await claimOnce(`trip-deadbat:${trip.Id}:${last.Id}`, last.UserId, "Travel"))) continue;
+      const all = await activeTripMembers(trip.Id);
+      const who = all.find((m) => m.UserId === last.UserId);
+      const others = all.map((m) => m.UserId).filter((id) => id !== last.UserId);
+      if (!who || others.length === 0) continue;
+      await pushToUsers(others, {
+        title: "Possível falta de bateria",
+        body: `O celular de ${firstName(who.users.FullName)} parou de enviar com ${last.BatteryLevel}% de bateria. Última posição às ${localParts(last.CapturedAt).hhmm}: toque para ver no mapa.`,
+        data: { type: "trip", travelGroupId: trip.Id },
+      });
+    }
   }
 }
 
@@ -270,7 +332,9 @@ function nudgeStaleTripMembers(
     .filter((m) => {
       if (!m.UserId || m.UserId === callerUserId || !m.ShareLiveLocation) return false;
       const loc = latestByUser.get(m.UserId);
-      if (loc && now - loc.ReceivedAt.getTime() <= RESUME_NUDGE_STALE_MS) return false;
+      // Parado, o app envia a cada 5 min de proposito: so e "parou" passado o ciclo.
+      const staleMs = Math.max(RESUME_NUDGE_STALE_MS, nudgeStaleMs(reportSecondsByUser.get(m.UserId)));
+      if (loc && now - loc.ReceivedAt.getTime() <= staleMs) return false;
       const last = lastResumeNudgeAt.get(m.UserId) ?? 0;
       if (now - last < RESUME_NUDGE_THROTTLE_MS) return false;
       lastResumeNudgeAt.set(m.UserId, now);
@@ -548,6 +612,7 @@ export async function registerTripsRoutes(app: FastifyInstance) {
         batteryLevel: z.number().int().min(0).max(100).optional(),
         isCharging: z.boolean().optional(),
         capturedAt: z.string().datetime().optional(),
+        nextReportSeconds: z.number().optional(),
       })
       .safeParse(request.body);
     if (!body.success) return reply.code(400).send({ message: "Payload de localização inválido." });
@@ -591,6 +656,16 @@ export async function registerTripsRoutes(app: FastifyInstance) {
     await fillSosWithoutPosition(userId, event.Id, event.CapturedAt).catch((err) =>
       console.error("[sos] falha ao anexar a posicao do trajeto", err),
     );
+
+    const reportSeconds = clampReportSeconds(d.nextReportSeconds);
+    if (reportSeconds) reportSecondsByUser.set(userId, reportSeconds);
+    // Bateria baixa: os companheiros sabem antes de o celular apagar. Uma vez por
+    // trajeto, e so para quem compartilha a bateria.
+    if (member.ShareBatteryStatus && isLowBattery(d.batteryLevel, d.isCharging)) {
+      void warnLowBattery(trip, userId, d.batteryLevel!, event.CapturedAt).catch((err) =>
+        console.error("[trips] aviso de bateria baixa falhou", err),
+      );
+    }
 
     // Live push to every member allowed to see this position (best-effort).
     try {

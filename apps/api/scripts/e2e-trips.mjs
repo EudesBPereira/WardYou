@@ -83,6 +83,20 @@ check("GET map (as B)", mapB.status === 200 && mapB.json.travelGroupId === tripI
 check("B can see A's position", aOnMap && aOnMap.latitude === -23.55 && aOnMap.canViewLocation === true && aOnMap.isOnline === true);
 check("battery gated by ShareBatteryStatus", aOnMap && aOnMap.batteryLevel === 80);
 
+// Economia de bateria: o app diz de quanto em quanto tempo vai enviar e manda a
+// bateria baixa; o servidor aceita os dois e o mapa mostra o nivel novo.
+const lowA = await api(`/api/v1/travels/${tripId}/location`, {
+  method: "POST", token: a.token, body: { latitude: -23.5501, longitude: -46.63, accuracyMeters: 30, batteryLevel: 12, isCharging: false, nextReportSeconds: 300 },
+});
+check("bateria baixa + nextReportSeconds aceitos", lowA.status === 201, `status=${lowA.status}`);
+const mapLow = await api(`/api/v1/travels/${tripId}/map`, { token: b.token });
+const aLow = mapLow.json?.members?.find((m) => m.userId === a.userId);
+check("mapa mostra a bateria baixa", aLow && aLow.batteryLevel === 12, String(aLow?.batteryLevel));
+const absurd = await api(`/api/v1/travels/${tripId}/location`, {
+  method: "POST", token: a.token, body: { latitude: -23.5501, longitude: -46.63, nextReportSeconds: 999999 },
+});
+check("nextReportSeconds absurdo nao quebra (limitado no servidor)", absurd.status === 201, `status=${absurd.status}`);
+
 // outsider cannot see the map
 const c = await registerAndLogin("c");
 const mapC = await api(`/api/v1/travels/${tripId}/map`, { token: c.token });

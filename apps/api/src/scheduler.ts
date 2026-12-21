@@ -2,7 +2,7 @@ import { prisma } from "./db.js";
 import { ROLE, STATUS } from "./services/familyService.js";
 import { adherenceTodayFor, getManagerUserIds } from "./services/elderService.js";
 import { claimOnce } from "./services/claimService.js";
-import { announceStartedTrips } from "./routes/trips.js";
+import { alertDeadBatteryTravelers, announceStartedTrips } from "./routes/trips.js";
 import { dueDoses, isWithinCatchUp, localMinutesBetween, type LocalMinute } from "./lib/dueTimes.js";
 import { AUDIT_ACTION } from "./services/auditService.js";
 import { pushToUser, pushToUsers } from "./services/pushService.js";
@@ -155,6 +155,11 @@ async function tick(): Promise<void> {
     await announceStartedTrips(now);
   } catch (err) {
     console.error("[trips] aviso de inicio falhou:", err instanceof Error ? err.message : err);
+  }
+  try {
+    await alertDeadBatteryTravelers(now);
+  } catch (err) {
+    console.error("[trips] aviso de bateria falhou:", err instanceof Error ? err.message : err);
   }
   // Tarefas de ciclo de vida (A2): independentes entre si e do tick acima — uma
   // falha numa nao impede as outras.
