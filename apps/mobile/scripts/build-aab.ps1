@@ -119,6 +119,10 @@ if ($Prebuild -or -not $hasPlugin) {
 }
 
 # ---- 4. Gradle ----
+# Patch local do expo-task-manager (entrega do JS das tarefas em 2o plano): ver
+# apps/mobile/patches/expo-task-manager/README.md. Idempotente; falha se a versao instalada mudou.
+& node (Join-Path $mobile "scripts\patch-expo-task-manager.js")
+if ($LASTEXITCODE -ne 0) { throw "patch do expo-task-manager nao aplicado (ver mensagem acima)" }
 Write-Host "==> bundleRelease (ABIs: $Abis)"
 $antes = if (Test-Path $aab) { (Get-Item $aab).LastWriteTimeUtc } else { [datetime]::MinValue }
 if ($LimparCxx -and (Test-Path (Join-Path $droid "app\.cxx"))) { Remove-Item -Recurse -Force (Join-Path $droid "app\.cxx") }

@@ -13,6 +13,14 @@ import {
 } from "@modules/app-block";
 import { env } from "@/lib/env";
 import { storage } from "@/lib/storage";
+import {
+  batteryPercentFromLevel,
+  describeLastOk,
+  describePostStatus,
+  fixAgeMs,
+  isPostOk,
+  shortEventId,
+} from "./presenceDeliveryRules";
 
 /**
  * Rastreamento de PRESENÇA: reporta a posição do próprio membro fora de uma
@@ -59,6 +67,9 @@ const SESSION_KEY = "wardyou_session";
 // feature — reusar a chave evita perguntar duas vezes por causa de duas
 // tarefas diferentes deste app.
 const BATTERY_OPT_ASKED_KEY = "wardyou_battery_opt_asked";
+/** Epoch ms do ultimo POST de presenca ACEITO pelo servidor. Sobrevive ao processo: e o que deixa o
+ *  log de entrada dizer "ultimo envio aceito ha N min" mesmo depois do app ser reiniciado. */
+const LAST_OK_KEY = "wardyou_presence_last_ok_at";
 
 interface StoredSession {
   accessToken: string;
@@ -148,6 +159,15 @@ interface PostCoords {
  *  distinção de postTripLocation em tripLocationTracking.native.ts. */
 async function postPresenceLocation(token: string, coords: PostCoords): Promise<number> {
   const protection = readProtection();
+  // Bateria vai junto: o heartbeat de 60 s (useHeartbeat) PARA com o app em segundo plano -- os timers
+  // do JS pausam --, entao esta e a unica leitura de bateria que chega do aparelho da crianca ate o
+  // app voltar a frente. Melhor-esforco: sem leitura, o campo simplesmente nao vai.
+  let batteryLevel: number | null = null;
+  try {
+    batteryLevel = batteryPercentFromLevel(await Battery.getBatteryLevelAsync());
+  } catch {
+    /* sem bateria nao e motivo para perder a posicao */
+  }
   try {
     const res = await fetch(`${env.apiBaseUrl}/api/v1/locations`, {
       method: "POST",
@@ -156,6 +176,7 @@ async function postPresenceLocation(token: string, coords: PostCoords): Promise<
         latitude: coords.latitude,
         longitude: coords.longitude,
         accuracyMeters: coords.accuracy,
+        ...(batteryLevel != null ? { batteryLevel } : {}),
         ...(protection ? { protection } : {}),
       }),
     });
@@ -177,33 +198,64 @@ interface LocationTaskData {
 // Registrada no carregamento do módulo para o SO poder relançá-la headless —
 // ver index.js: precisa ser importada CEDO (antes do primeiro render) pelo
 // mesmo motivo documentado lá para a tarefa de viagem.
-TaskManager.defineTask<LocationTaskData>(TASK_NAME, async ({ data, error }) => {
-  // Log sincrono ANTES de qualquer await -- mesma lição do caso de campo de
+TaskManager.defineTask<LocationTaskData>(TASK_NAME, async ({ data, error, executionInfo }) => {
+  // Log sincrono ANTES de qualquer await -- mesma licao do caso de campo de
   // 2026-09-11 (ver tripLocationTracking.native.ts): separa "o callback
-  // entrou" de "o primeiro await voltou".
-  nativeLog(LOG, "entrou (sincrono, antes de qualquer await)");
+  // entrou" de "o primeiro await voltou". Leva o eventId (8 primeiros
+  // caracteres): e o MESMO que o log nativo `taskmgr: evento <id>` imprime,
+  // entao "o nativo despachou" e "o JS recebeu" se casam linha a linha. Evento
+  // nativo SEM esta linha correspondente = o JS nao recebeu (era o defeito do
+  // registro orfao do TaskService; ver patches/expo-task-manager/README.md).
+  const startedAt = Date.now();
+  const evt = shortEventId(executionInfo?.eventId);
+  nativeLog(LOG, `entrou (sincrono, antes de qualquer await) evento=${evt}`);
+  try {
+    await runPresenceTask(evt, startedAt, data, error);
+  } catch (e) {
+    // Resultado, nao intencao: antes, uma excecao aqui sumia sem rastro e o log terminava em "entrou".
+    const motivo = e instanceof Error ? `${e.name}: ${e.message}` : String(e);
+    nativeLog(LOG, `evento=${evt} EXCECAO na tarefa: ${motivo}`);
+  } finally {
+    nativeLog(LOG, `evento=${evt} tarefa concluida em ${Date.now() - startedAt} ms`);
+  }
+});
 
+async function runPresenceTask(
+  evt: string,
+  startedAt: number,
+  data: LocationTaskData | undefined,
+  error: unknown,
+): Promise<void> {
   if (!(await isArmed())) {
-    // Rede de segurança de LGPD: a UI já devia ter parado isto ao desligar o
-    // consentimento; se por algum motivo não conseguiu, a própria tarefa se
+    // Rede de seguranca de LGPD: a UI ja devia ter parado isto ao desligar o
+    // consentimento; se por algum motivo nao conseguiu, a propria tarefa se
     // desarma aqui em vez de continuar coletando.
-    nativeLog(LOG, "desarmada (consentimento desligado) — parando");
+    nativeLog(LOG, `evento=${evt} desarmada (consentimento desligado) — parando`);
     await stopPresenceLocationTracking();
     return;
   }
   if (error) {
-    nativeLog(LOG, `tarefa invocada com erro: ${String(error)}`);
+    nativeLog(LOG, `evento=${evt} tarefa invocada com erro: ${JSON.stringify(error)}`);
     return;
   }
   const locations = data?.locations;
   const latest = locations?.[locations.length - 1];
   if (!latest) {
-    nativeLog(LOG, "tarefa invocada SEM posicao (locations vazio) — nada a enviar");
+    nativeLog(LOG, `evento=${evt} tarefa invocada SEM posicao (locations vazio) — nada a enviar`);
     return;
   }
 
+  const lastOkRaw = await storage.getItem(LAST_OK_KEY);
+  const lastOk = lastOkRaw ? Number(lastOkRaw) : null;
+  const ageMs = fixAgeMs(latest.timestamp, startedAt);
+  nativeLog(
+    LOG,
+    `evento=${evt} posicoes=${locations?.length ?? 0} idade_da_posicao=${ageMs == null ? "?" : Math.round(ageMs / 1000) + "s"} | ${describeLastOk(lastOk, startedAt)}`,
+  );
+
   let session = await readSession();
   if (!session) {
+    nativeLog(LOG, `evento=${evt} sem sessao persistida — parando o rastreamento`);
     await stopPresenceLocationTracking();
     return;
   }
@@ -216,20 +268,24 @@ TaskManager.defineTask<LocationTaskData>(TASK_NAME, async ({ data, error }) => {
 
   let status = await postPresenceLocation(session.accessToken, coords);
   if (status === 401) {
+    nativeLog(LOG, `evento=${evt} POST 401 — renovando a sessao`);
     const refreshed = await refreshSession(session);
     if (refreshed) {
       session = refreshed;
       status = await postPresenceLocation(session.accessToken, coords);
+    } else {
+      nativeLog(LOG, `evento=${evt} renovacao da sessao FALHOU`);
     }
   }
-  if (status >= 200 && status < 300) {
-    nativeLog(LOG, "POST ok");
+  if (isPostOk(status)) {
+    await storage.setItem(LAST_OK_KEY, String(Date.now())).catch(() => {});
+    nativeLog(LOG, `evento=${evt} POST ok`);
   } else {
     // Falha transiente (rede, 5xx): NAO desarma -- tenta de novo no proximo
     // tick, mesma filosofia da tarefa de viagem.
-    nativeLog(LOG, `POST recusado status=${status}`);
+    nativeLog(LOG, `evento=${evt} POST ${describePostStatus(status)}`);
   }
-});
+}
 
 /** Mesmo pedido de isenção de otimização de bateria que a tarefa de viagem
  *  faz — best-effort, no máximo uma vez por instalação (chave compartilhada,

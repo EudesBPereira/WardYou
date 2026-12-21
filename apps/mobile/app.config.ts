@@ -221,6 +221,9 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     // R8 (minify + shrinkResources) no release + regras de keep. Politica de
     // otimizacao de DEX da Play (2027-02-15). Ver plugins/withAndroidShrink.js.
     "./plugins/withAndroidShrink",
+    // Patch local do expo-task-manager (entrega do JS das tarefas em segundo plano).
+    // Ver patches/expo-task-manager/README.md e plugins/withExpoTaskManagerPatch.js.
+    "./plugins/withExpoTaskManagerPatch",
     // Info.plist do iOS na forma final (allowlist de UIBackgroundModes, ATS sem
     // arbitrary loads). Declarado ANTES dos demais de proposito: mods rodam em
     // ordem inversa, entao este ve o resultado de todos. So iOS.

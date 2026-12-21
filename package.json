@@ -10,7 +10,8 @@
     "mobile": "npm run start --workspace @wardyou/mobile",
     "mobile:web": "npm run web --workspace @wardyou/mobile",
     "mobile:android": "npm run android --workspace @wardyou/mobile",
-    "mobile:typecheck": "npm run typecheck --workspace @wardyou/mobile"
+    "mobile:typecheck": "npm run typecheck --workspace @wardyou/mobile",
+    "postinstall": "node apps/mobile/scripts/patch-expo-task-manager.js --soft || exit 0"
   },
   "engines": {
     "node": ">=20"

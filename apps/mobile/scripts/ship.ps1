@@ -37,6 +37,10 @@ $env:GRADLE_OPTS = $tls
 
 if (-not $PularBuild) {
   Write-Host "==> 1/3 Build do APK"
+  # Patch local do expo-task-manager (entrega do JS das tarefas em 2o plano). Sem ele a presenca so
+  # entrega o 1o job de cada processo. Ver apps/mobile/patches/expo-task-manager/README.md.
+  & node (Join-Path $repo "apps\mobile\scripts\patch-expo-task-manager.js")
+  if ($LASTEXITCODE -ne 0) { throw "patch do expo-task-manager nao aplicado (ver mensagem acima)" }
   # Marca do tempo ANTES de compilar -- ver a checagem de frescor mais abaixo.
   $antes = if (Test-Path $apk) { (Get-Item $apk).LastWriteTimeUtc } else { [datetime]::MinValue }
   Push-Location (Join-Path $repo "apps\mobile\android")
