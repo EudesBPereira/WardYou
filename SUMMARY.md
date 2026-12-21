@@ -57,11 +57,20 @@ SOS", encerrar pelo diálogo) · teste de sirene.
 4. **UI** (`a6d666f`): barra de status clara no SOS (tela noturna), título estourando o card no aviso da
    criança, botões do diálogo de encerrar SOS ("Manter alerta"/"Encerrar alerta").
 
+5. **Mensagens/Contatos/Gmail/Chrome caíam em "Social"** (`fea41b3`): o Android classifica SMS, contatos,
+   e-mail e navegador como `CATEGORY_SOCIAL`, então "bloquear redes sociais" e o limite de entretenimento
+   tiravam as mensagens da criança. Agora viram `Communication`/`Browser` (informativas); a API corrige o
+   "Social" já gravado. Verificado no Redmi; WhatsApp/Instagram seguem Social.
+
+**Presença em 2º plano — VALIDADA** (APK com `fea41b3`): job com processo frio logo após instalar (fila →
+JS → `POST ok`) e job **15 min depois, no mesmo processo** (`registro PRESERVADO`, `POST ok`); o mapa do
+responsável mostrou `lastSeenAt`/localização do mesmo segundo e bateria 100.
+
 **Limites conhecidos:** o Chrome mostra só o host na barra para URL normal, então `?q=porno` dentro de uma URL
 não é visto (só texto digitado ou a busca do Google na barra) · aba anônima e navegadores dentro de apps
 não passam pelo leitor de barra — **filtro por DNS/VPN é a próxima etapa possível (decisão do fundador)**.
 
-**Ainda não validado:** jobs de presença seguintes com o app 12–15+ min em 2º plano · tudo na tela do pai
+**Ainda não validado:** tudo na tela do pai
 (toggle adulto, tarefa recorrente, placar, limite de entretenimento) — o `eb2b48c0` desconectou e está com o
 APK de 02:36 · categorias/limite de entretenimento no aparelho da criança · cenários restantes do Sinal
 Alto, antifurto, alerta de app novo, limite diário esgotado, cerca com deslocamento.
