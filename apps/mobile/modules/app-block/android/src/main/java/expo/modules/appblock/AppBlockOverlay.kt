@@ -50,6 +50,28 @@ object AppBlockOverlay {
   private var current: View? = null
   private var autoDismiss: Runnable? = null
 
+  // What the panel on screen is blocking, and since when. FIXED 2026-12-20
+  // (field bug, Redmi Note 10): nothing but the 30s auto-dismiss, the "close"
+  // button or the NEXT blocked app ever removed the panel -- so a guardian's
+  // "liberar por 1h" arriving while it was up left it covering the (now
+  // allowed) app, and even the launcher after HOME. The service needs to know
+  // WHICH package the panel is for to decide whether it is still justified.
+  // @Volatile: written on the main thread (show/removeCurrent), read from the
+  // JS thread (setEnforcementState) and the accessibility event thread.
+  @Volatile private var currentPkg: String? = null
+  @Volatile private var currentIsWebsite: Boolean = false
+  @Volatile private var currentShownAt: Long = 0L
+
+  /** Package the panel on screen is blocking (null = no panel up). */
+  fun currentPackage(): String? = currentPkg
+
+  /** True when the panel on screen is there for a blocked WEBSITE, not for the
+   *  app itself -- its justification is the website list, not the app rules. */
+  fun currentIsWebsite(): Boolean = currentIsWebsite
+
+  /** Milliseconds since the panel on screen finished rendering (0 = none). */
+  fun currentAgeMs(): Long = if (currentPkg == null) 0L else System.currentTimeMillis() - currentShownAt
+
   private const val LOG_TAG = "AppBlockOverlay"
 
   /**
@@ -95,7 +117,13 @@ object AppBlockOverlay {
    *     resolve o caso medido; a verificacao aqui e rede de seguranca para
    *     outros aparelhos, nao a correcao principal.
    */
-  fun show(service: AccessibilityService, pkg: String, label: String, onShown: (() -> Unit)? = null) {
+  fun show(
+    service: AccessibilityService,
+    pkg: String,
+    label: String,
+    onShown: (() -> Unit)? = null,
+    website: Boolean = false,
+  ) {
     main.post {
       // Backstop (Home kick) runs after the add attempt regardless of outcome,
       // so enforcement never depends on the overlay rendering. Guarded so it
@@ -175,6 +203,9 @@ object AppBlockOverlay {
             if (view.width > 0 && view.height > 0) {
               Log.i(LOG_TAG, "$name mediu ${view.width}x${view.height} pkg=$pkg -- declarando sucesso (ver limite documentado acima)")
               current = view
+              currentPkg = pkg
+              currentIsWebsite = website
+              currentShownAt = System.currentTimeMillis()
               scheduleDismiss(service, 30_000L)
               // Self-diagnostic: record which window path actually rendered so
               // the setup screen (and the guardian's device via heartbeat) can
@@ -259,6 +290,17 @@ object AppBlockOverlay {
     main.post { removeCurrent(service) }
   }
 
+  /** Same as [hide], but logs WHY (result, not intent -- see CLAUDE.md) under
+   *  the `wardyou-parental` tag so the field log shows the panel coming down. */
+  fun hide(service: AccessibilityService, reason: String) {
+    val pkg = currentPkg
+    main.post {
+      val had = current != null
+      removeCurrent(service)
+      Log.i("wardyou-parental", "overlay recolhido pkg=$pkg motivo=$reason removido=$had")
+    }
+  }
+
   private fun scheduleDismiss(service: AccessibilityService, delayMs: Long) {
     autoDismiss?.let { main.removeCallbacks(it) }
     val r = Runnable { removeCurrent(service) }
@@ -277,6 +319,9 @@ object AppBlockOverlay {
       }
     }
     current = null
+    currentPkg = null
+    currentIsWebsite = false
+    currentShownAt = 0L
   }
 
   private fun build(service: AccessibilityService, pkg: String, label: String): View {

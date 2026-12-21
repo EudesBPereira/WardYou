@@ -33,6 +33,7 @@ import android.view.accessibility.AccessibilityNodeInfo
 class AppBlockAccessibilityService : AccessibilityService() {
   private var essentials: Set<String>? = null
   private var essentialsAt: Long = 0L
+  @Volatile private var launchers: Set<String> = emptySet()
   private var browsersAt: Long = 0L
 
   // Apps capable of opening a web link — i.e. installed browsers, discovered
@@ -126,6 +127,15 @@ class AppBlockAccessibilityService : AccessibilityService() {
      *  host/URL itself (personal data) — only whether a read succeeded, and
      *  whether it matched a blocked rule. */
     private const val LOG_TAG = AppBlockModule.A11Y_LOG
+
+    /** Logcat tag for the parental-sync -> enforcement chain: `adb logcat -s wardyou-parental`. */
+    const val PARENTAL_LOG = "wardyou-parental"
+
+    /** A panel younger than this is NOT dismissed by a launcher event: the
+     *  kick-out's own Home transition fires one right after the panel shows,
+     *  and the panel is meant to ride through it. A HOME the child presses
+     *  later is well past this. */
+    private const val OVERLAY_HOME_GRACE_MS = 1500L
 
     /** How long the resolved essentials/browsers sets are trusted. They used to
      *  be resolved ONCE per service lifetime: change the default launcher (or
@@ -243,6 +253,13 @@ class AppBlockAccessibilityService : AccessibilityService() {
 
     val packageName = event?.packageName?.toString() ?: return
     if (packageName == applicationContext.packageName) return
+
+    // Housekeeping for a panel that is already up -- BEFORE the enabled check
+    // and BEFORE every essentials/allow early-return below: the launcher (HOME)
+    // is an essential, so its events used to return at essentialAllow() without
+    // ever touching the panel, which is why HOME left it covering the launcher.
+    dismissStaleOverlay(packageName, event.eventType)
+
     if (!AppBlockPrefs.isEnabled(applicationContext)) return
 
     if (event.eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED) {
@@ -276,34 +293,7 @@ class AppBlockAccessibilityService : AccessibilityService() {
     // allowed app and still have specific sites blocked inside it.
     if (browserPackages().contains(packageName) && checkBlockedWebsite(packageName)) return
 
-    // Time rules re-evaluated natively on every event (device clock), so they
-    // hold with the RN app closed — the cached JS decision alone would freeze:
-    // a sleep window would never start, a temp allow would never expire, and
-    // (since 2026-09-11) a TIMED remote pause would never lift. This is now
-    // load-bearing, not just a self-heal nicety: enforcementLogic.ts stops
-    // collapsing `whitelistedPackages` to a stale snapshot for hard-block
-    // causes that are natively self-checkable (sleep window, schedule
-    // block-all window, timed pause), relying on THIS check to gate them
-    // instead — so it must cover every one of those causes, or a normally
-    // whitelisted app would be let straight through during an active one.
-    val hardBlockNow = AppBlockTimeRules.isHardBlockActive(applicationContext) ||
-      AppBlockTimeRules.isPauseActive(applicationContext)
-    val tempAllowed = AppBlockTimeRules.activeTempAllows(applicationContext)
-    val expiredTemp = AppBlockTimeRules.expiredTempAllows(applicationContext)
-
-    if (tempAllowed.contains(packageName)) return // temp grant pierces even a hard block
-
-    val whitelisted = AppBlockPrefs.whitelistedPackages(applicationContext).contains(packageName) &&
-      !expiredTemp.contains(packageName) // an expired grant is no longer a pass
-    // During sleep/schedule the whitelist collapses (only WardYou + live temp
-    // allows survive) — same rule as computeEnforcementState's hardBlock.
-    if (whitelisted && !hardBlockNow) return
-
-    val shouldBlock = hardBlockNow ||
-      AppBlockPrefs.isBlockAll(applicationContext) ||
-      AppBlockPrefs.blockedPackages(applicationContext).contains(packageName)
-
-    if (shouldBlock) {
+    if (isPackageBlockedNow(packageName)) {
       // Overlay FIRST, then Home. Order matters on MIUI/HyperOS: going Home
       // starts a window transition, and adding a window DURING that transition
       // is what throws BadTokenException / gets the overlay dismissed. Adding
@@ -316,12 +306,123 @@ class AppBlockAccessibilityService : AccessibilityService() {
     }
   }
 
+  /**
+   * The single source of truth for "is this package blocked RIGHT NOW?",
+   * shared by the event handler (to block) and by the overlay housekeeping (to
+   * decide whether a panel already on screen is still justified). Extracted
+   * 2026-12-20: the same rule used to live inline in the handler only, so
+   * nothing could ask it again when the rules changed under a visible panel.
+   *
+   * Time rules are re-evaluated natively on every call (device clock), so they
+   * hold with the RN app closed — the cached JS decision alone would freeze:
+   * a sleep window would never start, a temp allow would never expire, and
+   * (since 2026-09-11) a TIMED remote pause would never lift. This is
+   * load-bearing, not just a self-heal nicety: enforcementLogic.ts stops
+   * collapsing `whitelistedPackages` to a stale snapshot for hard-block
+   * causes that are natively self-checkable (sleep window, schedule
+   * block-all window, timed pause), relying on THIS check to gate them
+   * instead — so it must cover every one of those causes, or a normally
+   * whitelisted app would be let straight through during an active one.
+   */
+  private fun isPackageBlockedNow(packageName: String): Boolean {
+    if (essentialAllow().contains(packageName)) return false
+    val hardBlockNow = AppBlockTimeRules.isHardBlockActive(applicationContext) ||
+      AppBlockTimeRules.isPauseActive(applicationContext)
+    val tempAllowed = AppBlockTimeRules.activeTempAllows(applicationContext)
+    val expiredTemp = AppBlockTimeRules.expiredTempAllows(applicationContext)
+
+    if (tempAllowed.contains(packageName)) return false // temp grant pierces even a hard block
+
+    val whitelisted = AppBlockPrefs.whitelistedPackages(applicationContext).contains(packageName) &&
+      !expiredTemp.contains(packageName) // an expired grant is no longer a pass
+    // During sleep/schedule the whitelist collapses (only WardYou + live temp
+    // allows survive) — same rule as computeEnforcementState's hardBlock.
+    if (whitelisted && !hardBlockNow) return false
+
+    return hardBlockNow ||
+      AppBlockPrefs.isBlockAll(applicationContext) ||
+      AppBlockPrefs.blockedPackages(applicationContext).contains(packageName)
+  }
+
+  /** Is the panel currently on screen still justified by the CURRENT rules?
+   *  A panel for an app: only while that app is still blocked. A panel for a
+   *  blocked website: only while enforcement is on and there are blocked sites
+   *  (the page itself can't be re-read from here, and the browser is usually a
+   *  whitelisted app, so judging it as an app would wrongly drop the panel on
+   *  every sync). Never says "no" for a package that is still blocked. */
+  private fun overlayJustified(pkg: String): Boolean {
+    if (!AppBlockPrefs.isEnabled(applicationContext)) return false
+    if (AppBlockOverlay.currentIsWebsite()) {
+      return AppBlockPrefs.blockedWebsites(applicationContext).isNotEmpty()
+    }
+    return isPackageBlockedNow(pkg)
+  }
+
+  /**
+   * Called by AppBlockModule.setEnforcementState right after new rules are
+   * written (same process as the JS runtime, so the prefs it just wrote are
+   * visible). Recolhe the panel on screen when the rules now allow its package
+   * (guardian's "liberar por 1h", app whitelisted, enforcement turned off...)
+   * -- it used to stay up until the 30s auto-dismiss. Does nothing for a
+   * package that is STILL blocked: same predicate as the one that blocks.
+   * Safe from any thread (the removal itself is posted to the main thread).
+   */
+  fun reevaluateOverlay(reason: String) {
+    val pkg = AppBlockOverlay.currentPackage()
+    if (pkg == null) {
+      Log.i(PARENTAL_LOG, "reavaliacao: nenhum overlay na tela (motivo=$reason)")
+      return
+    }
+    val justified = try {
+      overlayJustified(pkg)
+    } catch (e: Exception) {
+      true // can't tell: leave it up, never open a hole on a hiccup
+    }
+    Log.i(PARENTAL_LOG, "reavaliacao: overlay pkg=$pkg justificado=$justified (motivo=$reason)")
+    if (!justified) AppBlockOverlay.hide(this, "regra mudou: $reason")
+  }
+
+  /**
+   * Overlay housekeeping, run on EVERY event (cheap: one volatile read when no
+   * panel is up). Brings the panel down when it is no longer justified (the
+   * rules changed and the event is the first sign of it) and when the child
+   * moved on:
+   *  - reached a launcher (HOME). Launchers are essentials, so they used to
+   *    return early and never reached any hide logic -- the panel (a focused
+   *    application overlay) kept covering the launcher until the 30s timer.
+   *  - or moved to another app that is allowed (a blocked one replaces the
+   *    panel itself through show()).
+   * Only on WINDOW_STATE_CHANGED, and not within OVERLAY_HOME_GRACE_MS of the
+   * panel finishing rendering: the kick-out's OWN Home transition fires a
+   * launcher event right after the panel appears, and the panel is meant to
+   * ride through it. Notification shade / system UI never dismiss it (they are
+   * not "the child left"), so a blocked app can't be exposed by pulling the shade.
+   */
+  private fun dismissStaleOverlay(packageName: String, eventType: Int) {
+    val shown = AppBlockOverlay.currentPackage() ?: return
+    if (!overlayJustified(shown)) {
+      AppBlockOverlay.hide(this, "nao justificado mais (evento de $packageName)")
+      return
+    }
+    if (eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
+    if (packageName == shown) return
+    if (AppBlockOverlay.currentAgeMs() < OVERLAY_HOME_GRACE_MS) return
+    val wentHome = launcherPackages().contains(packageName)
+    val movedToAllowedApp = !essentialAllow().contains(packageName) && !isPackageBlockedNow(packageName)
+    if (wentHome || movedToAllowedApp) {
+      AppBlockOverlay.hide(
+        this,
+        if (wentHome) "crianca foi para o launcher ($packageName)" else "crianca foi para app liberado ($packageName)",
+      )
+    }
+  }
+
   /** Shows the native "app blocked" overlay, then runs `onShown` (used to kick
    *  Home as a backstop after the overlay has attached). Debounced per package
    *  so event bursts from a single launch attempt don't re-animate it — but the
    *  backstop still fires each time so a debounced repeat is never left
    *  un-blocked. */
-  private fun showBlockedOverlay(blockedPkg: String, onShown: () -> Unit) {
+  private fun showBlockedOverlay(blockedPkg: String, website: Boolean = false, onShown: () -> Unit) {
     val now = System.currentTimeMillis()
     if (blockedPkg == lastBlockedLaunchPkg && now - lastBlockedLaunchAt < 5000L) {
       onShown()
@@ -340,7 +441,7 @@ class AppBlockAccessibilityService : AccessibilityService() {
         .replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
         .ifBlank { blockedPkg }
     }
-    AppBlockOverlay.show(this, blockedPkg, label, onShown)
+    AppBlockOverlay.show(this, blockedPkg, label, onShown, website)
   }
 
   /** Never-block set: the launcher, dialer, Settings, system UI + our own app.
@@ -357,10 +458,13 @@ class AppBlockAccessibilityService : AccessibilityService() {
     // PACKAGE_CACHE_TTL_MS): a Home-kick that lands on a launcher outside this
     // set loops forever. Deliberately NOT done for ACTION_DIAL: third-party
     // apps (VoIP, messengers) also register for it and would become unblockable.
-    addAllHandlers(pm, Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), set)
+    val homes = HashSet<String>()
+    addAllHandlers(pm, Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), homes)
+    resolvePackage(pm, Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME))?.let { homes.add(it) }
+    set.addAll(homes)
+    launchers = homes
     set.add("com.android.systemui")
     set.add("android")
-    resolvePackage(pm, Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME))?.let { set.add(it) }
     resolvePackage(pm, Intent(Intent.ACTION_DIAL))?.let { set.add(it) }
     resolvePackage(pm, Intent("android.intent.action.CALL_BUTTON"))?.let { set.add(it) }
     // Settings itself must never be blocked — otherwise, once firewall mode is on,
@@ -371,6 +475,14 @@ class AppBlockAccessibilityService : AccessibilityService() {
     essentials = set
     essentialsAt = nowMs
     return set
+  }
+
+  /** Installed launchers (HOME handlers) -- a subset of [essentialAllow], kept
+   *  separately so "the child pressed HOME" can be told apart from "the child
+   *  opened Settings / pulled the shade". Refreshed with the essentials cache. */
+  private fun launcherPackages(): Set<String> {
+    essentialAllow() // (re)populates `launchers` when the cache is cold/expired
+    return launchers
   }
 
   /** Adds the package of every activity able to handle `intent` to `into`. */
@@ -475,7 +587,7 @@ class AppBlockAccessibilityService : AccessibilityService() {
       Log.d(LOG_TAG, "website read=ok matched=$isBlocked pkg=$packageName")
       if (!isBlocked) return false
       Log.i(LOG_TAG, "website BLOCK pkg=$packageName")
-      showBlockedOverlay(packageName) { performGlobalAction(GLOBAL_ACTION_HOME) }
+      showBlockedOverlay(packageName, website = true) { performGlobalAction(GLOBAL_ACTION_HOME) }
       return true
     } finally {
       root.recycle()

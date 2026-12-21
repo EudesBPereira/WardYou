@@ -1,7 +1,8 @@
 import * as Notifications from "expo-notifications";
 import * as TaskManager from "expo-task-manager";
 import { resumeTripTrackingFromPush } from "@/services/location/tripLocationTracking";
-import { fullParentalSync } from "@/features/parental/enforcement";
+import { fullParentalSync, PARENTAL_LOG } from "@/features/parental/enforcement";
+import * as AppBlock from "@modules/app-block";
 import { refreshGeofencesFromServer } from "@/services/location/geofenceSync";
 import { useSession } from "@/stores/session";
 import { handleRingPush } from "@/features/ring/ringDevice";
@@ -61,12 +62,22 @@ TaskManager.defineTask(TASK_NAME, async ({ data, error }) => {
     // Guardian changed the policy/rules: re-sync enforcement NOW, even with
     // the app killed. In headless the session store starts empty — hydrate it
     // from SecureStore so apiClient has the access token.
+    // Cada saida loga o RESULTADO com a tag wardyou-parental: a tarefa terminou
+    // em ~300ms num teste de campo e nao havia como saber se sincronizou.
+    const startedAt = Date.now();
     try {
       await useSession.getState().hydrate();
       const userId = useSession.getState().session?.userId;
-      if (userId) await fullParentalSync(userId);
-    } catch {
+      if (!userId) {
+        AppBlock.nativeLog(PARENTAL_LOG, "push parental-sync: SEM sessao apos hydrate -- nada sincronizado");
+      } else {
+        AppBlock.nativeLog(PARENTAL_LOG, "push parental-sync: sessao ok, sincronizando");
+        await fullParentalSync(userId);
+        AppBlock.nativeLog(PARENTAL_LOG, `push parental-sync: fullParentalSync terminou em ${Date.now() - startedAt}ms`);
+      }
+    } catch (e) {
       /* best-effort — the 60s loop catches up next app open */
+      AppBlock.nativeLog(PARENTAL_LOG, `push parental-sync: EXCECAO ${e instanceof Error ? e.name : "erro"}`);
     }
   } else if (type === "zones-sync") {
     // A guardian changed the family's zones: re-register this device's

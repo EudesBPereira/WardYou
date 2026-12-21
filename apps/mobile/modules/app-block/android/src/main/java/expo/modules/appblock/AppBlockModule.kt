@@ -183,6 +183,27 @@ class AppBlockModule : Module() {
         state.pauseUntilMillis,
         state.blockedWebsites,
       )
+      // Result, not intent: what was ACTUALLY persisted, as the native side will
+      // read it. Native Log on purpose -- console.* vanishes in the headless
+      // push task, and this is the line that proves the sync reached the device.
+      val tempCount = try { JSONObject(state.tempAllowsJson).length() } catch (e: Exception) { -1 }
+      android.util.Log.i(
+        AppBlockAccessibilityService.PARENTAL_LOG,
+        "setEnforcementState gravado enabled=${state.enabled} blockAll=${state.blockAll} " +
+          "whitelist=${state.whitelistedPackages.size} blocked=${state.blockedPackages.size} " +
+          "tempAllows=$tempCount sites=${state.blockedWebsites.size} " +
+          "overlay=${AppBlockOverlay.currentPackage() ?: "-"}",
+      )
+      // New rules may have just liberated the package whose "blocked" panel is
+      // on screen (guardian's "liberar por 1h"): re-judge it NOW instead of
+      // leaving it up until its 30s timer. Same predicate as the blocker, so a
+      // package that is still blocked keeps its panel. No-op without a live
+      // service instance (nothing is on screen then).
+      try {
+        AppBlockAccessibilityService.instance?.reevaluateOverlay("setEnforcementState")
+      } catch (e: Exception) {
+        android.util.Log.w(AppBlockAccessibilityService.PARENTAL_LOG, "reavaliacao do overlay falhou: " + e.javaClass.simpleName)
+      }
       // The shield FGS tracks enforcement: alive while a policy is enabled,
       // gone the moment the guardian disables it. Keeps the process (and with
       // it the AccessibilityService toggle) alive under OEM task killers.

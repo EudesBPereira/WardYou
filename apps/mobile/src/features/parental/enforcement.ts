@@ -45,6 +45,20 @@ function tempAllowDeadlines(appRules: AppRuleDto[]): Record<string, number> {
   return out;
 }
 
+/** Tag do logcat para a cadeia push `parental-sync` -> sync -> nativo
+ *  (`adb logcat -s wardyou-parental`). Log NATIVO e sincrono: console.* some na
+ *  tarefa headless, que e exatamente onde essa cadeia roda sem o app aberto. */
+export const PARENTAL_LOG = "wardyou-parental";
+
+function errName(e: unknown): string {
+  if (e && typeof e === "object") {
+    const o = e as { name?: unknown; status?: unknown };
+    const name = typeof o.name === "string" ? o.name : "erro";
+    return typeof o.status === "number" ? `${name} status=${o.status}` : name;
+  }
+  return "erro";
+}
+
 function localDateString(d = new Date()): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
@@ -151,9 +165,17 @@ export async function syncEnforcement(childUserId: string, remainingMinutes: num
       // still have specific sites blocked inside it).
       blockedWebsites: policy.blockedWebsites ?? [],
     });
-  } catch {
+    // O RESULTADO (o que foi entregue ao nativo), nao a intencao de sincronizar.
+    AppBlock.nativeLog(
+      PARENTAL_LOG,
+      `syncEnforcement aplicado enabled=${state.enabled} whitelist=${state.whitelistedPackages.length} ` +
+        `tempAllows=${Object.keys(tempAllowDeadlines(appRules)).length} remaining=${remainingMinutes}`,
+    );
+  } catch (e) {
     // Best-effort — the AccessibilityService just keeps enforcing whatever it
-    // last cached until the next successful sync.
+    // last cached until the next successful sync. But NOT silent: a swallowed
+    // failure here is exactly how "o liberar nao chegou" looks like success.
+    AppBlock.nativeLog(PARENTAL_LOG, `syncEnforcement FALHOU (${errName(e)}) -- nativo segue com o estado antigo`);
   }
 }
 
@@ -192,10 +214,14 @@ export async function fullParentalSync(childUserId: string): Promise<void> {
     const status = await apiClient.get<{ hasPolicy: boolean; remainingMinutes?: number }>(
       "/api/v1/parental/my-status",
     );
-    if (!status?.hasPolicy) return;
+    if (!status?.hasPolicy) {
+      AppBlock.nativeLog(PARENTAL_LOG, "fullParentalSync: my-status sem politica -- nada aplicado");
+      return;
+    }
     await syncEnforcement(childUserId, status.remainingMinutes ?? 0);
-  } catch {
+  } catch (e) {
     /* best-effort — the 60s loop is the fallback */
+    AppBlock.nativeLog(PARENTAL_LOG, `fullParentalSync FALHOU (${errName(e)})`);
   }
 }
 
