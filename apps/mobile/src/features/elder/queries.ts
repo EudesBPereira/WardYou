@@ -140,5 +140,7 @@ export function useMarkTaken() {
     mutationFn: (input: { medicationId: string; time: string }) =>
       apiClient.post<AdherenceEntryDto[]>(`/api/v1/elder/medications/${input.medicationId}/taken`, { time: input.time }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["elder", "adherence"] }),
+    // Horario ou remedio pode ter mudado no cuidador: mostra a lista atual.
+    onError: () => qc.invalidateQueries({ queryKey: ["elder"] }),
   });
 }

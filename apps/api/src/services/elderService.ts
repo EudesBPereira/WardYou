@@ -286,6 +286,11 @@ export async function markMedicationTaken(elderUserId: string, medicationId: str
     where: { Id: medicationId, ElderUserId: elderUserId },
   });
   if (!med) throw new AppError("MedicationNotFound", "Medicação não encontrada.", 404);
+  // Cuidador mudou o horario e o celular do idoso ainda mostra o antigo: gravar
+  // aqui sumiria (nenhuma tela mostra essa dose). O app recarrega a lista.
+  if (!med.Times.split(",").some((t) => t.trim() === time)) {
+    throw new AppError("DoseTimeNotFound", "Esse horário mudou. Veja a lista atualizada.", 409);
+  }
 
   // "Idempotente por (remedio, horario, dia)" e ler-checar-gravar: dois toques no
   // "tomei" juntos gravavam duas doses (e avisavam o cuidador duas vezes). A trava
