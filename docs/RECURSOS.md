@@ -220,7 +220,7 @@ Baterias automáticas, todas passando no QA em 2026-12-21: crianças 87/87, lan�
 | Sair do trajeto | Para de compartilhar na hora | Emulador | Testado |
 | Encerrar trajeto | O organizador encerra para todos | Emulador | Testado |
 | Retomar após reiniciar | Push silencioso religa o envio de posição | Teste automático | Bateria de trajetos |
-| Economia de bateria no trajeto | Andando: GPS a cada 15 s e envio a cada 30 s. Parado há 3 min: GPS desligado, posição por Wi-Fi/rede a cada 2 min e envio a cada 5 a 6 min. Com 15% de bateria ou menos: modo economia | Aparelho real | Android 14 do responsável: GPS desligado ao parar (`dumpsys location`), entregas mantidas com Doze forçado; o Android estimou 12,3 mAh de GPS em 16 min ligado e zero no modo parado |
+| Economia de bateria no trajeto | Andando: GPS a cada 15 s e envio a cada 30 s. Parado há 3 min: GPS desligado, posição por Wi-Fi/rede a cada 2 min e envio a cada 5 a 6 min. Com 15% de bateria ou menos: modo economia | Aparelho real | Android 14 do responsável: GPS desligado ao parar (`dumpsys location`), entregas mantidas com Doze forçado; com deslocamento simulado de 300 m, voltou a "andando" em 47 s, religou o GPS e o mapa mostrou a posição nova; o Android estimou 12,3 mAh de GPS em 16 min ligado e zero no modo parado |
 | Aviso de bateria baixa | Com 15% ou menos, os companheiros recebem "Bateria baixa no trajeto", uma vez por trajeto | Teste automático | Servidor aceita o nível e o mapa mostra 12%; o push em si não foi visto num telefone |
 | Aviso de celular sem bateria | O celular parou de enviar com 10% ou menos: os companheiros recebem a última posição e o horário | Teste automático | Regra coberta por teste unitário; não foi disparado num telefone |
 
@@ -317,7 +317,6 @@ Não testado:
 - iPhone: nada foi testado; o plano é Android primeiro.
 - Tarefas, Sinal Alto e sirene repetidos nos telefones físicos com o APK final (passaram no emulador).
 - O pacote separado de compartilhar do Android 14 no celular da criança.
-- A volta de "parado" para "andando" num deslocamento real: está coberta por teste unitário, mas o celular de teste não saiu do lugar.
 - O gasto de bateria numa viagem real com dados móveis (o teste foi no Wi-Fi).
 
 Limites conhecidos:

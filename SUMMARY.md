@@ -40,7 +40,8 @@ retomada por push.
 **Medido no Xiaomi 22101320G (Android 14), Wi-Fi:** após o patch, `gps provider request = OFF` ao
 parar; com Doze forçado, um ponto a cada 2 min e envio a cada ~6 min. O batterystats estimou
 **12,3 mAh de GPS em 16 min ligado** (mais que todo o resto do app) e zero no modo parado.
-**Não medido:** a volta de parado para andando num deslocamento real e o gasto com dados móveis.
+**Volta para "andando"** (mesmo aparelho, localização de teste via `cmd location providers`, removida depois): deslocamento de 300 m às 19:49:42, `still -> moving` às 19:50:29, GPS de volta a 15 s e POST na hora; o mapa do QA mostrou a posição nova. No emulador o `geo fix` só move o provedor GPS, e o modo parado (Balanced) não o enxerga: lá a troca não aparece, limite do emulador.
+**Não medido:** o gasto com dados móveis e um deslocamento físico de verdade.
 
 Testes: app 254/254, API 228/228; e2e no QA: trajetos 21/21, modos 95/95, crianças 87/87 (a checagem
 de uso em dobro falhava às vezes por usar um admin que a corrida de rebaixamento podia tirar; corrigida).
