@@ -16,7 +16,7 @@ import {
   encodeCategory,
   decodeCategory,
   activeUntil,
-  normalizeReportedCategory,
+  categoryForReport,
   pickCategoryUpdate,
 } from "../lib/appCategory.js";
 import { DEVICE_IN_USE_DAYS, hasReportedBefore, pickStaleRules } from "../lib/installedApps.js";
@@ -1103,7 +1103,7 @@ export async function reportInstalledApps(
     const pkg = app.packageName?.trim().toLowerCase();
     const row = pkg ? existingByPkg.get(pkg) : undefined;
     if (!row || row.AppPackageName.startsWith(SENTINEL_PREFIX)) continue;
-    const next = pickCategoryUpdate(row.AppCategory, normalizeReportedCategory(app.category), now);
+    const next = pickCategoryUpdate(row.AppCategory, categoryForReport(app.packageName, app.category), now);
     if (next) categoryUpdates.push({ id: row.Id, raw: next });
   }
   if (categoryUpdates.length > 0) {
@@ -1140,7 +1140,7 @@ export async function reportInstalledApps(
       DailyLimitMinutes: null,
       IsEmergencyAllowed: false,
       IsWhitelisted: false,
-      AppCategory: normalizeReportedCategory(app.category) ?? "Other",
+      AppCategory: categoryForReport(pkg, app.category) ?? "Other",
       UpdatedAt: now,
       UpdatedByUserId: userId,
     });
@@ -1579,25 +1579,29 @@ export async function saveUsageSummary(userId: string, input: UsageSummaryInput)
   const items = input.items.filter((i) => !isUncountedPackage(i.appPackageName));
 
   const usageDate = new Date(`${input.usageDate}T00:00:00Z`);
-  await prisma.app_usage_summaries.deleteMany({
-    where: { ChildUserId: input.childUserId, DeviceId: input.deviceId, UsageDate: usageDate },
-  });
   const now = new Date();
-  if (items.length > 0) {
-    await prisma.app_usage_summaries.createMany({
-      data: items.map((item) => ({
-        Id: randomUUID(),
-        ChildUserId: input.childUserId,
-        DeviceId: input.deviceId,
-        UsageDate: usageDate,
-        AppPackageName: item.appPackageName.trim(),
-        AppDisplayName: item.appDisplayName?.trim() || item.appPackageName.trim(),
-        UsedMinutes: item.usedMinutes,
-        CreatedAt: now,
-        UpdatedAt: now,
-      })),
+  // Replace-all is delete + insert: two reports at once (push sync + open app) hit
+  // the unique index and one failed.
+  await withAdvisoryLock(`usage:${input.deviceId}:${input.usageDate}`, async (tx) => {
+    await tx.app_usage_summaries.deleteMany({
+      where: { ChildUserId: input.childUserId, DeviceId: input.deviceId, UsageDate: usageDate },
     });
-  }
+    if (items.length > 0) {
+      await tx.app_usage_summaries.createMany({
+        data: items.map((item) => ({
+          Id: randomUUID(),
+          ChildUserId: input.childUserId,
+          DeviceId: input.deviceId,
+          UsageDate: usageDate,
+          AppPackageName: item.appPackageName.trim(),
+          AppDisplayName: item.appDisplayName?.trim() || item.appPackageName.trim(),
+          UsedMinutes: item.usedMinutes,
+          CreatedAt: now,
+          UpdatedAt: now,
+        })),
+      });
+    }
+  });
 }
 
 export async function getUsageSummary(userId: string, childUserId: string, date?: string) {

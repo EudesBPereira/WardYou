@@ -44,6 +44,69 @@ export function normalizeReportedCategory(raw: unknown): string | null {
 }
 
 /**
+ * Popular apps whose own manifest declares no category, so Android says "Other":
+ * on the Redmi (2026-12-21) TikTok, Netflix and Mi Video did, and a "block social"
+ * schedule or the entertainment limit skipped exactly those. Only fills the gap;
+ * never overrides what the device reported.
+ */
+const KNOWN_APPS: Record<"Social" | "Video" | "Games", string[]> = {
+  Social: [
+    "com.zhiliaoapp.musically", // TikTok
+    "com.ss.android.ugc.trill", // TikTok (Asia)
+    "com.zhiliaoapp.musically.go", // TikTok Lite
+    "com.kwai.video",
+    "com.instagram.android",
+    "com.instagram.lite",
+    "com.instagram.barcelona", // Threads
+    "com.facebook.katana",
+    "com.facebook.lite",
+    "com.snapchat.android",
+    "com.twitter.android",
+    "com.pinterest",
+    "com.reddit.frontpage",
+    "com.discord",
+    "com.tumblr",
+    "com.bereal.ft",
+    "com.linkedin.android",
+    "com.whatsapp",
+    "org.telegram.messenger",
+  ],
+  Video: [
+    "com.google.android.youtube",
+    "com.google.android.apps.youtube.kids",
+    "com.netflix.mediaclient",
+    "com.disney.disneyplus",
+    "com.amazon.avod.thirdpartyclient", // Prime Video
+    "com.globo.globotv", // Globoplay
+    "com.wbd.stream", // Max
+    "tv.twitch.android.app",
+    "com.crunchyroll.crunchyroid",
+    "tv.pluto.android",
+    "com.miui.videoplayer", // Mi Video
+  ],
+  Games: [
+    "com.roblox.client",
+    "com.mojang.minecraftpe",
+    "com.dts.freefireth",
+    "com.dts.freefiremax",
+    "com.supercell.brawlstars",
+    "com.supercell.clashroyale",
+    "com.supercell.clashofclans",
+    "com.kiloo.subwaysurf",
+    "com.king.candycrushsaga",
+    "com.innersloth.spacemafia", // Among Us
+  ],
+};
+const KNOWN_BY_PACKAGE = new Map(
+  Object.entries(KNOWN_APPS).flatMap(([category, pkgs]) => pkgs.map((p) => [p, category] as const)),
+);
+
+/** The device's category or, when Android has none, ours for a well-known app. */
+export function categoryForReport(packageName: string, reported: unknown): string | null {
+  return normalizeReportedCategory(reported) ?? KNOWN_BY_PACKAGE.get(packageName.trim().toLowerCase()) ?? null;
+}
+
+/**
  * What to write in AppCategory when the child's device reports `reported` for a
  * rule whose stored value is `currentRaw`; null = leave the row alone.
  *

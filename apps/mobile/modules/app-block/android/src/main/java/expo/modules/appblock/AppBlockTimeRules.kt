@@ -132,22 +132,6 @@ object AppBlockTimeRules {
     }
   }
 
-  /** Expired temporary allows — must stop being treated as whitelisted. */
-  fun expiredTempAllows(context: Context, nowMillis: Long = System.currentTimeMillis()): Set<String> {
-    return try {
-      val obj = JSONObject(AppBlockPrefs.tempAllows(context))
-      val out = HashSet<String>()
-      val keys = obj.keys()
-      while (keys.hasNext()) {
-        val pkg = keys.next()
-        if (obj.optLong(pkg, 0L) <= nowMillis) out.add(pkg)
-      }
-      out
-    } catch (e: Exception) {
-      emptySet()
-    }
-  }
-
   /** Calendar.DAY_OF_WEEK (1=Sun..7=Sat) → Monday-indexed bit (bit0=Mon). */
   private fun dayBit(calendarDay: Int): Int {
     val mondayIndexed = (calendarDay + 5) % 7 // Sun(1)->6, Mon(2)->0, ... Sat(7)->5

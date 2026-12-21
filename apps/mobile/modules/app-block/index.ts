@@ -16,6 +16,7 @@ export interface EnforcementState {
   blockAdultContent?: boolean;
   categoryWindowsJson?: string;
   packageCategoriesJson?: string;
+  usageLimitsJson?: string;
 }
 
 export interface UsageItem {
@@ -75,6 +76,10 @@ export function openUsageAccessSettings(): void {
 
 export function getUsageToday(): UsageItem[] {
   return [];
+}
+
+export function getUsageOnDay(_daysAgo: number): UsageItem[] | null {
+  return null;
 }
 
 export function getInstalledApps(): InstalledApp[] {

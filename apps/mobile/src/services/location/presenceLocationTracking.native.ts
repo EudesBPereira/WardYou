@@ -12,6 +12,7 @@ import {
   type AccessibilityStatus,
 } from "@modules/app-block";
 import { env } from "@/lib/env";
+import { backgroundParentalSync } from "@/features/parental/enforcement";
 import { storage } from "@/lib/storage";
 import {
   batteryPercentFromLevel,
@@ -153,6 +154,9 @@ interface PostCoords {
   latitude: number;
   longitude: number;
   accuracy?: number;
+  /** Quando o aparelho mediu. Sem sinal de GPS o Android entrega leitura antiga
+   *  (18 min, medido em 2026-12-21), que chegava a familia como "agora". */
+  capturedAt?: string;
 }
 
 /** `0` = a requisição nem teve resposta (rede indisponível) — mesma
@@ -176,6 +180,7 @@ async function postPresenceLocation(token: string, coords: PostCoords): Promise<
         latitude: coords.latitude,
         longitude: coords.longitude,
         accuracyMeters: coords.accuracy,
+        ...(coords.capturedAt ? { capturedAt: coords.capturedAt } : {}),
         ...(batteryLevel != null ? { batteryLevel } : {}),
         ...(protection ? { protection } : {}),
       }),
@@ -264,6 +269,7 @@ async function runPresenceTask(
     latitude: latest.coords.latitude,
     longitude: latest.coords.longitude,
     accuracy: latest.coords.accuracy ?? undefined,
+    ...(latest.timestamp ? { capturedAt: new Date(latest.timestamp).toISOString() } : {}),
   };
 
   let status = await postPresenceLocation(session.accessToken, coords);
@@ -280,6 +286,7 @@ async function runPresenceTask(
   if (isPostOk(status)) {
     await storage.setItem(LAST_OK_KEY, String(Date.now())).catch(() => {});
     nativeLog(LOG, `evento=${evt} POST ok`);
+    await backgroundParentalSync();
   } else {
     // Falha transiente (rede, 5xx): NAO desarma -- tenta de novo no proximo
     // tick, mesma filosofia da tarefa de viagem.

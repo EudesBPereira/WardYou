@@ -130,6 +130,7 @@ object AppBlockOverlay {
     onShown: (() -> Unit)? = null,
     website: Boolean = false,
     guard: Boolean = false,
+    outOfTime: String? = null,
   ) {
     main.post {
       // Backstop (Home kick) runs after the add attempt regardless of outcome,
@@ -186,7 +187,7 @@ object AppBlockOverlay {
           // resource on an odd OEM/locale, etc.) used to escape this main-thread
           // Runnable and crash the process; now it just falls through to the
           // next window type / the Home-kick backstop.
-          val view = build(service, pkg, label, guard)
+          val view = build(service, pkg, label, guard, website, outOfTime)
           val lp = WindowManager.LayoutParams(
             WindowManager.LayoutParams.MATCH_PARENT,
             WindowManager.LayoutParams.MATCH_PARENT,
@@ -337,7 +338,14 @@ object AppBlockOverlay {
     currentShownAt = 0L
   }
 
-  private fun build(service: AccessibilityService, pkg: String, label: String, guard: Boolean = false): View {
+  private fun build(
+    service: AccessibilityService,
+    pkg: String,
+    label: String,
+    guard: Boolean,
+    website: Boolean,
+    outOfTime: String?,
+  ): View {
     val ctx: Context = service
     val d = ctx.resources.displayMetrics.density
     fun dp(v: Int) = (v * d).toInt()
@@ -379,7 +387,12 @@ object AppBlockOverlay {
     card.addView(badge)
 
     card.addView(TextView(ctx).apply {
-      text = ctx.getString(if (guard) R.string.app_block_guard_title else R.string.app_block_overlay_title)
+      text = ctx.getString(when {
+        guard -> R.string.app_block_guard_title
+        website -> R.string.app_block_site_title
+        outOfTime != null -> R.string.app_block_time_title
+        else -> R.string.app_block_overlay_title
+      })
       textSize = 24f
       setTextColor(INK)
       typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
@@ -388,7 +401,14 @@ object AppBlockOverlay {
     })
 
     card.addView(TextView(ctx).apply {
-      text = if (guard) ctx.getString(R.string.app_block_guard_body) else ctx.getString(R.string.app_block_overlay_body, label)
+      text = when {
+        guard -> ctx.getString(R.string.app_block_guard_body)
+        website -> ctx.getString(R.string.app_block_site_body)
+        outOfTime == "app" -> ctx.getString(R.string.app_block_time_body_app, label)
+        outOfTime == "ent" -> ctx.getString(R.string.app_block_time_body_ent)
+        outOfTime != null -> ctx.getString(R.string.app_block_time_body_day)
+        else -> ctx.getString(R.string.app_block_overlay_body, label)
+      }
       textSize = 15f
       setTextColor(INK_MUTED)
       gravity = Gravity.CENTER
@@ -483,12 +503,15 @@ object AppBlockOverlay {
       chipsRow.addView(chip)
     }
 
-    // The guard panel has nothing to "ask for": the child is told this setting
-    // belongs to the guardians, full stop.
-    if (!guard) {
+    // Only offer what would actually open it. The guard panel and a blocked
+    // website have nothing to "ask for" (allowing the browser does not allow the
+    // site), and extra time only lifts the daily / entertainment limits.
+    if (!guard && !website) {
       card.addView(askAccess)
-      card.addView(askTime)
-      card.addView(chipsRow)
+      if (outOfTime == "day" || outOfTime == "ent") {
+        card.addView(askTime)
+        card.addView(chipsRow)
+      }
     }
 
     val close = TextView(ctx).apply {

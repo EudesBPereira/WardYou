@@ -6,6 +6,12 @@
   <string name="app_block_shield_body">This device is protected by your family.</string>
   <string name="app_block_overlay_title">App blocked</string>
   <string name="app_block_overlay_body">%1$s isn\'t allowed right now. You can ask your guardians.</string>
+  <string name="app_block_time_title">Time\'s up for today</string>
+  <string name="app_block_time_body_day">Your screen time for today is over. You can ask your guardians for more.</string>
+  <string name="app_block_time_body_ent">Your time for games, videos and social media is over for today. You can ask your guardians for more.</string>
+  <string name="app_block_time_body_app">Your %1$s time for today is over. You can ask your guardians.</string>
+  <string name="app_block_site_title">Website blocked</string>
+  <string name="app_block_site_body">Your guardians blocked this website. If you need it, talk to them.</string>
   <string name="app_block_overlay_ask_access">Ask to unlock</string>
   <string name="app_block_overlay_ask_time">Ask for more time</string>
   <string name="app_block_overlay_sent">Request sent! ✓</string>

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { encodeCategory, decodeCategory, normalizeReportedCategory, pickCategoryUpdate } from "./appCategory.js";
+import { encodeCategory, decodeCategory, categoryForReport, normalizeReportedCategory, pickCategoryUpdate } from "./appCategory.js";
 
 const now = new Date("2026-12-20T12:00:00Z");
 const inOneHour = new Date(now.getTime() + 3_600_000);
@@ -56,4 +56,13 @@ test("Mensagens/Contatos/Chrome reportados como Social sao corrigidos pelo APK n
   assert.equal(pickCategoryUpdate("Productivity", "Browser", now), null);
   const raw = encodeCategory("Social", inOneHour);
   assert.equal(decodeCategory(pickCategoryUpdate(raw, "Communication", now)!).until?.getTime(), Math.floor(inOneHour.getTime() / 1000) * 1000);
+});
+
+test("TikTok/Netflix sem categoria no Android entram em Social/Video", () => {
+  assert.equal(categoryForReport("com.zhiliaoapp.musically", "Other"), "Social");
+  assert.equal(categoryForReport("com.netflix.mediaclient", undefined), "Video");
+  assert.equal(categoryForReport("com.Roblox.client", "Other"), "Games");
+  // o que o aparelho informou vence a tabela; app desconhecido continua sem categoria
+  assert.equal(categoryForReport("com.whatsapp", "Communication"), "Communication");
+  assert.equal(categoryForReport("com.miui.calculator", "Other"), null);
 });

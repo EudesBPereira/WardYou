@@ -1,16 +1,20 @@
 import { Platform } from "react-native";
 import { apiClient } from "@/services/api/client";
 import { storage } from "@/lib/storage";
+import { useSession } from "@/stores/session";
 import * as AppBlock from "@modules/app-block";
 import { isDisclosureAccepted } from "@/features/disclosure/disclosureStore";
 import type { PolicyDto, AppRuleDto, SleepDto, BlockDto } from "./queries";
 import {
   computeEnforcementState,
+  nativeAllowList,
   pauseDeadlineMillis,
   categoryBlockWindows,
   packageCategoriesFor,
   countableUsage,
+  usageLimitsFor,
   WARDYOU_PACKAGE,
+  type TimeBudget,
 } from "./enforcementLogic";
 
 export {
@@ -65,6 +69,11 @@ function tempAllowDeadlines(appRules: AppRuleDto[]): Record<string, number> {
  *  tarefa headless, que e exatamente onde essa cadeia roda sem o app aberto. */
 export const PARENTAL_LOG = "wardyou-parental";
 
+/** Last local day whose final usage was already sent. */
+const USAGE_CLOSED_DAY_KEY = "wardyou_usage_closed_day";
+/** "0" when this account is not a supervised child: spares adults the background call. */
+const HAS_POLICY_KEY = "wardyou_has_child_policy";
+
 function errName(e: unknown): string {
   if (e && typeof e === "object") {
     const o = e as { name?: unknown; status?: unknown };
@@ -96,24 +105,32 @@ export async function reportUsage(childUserId: string): Promise<void> {
     if (!deviceId) return; // no registered device yet → nothing to attribute usage to
     // countableUsage: launcher/Settings/systemui/WardYou are not screen time
     // (native already skips them; this covers an older APK).
-    const items = countableUsage(AppBlock.getUsageToday())
-      .filter((i) => i.packageName !== WARDYOU_PACKAGE && i.minutes > 0)
-      .map((i) => ({
-        appPackageName: i.packageName,
-        usedMinutes: i.minutes,
-        // Native now resolves this the same way the installed-apps collector
-        // does (see AppBlockModule.resolveLabel) — without it the server
-        // falls back to the raw package name and bakes it into
-        // app_usage_summaries.AppDisplayName forever (see saveUsageSummary).
-        appDisplayName: i.label || i.packageName,
-      }));
-    if (items.length === 0) return;
-    await apiClient.post("/api/v1/parental/usage-summary", {
-      childUserId,
-      deviceId,
-      usageDate: localDateString(),
-      items,
-    });
+    const send = async (usageDate: string, usage: AppBlock.UsageItem[]) => {
+      const items = countableUsage(usage)
+        .filter((i) => i.packageName !== WARDYOU_PACKAGE && i.minutes > 0)
+        .map((i) => ({
+          appPackageName: i.packageName,
+          usedMinutes: i.minutes,
+          // Native now resolves this the same way the installed-apps collector
+          // does (see AppBlockModule.resolveLabel) — without it the server
+          // falls back to the raw package name and bakes it into
+          // app_usage_summaries.AppDisplayName forever (see saveUsageSummary).
+          appDisplayName: i.label || i.packageName,
+        }));
+      if (items.length > 0) {
+        await apiClient.post("/api/v1/parental/usage-summary", { childUserId, deviceId, usageDate, items });
+      }
+    };
+    await send(localDateString(), AppBlock.getUsageToday());
+    // Close yesterday once: whatever was used after its last report never got here.
+    const yesterday = localDateString(new Date(Date.now() - 24 * 60 * 60_000));
+    if ((await storage.getItem(USAGE_CLOSED_DAY_KEY)) !== yesterday) {
+      const usage = AppBlock.getUsageOnDay(1);
+      if (usage) {
+        await send(yesterday, usage);
+        await storage.setItem(USAGE_CLOSED_DAY_KEY, yesterday);
+      }
+    }
   } catch {
     /* best-effort */
   }
@@ -134,7 +151,7 @@ export function openUsageAccessSettings(): void {
  * AccessibilityService's cache. Android-only; a safe no-op elsewhere. Meant to
  * be called from the same ~60s loop as the existing heartbeat (see ChildHome).
  */
-export async function syncEnforcement(childUserId: string, remainingMinutes: number): Promise<void> {
+export async function syncEnforcement(childUserId: string, budget: TimeBudget): Promise<void> {
   if (Platform.OS !== "android") return;
   try {
     const [policy, appRules, sleepSchedule, blockSchedules] = await Promise.all([
@@ -143,9 +160,6 @@ export async function syncEnforcement(childUserId: string, remainingMinutes: num
       apiClient.get<SleepDto>(`/api/v1/parental/children/${childUserId}/sleep-schedule`),
       apiClient.get<BlockDto[]>(`/api/v1/parental/children/${childUserId}/block-schedules`),
     ]);
-    // Per-app usage today, so per-app time budgets enforce.
-    const usageByPackage: Record<string, number> = {};
-    for (const u of countableUsage(AppBlock.getUsageToday())) usageByPackage[u.packageName] = u.minutes;
     // Firewall / default-deny is the child model: block everything except what
     // the guardian allowed.
     const state = computeEnforcementState({
@@ -153,9 +167,7 @@ export async function syncEnforcement(childUserId: string, remainingMinutes: num
       appRules,
       sleepSchedule,
       blockSchedules,
-      remainingMinutes,
       firewall: true,
-      usageByPackage,
     });
     // The decision above is a SNAPSHOT. On a child's phone the app is normally
     // closed, so nothing recomputes it — a sleep window would never start and a
@@ -177,7 +189,7 @@ export async function syncEnforcement(childUserId: string, remainingMinutes: num
       // The windowBlocked apps go back in: native subtracts them by the device
       // clock while a category schedule is active (and ONLY then), so the
       // window starts and ends with the app closed.
-      whitelistedPackages: [...state.whitelistedPackages, ...state.windowBlockedPackages],
+      whitelistedPackages: nativeAllowList(state, policy, appRules),
       categoryWindowsJson: JSON.stringify(categoryBlockWindows(blockSchedules)),
       packageCategoriesJson: JSON.stringify(packageCategoriesFor(appRules)),
       hardBlockWindowsJson: JSON.stringify(hardBlockWindows(sleepSchedule, blockSchedules)),
@@ -190,13 +202,15 @@ export async function syncEnforcement(childUserId: string, remainingMinutes: num
       // still have specific sites blocked inside it).
       blockedWebsites: policy.blockedWebsites ?? [],
       blockAdultContent: policy.blockAdultContent ?? false,
+      usageLimitsJson: JSON.stringify(usageLimitsFor(policy, appRules, budget, localDateString())),
     });
+    await storage.setItem(HAS_POLICY_KEY, "1");
     // O RESULTADO (o que foi entregue ao nativo), nao a intencao de sincronizar.
     AppBlock.nativeLog(
       PARENTAL_LOG,
       `syncEnforcement aplicado enabled=${state.enabled} whitelist=${state.whitelistedPackages.length} ` +
         `janelaCategoria=${state.windowBlockedPackages.length} ` +
-        `tempAllows=${Object.keys(tempAllowDeadlines(appRules)).length} remaining=${remainingMinutes}`,
+        `tempAllows=${Object.keys(tempAllowDeadlines(appRules)).length} remaining=${budget.remainingMinutes ?? "?"}`,
     );
   } catch (e) {
     // Best-effort — the AccessibilityService just keeps enforcing whatever it
@@ -244,17 +258,33 @@ export async function fullParentalSync(childUserId: string): Promise<void> {
   if (Platform.OS !== "android") return;
   try {
     await reportUsage(childUserId);
-    const status = await apiClient.get<{ hasPolicy: boolean; remainingMinutes?: number }>(
-      "/api/v1/parental/my-status",
-    );
+    const status = await apiClient.get<{ hasPolicy: boolean } & TimeBudget>("/api/v1/parental/my-status");
+    await storage.setItem(HAS_POLICY_KEY, status?.hasPolicy ? "1" : "0");
     if (!status?.hasPolicy) {
       AppBlock.nativeLog(PARENTAL_LOG, "fullParentalSync: my-status sem politica -- nada aplicado");
       return;
     }
-    await syncEnforcement(childUserId, status.remainingMinutes ?? 0);
+    await syncEnforcement(childUserId, status);
   } catch (e) {
     /* best-effort — the 60s loop is the fallback */
     AppBlock.nativeLog(PARENTAL_LOG, `fullParentalSync FALHOU (${errName(e)})`);
+  }
+}
+
+/**
+ * Same as above from the ~12 min location task, which runs with the app closed.
+ * JS timers stop when the child leaves WardYou, so without this the guardian's
+ * usage chart only moved when the app was reopened or a push arrived.
+ */
+export async function backgroundParentalSync(): Promise<void> {
+  if (Platform.OS !== "android") return;
+  try {
+    if ((await storage.getItem(HAS_POLICY_KEY)) === "0") return;
+    await useSession.getState().hydrate();
+    const userId = useSession.getState().session?.userId;
+    if (userId) await fullParentalSync(userId);
+  } catch (e) {
+    AppBlock.nativeLog(PARENTAL_LOG, `backgroundParentalSync FALHOU (${errName(e)})`);
   }
 }
 

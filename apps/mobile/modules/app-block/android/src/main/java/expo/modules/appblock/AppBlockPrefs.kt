@@ -36,9 +36,11 @@ object AppBlockPrefs {
     categoryWindowsJson: String = "[]",
     packageCategoriesJson: String = "{}",
     blockAdultContent: Boolean = false,
+    usageLimitsJson: String = "{}",
   ) {
     prefs(context).edit()
       .putBoolean(KEY_BLOCK_ADULT, blockAdultContent)
+      .putString(KEY_USAGE_LIMITS, usageLimitsJson)
       .putString(KEY_CATEGORY_WINDOWS, categoryWindowsJson)
       .putString(KEY_PACKAGE_CATEGORIES, packageCategoriesJson)
       .putBoolean(KEY_ENABLED, enabled)
@@ -110,6 +112,12 @@ object AppBlockPrefs {
    *  AppBlockAccessibilityService.checkBlockedWebsite / AppBlockWebsiteRules). */
   fun blockedWebsites(context: Context): Set<String> =
     toSet(prefs(context).getString(KEY_BLOCKED_WEBSITES, null))
+
+  private const val KEY_USAGE_LIMITS = "usage_limits"
+
+  /** Screen-time limits, compared natively with today's usage (AppBlockUsage). */
+  fun usageLimits(context: Context): String =
+    prefs(context).getString(KEY_USAGE_LIMITS, null) ?: "{}"
 
   /** "Bloquear conteudo adulto" switch (see AppBlockAdultFilter). */
   fun isBlockAdult(context: Context): Boolean = prefs(context).getBoolean(KEY_BLOCK_ADULT, false)

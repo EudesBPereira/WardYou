@@ -13,7 +13,8 @@ export interface EnforcementDecision {
   blockAll: boolean;
   blockedPackages: string[];
   /** Apps usable RIGHT NOW (firewall: the whole allow-list; minus anything a
-   *  category schedule / entertainment limit / per-app budget took away). */
+   *  category schedule took away). Screen-time limits are NOT applied here: see
+   *  `usageLimitsFor`. */
   whitelistedPackages: string[];
   /** Subset of the guardian's allow-list that is out of `whitelistedPackages`
    *  ONLY because a category schedule ("bloquear jogos 18h-21h") is active at
@@ -84,13 +85,39 @@ export interface EnforcementInput {
   appRules: AppRuleDto[];
   sleepSchedule: SleepDto | null;
   blockSchedules: BlockDto[];
-  remainingMinutes: number;
   /** Firewall / default-deny (the child model): block everything except the
    *  apps the guardian allowed (`isWhitelisted`). Default true for children. */
   firewall?: boolean;
-  /** Per-package foreground minutes today, for enforcing per-app time budgets
-   *  (`dailyLimitMinutes`): an allowed app over its budget stops being allowed. */
-  usageByPackage?: Record<string, number>;
+}
+
+/** What `/parental/my-status` says about today's time. */
+export interface TimeBudget {
+  remainingMinutes?: number;
+  extraMinutesToday?: number;
+}
+
+/**
+ * Screen-time limits handed to the native service, which compares them with
+ * today's usage every ~20 s (AppBlockUsage.kt). This used to be decided here, in
+ * the snapshot; but JS only runs while WardYou is on screen, so a child inside
+ * YouTube was never cut off (measured on the Redmi, 2026-12-21).
+ *  - `total` (limit + extra granted) holds only on `day`; after midnight native
+ *    falls back to `base`, without waiting for a sync;
+ *  - `exhausted`: the server says today is over (it also sums other phones).
+ */
+export function usageLimitsFor(policy: PolicyDto | null, appRules: AppRuleDto[], budget: TimeBudget, day: string) {
+  if (!policy?.isEnabled) return {};
+  const base = policy.dailyScreenTimeLimitMinutes;
+  const apps: Record<string, number> = {};
+  for (const r of appRules) if (r.dailyLimitMinutes != null) apps[r.appPackageName] = r.dailyLimitMinutes;
+  return {
+    day,
+    base,
+    total: base + (budget.extraMinutesToday ?? 0),
+    exhausted: budget.remainingMinutes != null && budget.remainingMinutes <= 0,
+    apps,
+    ...(policy.entertainmentDailyLimitMinutes != null ? { ent: policy.entertainmentDailyLimitMinutes } : {}),
+  };
 }
 
 function minutesOf(hhmm: string): number {
@@ -143,11 +170,7 @@ export function isWithinWindow(now: Date, startTime: string, endTime: string, da
  *    the allow-list while it is active, in firewall mode too. A TEMPORARY allow
  *    ("liberar por N horas") still pierces it - same as it already pierces a
  *    hard block: the guardian explicitly handed that app out.
- *  - `entertainmentDailyLimitMinutes`: today's foreground time summed over the
- *    rules in ENTERTAINMENT_CATEGORIES (Games, Video, Social). At/over the limit
- *    those apps leave the allow-list until the day rolls over (same mechanism
- *    and same staleness as a per-app budget: re-evaluated at each sync, usage
- *    comes from UsageStats). Temp allows pierce it too.
+ *  - Daily / per-app / entertainment limits are not decided here (`usageLimitsFor`).
  */
 /**
  * Epoch ms at which a REMOTE, TIMED pause ("pause for 30 min") should stop
@@ -174,25 +197,28 @@ export function pauseDeadlineMillis(policy: PolicyDto | null): number | null {
   return Number.isFinite(at) ? at : null;
 }
 
+/**
+ * The allow-list to hand to native: permanent allows only. Temporary ones go in
+ * `tempAllowDeadlines`, which native already honours and expires by the clock.
+ * They used to be mixed in, with native removing every package whose grant had
+ * expired - so an app the guardian had ALWAYS allowed ended up blocked after a
+ * "liberar por 1 hora" (asked when its time limit ran out).
+ */
+export function nativeAllowList(state: EnforcementDecision, policy: PolicyDto | null, appRules: AppRuleDto[]): string[] {
+  const indefinitePause = !!policy?.isRemotelyPaused && !policy.pausedUntil;
+  const temporaryOnly = new Set(
+    appRules.filter((r) => r.allowedUntil && (!r.isWhitelisted || indefinitePause)).map((r) => r.appPackageName),
+  );
+  return [...state.whitelistedPackages.filter((p) => !temporaryOnly.has(p)), ...state.windowBlockedPackages];
+}
+
 export function computeEnforcementState(input: EnforcementInput, now: Date = new Date()): EnforcementDecision {
-  const { policy, appRules, sleepSchedule, blockSchedules, remainingMinutes, firewall = false, usageByPackage = {} } = input;
+  const { policy, appRules, sleepSchedule, blockSchedules, firewall = false } = input;
 
   if (!policy || !policy.isEnabled) {
     return { enabled: false, blockAll: false, blockedPackages: [], whitelistedPackages: [WARDYOU_PACKAGE], windowBlockedPackages: [] };
   }
 
-  // An allowed app stops being allowed once it's over its own daily budget, so
-  // the firewall starts blocking it (per-app time limit). No budget = always
-  // allowed (subject to the global limit/schedules below).
-  // Entertainment budget: usage of apps in entertainment categories, together.
-  const entertainmentLimit = policy.entertainmentDailyLimitMinutes;
-  const entertainmentUsed = appRules
-    .filter((r) => ENTERTAINMENT_CATEGORIES.includes(r.appCategory))
-    .reduce((sum, r) => sum + (usageByPackage[r.appPackageName] ?? 0), 0);
-  const entertainmentOver = entertainmentLimit != null && entertainmentUsed >= entertainmentLimit;
-  const limitBlocked = (r: AppRuleDto) => entertainmentOver && ENTERTAINMENT_CATEGORIES.includes(r.appCategory);
-  const overAppBudget = (r: AppRuleDto) =>
-    r.dailyLimitMinutes != null && (usageByPackage[r.appPackageName] ?? 0) >= r.dailyLimitMinutes;
   // Temporary allow ("liberar por N horas"): usable until the deadline, no
   // matter the permanent whitelist state — and, below, it's the ONLY thing
   // that pierces a hard block, so the guardian can pause everything and still
@@ -204,8 +230,7 @@ export function computeEnforcementState(input: EnforcementInput, now: Date = new
 
   const activeSchedules = blockSchedules.filter((s) => s.isEnabled && isWithinWindow(now, s.startTime, s.endTime, s.daysOfWeek));
   const scheduleBlockAll = activeSchedules.some((s) => s.blockAll);
-  // Categories blocked by schedules active right now (the part native
-  // re-evaluates by clock) - kept apart from the usage-based entertainment limit.
+  // Categories blocked by schedules active right now (native re-evaluates by clock).
   const blockedCategories = new Set<string>();
   for (const s of activeSchedules) {
     if (s.blockGames) blockedCategories.add("Games");
@@ -217,12 +242,12 @@ export function computeEnforcementState(input: EnforcementInput, now: Date = new
   // an indefinite one (guardian tapped Pause with no duration) doesn't.
   const indefinitePause = policy.isRemotelyPaused && !policy.pausedUntil;
 
-  // Hard block (pause / sleep window / schedule / daily limit exhausted):
+  // Hard block (pause / sleep window / schedule):
   // the whitelist COLLAPSES to WardYou + temporary allows. The native service
   // lets whitelisted packages through even under blockAll, so leaving the
   // regular whitelist intact here would make "pause" a no-op for every app
   // the guardian ever allowed — the old behavior, and a real hole.
-  const hardBlock = policy.isRemotelyPaused || sleepActive || scheduleBlockAll || remainingMinutes <= 0;
+  const hardBlock = policy.isRemotelyPaused || sleepActive || scheduleBlockAll;
   // BUT collapsing unconditionally on every `hardBlock` bakes a snapshot into
   // the payload shipped to native (enforcement.ts) that only some of these
   // causes can self-expire: sleep windows and schedule-blockAll windows are
@@ -240,15 +265,10 @@ export function computeEnforcementState(input: EnforcementInput, now: Date = new
   // real, provable gap found 2026-09-11: a timed remote pause never lifted on
   // a closed child phone.
   //
-  // An INDEFINITE pause and an exhausted daily limit have no such native time
-  // signal at all (there's no deadline to check against the device clock —
-  // the daily limit resets by SERVER date, and an indefinite pause only lifts
-  // on an explicit Resume), so for those two causes collapsing is still
-  // correct and necessary: the block is meant to persist until the next sync
-  // either way, and shipping the full whitelist for them would let a
-  // normally-allowed app straight through immediately.
-  const staticHardBlock = indefinitePause || remainingMinutes <= 0;
-  const collapseWhitelist = staticHardBlock;
+  // An INDEFINITE pause has no such native time signal (it only lifts on an
+  // explicit Resume), so there collapsing is still correct and necessary:
+  // shipping the full whitelist would let a normally-allowed app straight through.
+  const collapseWhitelist = indefinitePause;
   const scheduleBlocked = (r: AppRuleDto) => blockedCategories.has(r.appCategory);
   const whitelistedPackages = [
     WARDYOU_PACKAGE,
@@ -256,7 +276,7 @@ export function computeEnforcementState(input: EnforcementInput, now: Date = new
       .filter((r) =>
         collapseWhitelist
           ? tempAllowed(r)
-          : (r.isWhitelisted && !overAppBudget(r) && !limitBlocked(r) && !scheduleBlocked(r)) || tempAllowed(r),
+          : (r.isWhitelisted && !scheduleBlocked(r)) || tempAllowed(r),
       )
       .map((r) => r.appPackageName),
   ];
@@ -264,7 +284,7 @@ export function computeEnforcementState(input: EnforcementInput, now: Date = new
   const windowBlockedPackages = collapseWhitelist
     ? []
     : appRules
-        .filter((r) => r.isWhitelisted && !overAppBudget(r) && !limitBlocked(r) && scheduleBlocked(r) && !tempAllowed(r))
+        .filter((r) => r.isWhitelisted && scheduleBlocked(r) && !tempAllowed(r))
         .map((r) => r.appPackageName);
 
   // Firewall (child model): default-deny — everything not allowed is blocked.
@@ -275,7 +295,7 @@ export function computeEnforcementState(input: EnforcementInput, now: Date = new
   const blockedPackages = firewall
     ? []
     : appRules
-        .filter((r) => !r.isWhitelisted && !tempAllowed(r) && (r.isBlocked || blockedCategories.has(r.appCategory) || limitBlocked(r)))
+        .filter((r) => !r.isWhitelisted && !tempAllowed(r) && (r.isBlocked || blockedCategories.has(r.appCategory)))
         .map((r) => r.appPackageName);
 
   return { enabled: true, blockAll, blockedPackages, whitelistedPackages, windowBlockedPackages };

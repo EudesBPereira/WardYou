@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { Ionicons } from "@expo/vector-icons";
 import { ScreenContainer, ScreenHeader, Card, Text } from "@/components/ui";
 import { colors } from "@/theme";
+import i18n from "@/i18n";
 import { useUsageOverview } from "@/features/parental/queries";
 import { RequireCapability } from "@/components/RequireCapability";
 import { capabilities } from "@/lib/platformCapabilities";
@@ -12,6 +13,12 @@ function fmt(min: number) {
   const h = Math.floor(min / 60);
   const m = min % 60;
   return h > 0 ? `${h}h ${m}m` : `${m}m`;
+}
+
+/** "2026-12-15" -> "ter., 15" no idioma do app. Monta a data LOCAL: `new Date(iso)` seria meia-noite UTC, o dia anterior aqui. */
+function dayLabel(iso: string) {
+  const [y, m, d] = iso.split("-").map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString(i18n.language, { weekday: "short", day: "2-digit" });
 }
 
 function UsageScreenImpl() {
@@ -51,8 +58,8 @@ function UsageScreenImpl() {
           <Card className="gap-2">
             {data.days.map((d) => (
               <View key={d.date} className="flex-row items-center gap-2">
-                <Text variant="caption" color="muted" className="w-12">
-                  {d.date.slice(5)}
+                <Text variant="caption" color="muted" className="w-16" numberOfLines={1}>
+                  {dayLabel(d.date)}
                 </Text>
                 <View className="h-3 flex-1 overflow-hidden rounded-full bg-surface-alt">
                   <View

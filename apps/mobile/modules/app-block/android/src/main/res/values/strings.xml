@@ -6,6 +6,12 @@
   <string name="app_block_shield_body">Este aparelho está protegido pela sua família.</string>
   <string name="app_block_overlay_title">App bloqueado</string>
   <string name="app_block_overlay_body">%1$s não está liberado agora. Você pode pedir aos seus responsáveis.</string>
+  <string name="app_block_time_title">Tempo de hoje acabou</string>
+  <string name="app_block_time_body_day">O seu tempo de tela de hoje acabou. Você pode pedir mais aos seus responsáveis.</string>
+  <string name="app_block_time_body_ent">O seu tempo de jogos, vídeos e redes sociais de hoje acabou. Você pode pedir mais aos seus responsáveis.</string>
+  <string name="app_block_time_body_app">O seu tempo de %1$s de hoje acabou. Você pode pedir aos seus responsáveis.</string>
+  <string name="app_block_site_title">Site bloqueado</string>
+  <string name="app_block_site_body">Seus responsáveis bloquearam este site. Se você precisa dele, fale com eles.</string>
   <string name="app_block_overlay_ask_access">Pedir liberação</string>
   <string name="app_block_overlay_ask_time">Pedir mais tempo</string>
   <string name="app_block_overlay_sent">Pedido enviado! ✓</string>

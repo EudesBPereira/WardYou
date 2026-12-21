@@ -18,6 +18,7 @@ import {
 } from "@/features/parental/childQueries";
 import {
   syncEnforcement,
+  fullParentalSync,
   reportUsage,
   reportInstalledApps,
   isAccessibilityServiceEnabled,
@@ -105,7 +106,10 @@ export function ChildHome() {
       if (userId) {
         // Report real usage first so the server's remaining time is fresh, then
         // push the enforcement decision to the AccessibilityService.
-        reportUsage(userId).finally(() => syncEnforcement(userId, remaining));
+        // Status not loaded yet: fetch it. Syncing without it wrote the bare
+        // daily limit for a moment, dropping extra time the guardian had granted.
+        if (status) reportUsage(userId).finally(() => syncEnforcement(userId, status));
+        else fullParentalSync(userId);
       }
       // Newly installed apps show up for the guardian within ~15 min while the
       // child keeps the app open — not only on the next cold open.
@@ -126,7 +130,7 @@ export function ChildHome() {
     });
     return () => clearInterval(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [session?.userId, remaining]);
+  }, [session?.userId, remaining, status?.extraMinutesToday]);
 
   // One-time "shield hardening" flag (autostart etc. aren't OS-checkable — the
   // walkthrough screen sets this when the user finishes it).

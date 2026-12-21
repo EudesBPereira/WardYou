@@ -49,6 +49,8 @@ class EnforcementStateRecord(
   @Field var packageCategoriesJson: String = "{}",
   /** "Bloquear conteudo adulto" switch -- see AppBlockAdultFilter. */
   @Field var blockAdultContent: Boolean = false,
+  /** Daily / per-app / entertainment limits -- see AppBlockUsage.isOutOfTime. */
+  @Field var usageLimitsJson: String = "{}",
 ) : Record, Serializable
 
 /**
@@ -194,6 +196,7 @@ class AppBlockModule : Module() {
         state.categoryWindowsJson,
         state.packageCategoriesJson,
         state.blockAdultContent,
+        state.usageLimitsJson,
       )
       if (state.enabled && state.blockAdultContent) AppBlockAdultFilter.preload(context)
       // Result, not intent: what was ACTUALLY persisted, as the native side will
@@ -206,6 +209,7 @@ class AppBlockModule : Module() {
           "whitelist=${state.whitelistedPackages.size} blocked=${state.blockedPackages.size} " +
           "tempAllows=$tempCount sites=${state.blockedWebsites.size} adulto=${state.blockAdultContent} " +
           "catWindows=${try { JSONArray(state.categoryWindowsJson).length() } catch (e: Exception) { -1 }} " +
+          "limites=${state.usageLimitsJson} " +
           "catBloqueadosAgora=${AppBlockTimeRules.categoryBlockedPackages(context).size} " +
           "overlay=${AppBlockOverlay.currentPackage() ?: "-"}",
       )
@@ -790,6 +794,13 @@ class AppBlockModule : Module() {
       getUsageTodayJson()
     }
 
+    // Same shape for a past local day (1 = yesterday), or "" when it could not be
+    // measured. Lets the late-night usage after the last report reach the server.
+    Function("getUsageOnDayJson") { daysAgo: Int ->
+      val context = appContext.reactContext ?: return@Function ""
+      AppBlockUsage.minutesOn(context, daysAgo.coerceIn(0, 6))?.let { usageJson(context, it) } ?: ""
+    }
+
     // Launchable apps installed on this device, as JSON
     // `[{"packageName":"...","label":"..."}]`. Reported to the backend so the
     // guardian sees the child's real apps (exact package names) and allows/
@@ -863,9 +874,21 @@ class AppBlockModule : Module() {
     return AppBlockControls.hasUsageAccess(context)
   }
 
+  private fun usageJson(context: Context, minutes: Map<String, Int>): String {
+    val pm = context.packageManager
+    val arr = JSONArray()
+    for ((pkg, min) in minutes) {
+      arr.put(JSONObject().put("packageName", pkg).put("minutes", min).put("label", resolveLabel(pm, pkg)))
+    }
+    return arr.toString()
+  }
+
   private fun getUsageTodayJson(): String {
     val context = appContext.reactContext ?: return "[]"
     if (!hasUsageAccess()) return "[]"
+    // Event log first: it counts the session still open. The aggregated stats below
+    // are only the fallback for a device that does not serve events.
+    AppBlockUsage.minutesOn(context, 0)?.let { return usageJson(context, it) }
     val usm = context.getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager ?: return "[]"
     val cal = Calendar.getInstance().apply {
       set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)

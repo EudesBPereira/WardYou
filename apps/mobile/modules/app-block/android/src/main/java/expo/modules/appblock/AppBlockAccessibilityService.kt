@@ -105,6 +105,48 @@ class AppBlockAccessibilityService : AccessibilityService() {
   }
   @Volatile private var settingsPackages: Set<String> = GUARD_SETTINGS_PACKAGES
 
+  // Screen-time tick: the only thing that notices time PASSING. Every other rule
+  // waits for the child to switch windows, so a limit (or a bedtime) reached in the
+  // middle of a video never fired. Usage is read off the main thread.
+  private var usageThread: android.os.HandlerThread? = null
+  private var usageHandler: Handler? = null
+  private val usageTick = object : Runnable {
+    override fun run() {
+      try {
+        checkForegroundApp()
+      } catch (e: Exception) {
+        Log.w(PARENTAL_LOG, "tick de uso ignorado: " + e.javaClass.simpleName)
+      }
+      usageHandler?.postDelayed(this, USAGE_TICK_MS)
+    }
+  }
+
+  /** Runs on usageThread. */
+  private fun checkForegroundApp() {
+    if (!AppBlockPrefs.isEnabled(applicationContext)) return
+    val power = getSystemService(POWER_SERVICE) as? android.os.PowerManager
+    if (power?.isInteractive == false) return
+    val front = AppBlockUsage.refresh(applicationContext)?.foreground ?: return
+    mainHandler.post {
+      try {
+        // A panel already up means the app under it is being handled.
+        if (AppBlockOverlay.currentPackage() == null && isPackageBlockedNow(front)) {
+          Log.i(PARENTAL_LOG, "bloqueio com o app aberto pkg=$front semTempo=${AppBlockUsage.isOutOfTime(applicationContext, front)}")
+          showBlockedOverlay(front) { performGlobalAction(GLOBAL_ACTION_HOME) }
+        }
+      } catch (e: Exception) {
+        Log.w(PARENTAL_LOG, "bloqueio com o app aberto falhou: " + e.javaClass.simpleName)
+      }
+    }
+  }
+
+  private fun startUsageTick() {
+    if (usageThread != null) return
+    val t = android.os.HandlerThread("wardyou-usage").also { it.start() }
+    usageThread = t
+    usageHandler = Handler(t.looper).also { it.post(usageTick) }
+  }
+
   // Debounce for the blocked-screen launch: kicking to Home is instant and
   // repeats freely, but relaunching our "app blocked" screen for every
   // accessibility event would spam the task stack (events fire in bursts).
@@ -132,6 +174,9 @@ class AppBlockAccessibilityService : AccessibilityService() {
     private var appInfoTrustedUntil: Long = 0L
 
     const val APP_INFO_TRUST_MS = 60_000L
+
+    /** How late a limit may fire. Handler time stops in deep sleep: no wakeups. */
+    private const val USAGE_TICK_MS = 20_000L
 
     fun trustAppInfoShortcut() {
       appInfoTrustedUntil = System.currentTimeMillis() + APP_INFO_TRUST_MS
@@ -287,6 +332,7 @@ class AppBlockAccessibilityService : AccessibilityService() {
     super.onCreate()
     instance = this
     bootstrapKeepAlive()
+    startUsageTick()
   }
 
   override fun onServiceConnected() {
@@ -321,6 +367,10 @@ class AppBlockAccessibilityService : AccessibilityService() {
 
   override fun onDestroy() {
     if (instance === this) instance = null
+    usageHandler?.removeCallbacksAndMessages(null)
+    usageHandler = null
+    usageThread?.quitSafely()
+    usageThread = null
     AppBlockOverlay.hide(this)
     super.onDestroy()
   }
@@ -409,6 +459,7 @@ class AppBlockAccessibilityService : AccessibilityService() {
     }
 
     if (isPackageBlockedNow(packageName)) {
+      Log.i(PARENTAL_LOG, "bloqueio ao abrir pkg=$packageName semTempo=${AppBlockUsage.isOutOfTime(applicationContext, packageName)}")
       // Overlay FIRST, then Home. Order matters on MIUI/HyperOS: going Home
       // starts a window transition, and adding a window DURING that transition
       // is what throws BadTokenException / gets the overlay dismissed. Adding
@@ -450,12 +501,13 @@ class AppBlockAccessibilityService : AccessibilityService() {
     val hardBlockNow = AppBlockTimeRules.isHardBlockActive(applicationContext) ||
       AppBlockTimeRules.isPauseActive(applicationContext)
     val tempAllowed = AppBlockTimeRules.activeTempAllows(applicationContext)
-    val expiredTemp = AppBlockTimeRules.expiredTempAllows(applicationContext)
 
     if (tempAllowed.contains(packageName)) return false // temp grant pierces even a hard block
 
-    val whitelisted = AppBlockPrefs.whitelistedPackages(applicationContext).contains(packageName) &&
-      !expiredTemp.contains(packageName) // an expired grant is no longer a pass
+    // Daily / per-app / entertainment limit, against today's real usage.
+    if (AppBlockUsage.isOutOfTime(applicationContext, packageName)) return true
+
+    val whitelisted = AppBlockPrefs.whitelistedPackages(applicationContext).contains(packageName)
     // During sleep/schedule the whitelist collapses (only WardYou + live temp
     // allows survive) — same rule as computeEnforcementState's hardBlock.
     if (whitelisted && !hardBlockNow) return false
@@ -565,7 +617,12 @@ class AppBlockAccessibilityService : AccessibilityService() {
         .replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
         .ifBlank { blockedPkg }
     }
-    AppBlockOverlay.show(this, blockedPkg, label, onShown, website)
+    // Say "time is up" only when time is the ONLY thing in the way: an app the
+    // guardian never allowed stays closed no matter how much time is granted.
+    val hardBlock = AppBlockTimeRules.isHardBlockActive(applicationContext) || AppBlockTimeRules.isPauseActive(applicationContext)
+    val outOfTime = if (!website && !hardBlock && AppBlockPrefs.whitelistedPackages(applicationContext).contains(blockedPkg))
+      AppBlockUsage.outOfTimeBy(applicationContext, blockedPkg) else null
+    AppBlockOverlay.show(this, blockedPkg, label, onShown, website, outOfTime = outOfTime)
   }
 
   /** Never-block set: the launcher, dialer, Settings, system UI + our own app.

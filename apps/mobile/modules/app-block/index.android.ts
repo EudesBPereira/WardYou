@@ -36,6 +36,9 @@ export interface EnforcementState {
   categoryWindowsJson?: string;
   /** `{"com.pkg":"Games"}` category of each rule, for the windows above. */
   packageCategoriesJson?: string;
+  /** Daily / per-app / entertainment limits, compared natively with today's
+   *  usage (AppBlockUsage.kt). Built by `usageLimitsFor`. */
+  usageLimitsJson?: string;
 }
 
 export interface UsageItem {
@@ -88,6 +91,8 @@ interface AppBlockNativeModule {
   hasUsageAccess(): boolean;
   openUsageAccessSettings(): void;
   getUsageTodayJson(): string;
+  /** Added 2026-12-21. "" = could not measure. */
+  getUsageOnDayJson?(daysAgo: number): string;
   getInstalledAppsJson(): string;
   canLockScreen(): boolean;
   lockScreen(): boolean;
@@ -294,6 +299,16 @@ export function getUsageToday(): UsageItem[] {
     return Array.isArray(parsed) ? parsed : [];
   } catch {
     return [];
+  }
+}
+
+/** A past local day (1 = yesterday), or null when it could not be measured. */
+export function getUsageOnDay(daysAgo: number): UsageItem[] | null {
+  try {
+    const json = nativeModule?.getUsageOnDayJson?.(daysAgo);
+    return json ? (JSON.parse(json) as UsageItem[]) : null;
+  } catch {
+    return null;
   }
 }
 
