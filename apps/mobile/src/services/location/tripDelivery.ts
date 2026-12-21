@@ -50,8 +50,8 @@ export async function markTripFixReceived(): Promise<void> {
 /** Um POST de posicao foi aceito pelo servidor. Chamado pelos DOIS caminhos
  *  (primeiro plano e tarefa nativa) -- o diagnostico mede ENTREGA, e nao
  *  importa por qual dos dois ela aconteceu. */
-export async function markTripPostOk(): Promise<void> {
-  await patch({ lastOkAt: Date.now(), lastError: null });
+export async function markTripPostOk(expectedEveryMs?: number): Promise<void> {
+  await patch({ lastOkAt: Date.now(), lastError: null, ...(expectedEveryMs ? { expectedEveryMs } : {}) });
 }
 
 /** Falha de envio, guardada em texto: no aparelho de teste o storage nao e

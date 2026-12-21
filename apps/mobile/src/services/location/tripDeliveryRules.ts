@@ -50,6 +50,9 @@ export interface TripDelivery {
   /** Ultima falha de envio, em texto, para o caso de nao dar para ler o log. */
   lastError?: string | null;
   lastErrorAt?: number | null;
+  /** Intervalo entre envios que o rastreamento escolheu (tripPowerRules): parado,
+   *  um envio a cada 5 min e normal, nao falha. */
+  expectedEveryMs?: number | null;
 }
 
 /**
@@ -74,6 +77,8 @@ export function isTripDeliveryStalled(
   thresholdMs: number = TRIP_DELIVERY_STALL_MS,
 ): boolean {
   if (!d) return false;
+  // Viajante parado envia a cada 5 min (tripPowerRules): esperar um ciclo e meio.
+  if (d.expectedEveryMs) thresholdMs = Math.max(thresholdMs, d.expectedEveryMs * 1.5 + 30_000);
   // Armou e nunca entregou nada: so acusa depois de dar tempo do primeiro
   // envio acontecer, senao acusaria todo mundo nos primeiros segundos.
   if (d.lastOkAt == null) return now - d.armedAt > thresholdMs;
@@ -92,6 +97,7 @@ export function tripDeliveryStage(
   thresholdMs: number = TRIP_DELIVERY_STALL_MS,
 ): TripDeliveryStage {
   if (!isTripDeliveryStalled(d, now, thresholdMs) || !d) return "ok";
+  if (d.expectedEveryMs) thresholdMs = Math.max(thresholdMs, d.expectedEveryMs * 1.5 + 30_000);
   const fresco = (t: number | null | undefined) => t != null && now - t <= thresholdMs;
   if (!fresco(d.lastRunAt)) return "sem-invocacao"; // o SO nem chama a tarefa
   if (!fresco(d.lastFixAt)) return "sem-posicao"; // chama, mas nao entrega fix

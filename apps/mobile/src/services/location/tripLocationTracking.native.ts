@@ -14,6 +14,16 @@ import {
   markTripTaskRan,
   markTripTrackingArmed,
 } from "./tripDelivery";
+import {
+  decide,
+  INITIAL_TRIP_POWER,
+  requestFor,
+  uploadIntervalMs,
+  type TripBattery,
+  type TripFix,
+  type TripPowerMode,
+  type TripPowerState,
+} from "./tripPowerRules";
 
 /**
  * Rastro observavel da tarefa headless.
@@ -42,6 +52,11 @@ let invocacoes = 0;
 
 const TASK_NAME = "wardyou-trip-location-broadcast";
 const ACTIVE_TRIPS_KEY = "wardyou_active_trip_ids";
+/** Estado da economia de bateria (tripPowerRules) entre uma invocacao e outra. */
+const POWER_KEY = "wardyou_trip_power";
+/** Texto da notificacao fixa, para reiniciar o servico de dentro da tarefa headless
+ *  (onde o i18next nao existe) com o mesmo texto que o app escolheu. */
+const NOTIFICATION_KEY = "wardyou_trip_notification";
 // Must match SESSION_KEY in stores/session.ts — the persisted auth session.
 const SESSION_KEY = "wardyou_session";
 
@@ -71,6 +86,50 @@ async function readActiveTripIds(): Promise<string[]> {
 
 async function writeActiveTripIds(ids: string[]): Promise<void> {
   await storage.setItem(ACTIVE_TRIPS_KEY, JSON.stringify(ids));
+}
+
+async function readPower(): Promise<TripPowerState> {
+  try {
+    const raw = await storage.getItem(POWER_KEY);
+    return raw ? { ...INITIAL_TRIP_POWER, ...(JSON.parse(raw) as TripPowerState) } : INITIAL_TRIP_POWER;
+  } catch {
+    return INITIAL_TRIP_POWER;
+  }
+}
+
+async function writePower(state: TripPowerState): Promise<void> {
+  await storage.setItem(POWER_KEY, JSON.stringify(state));
+}
+
+const DEFAULT_NOTIFICATION: TrackingNotification = {
+  title: "Viagem compartilhada ativa",
+  body: "Compartilhando sua localização com o grupo da viagem.",
+};
+
+async function readNotification(): Promise<TrackingNotification> {
+  try {
+    const raw = await storage.getItem(NOTIFICATION_KEY);
+    return raw ? (JSON.parse(raw) as TrackingNotification) : DEFAULT_NOTIFICATION;
+  } catch {
+    return DEFAULT_NOTIFICATION;
+  }
+}
+
+async function readBattery(): Promise<TripBattery> {
+  let percent: number | null = null;
+  let charging = false;
+  try {
+    percent = batteryPercentFromLevel(await Battery.getBatteryLevelAsync());
+  } catch {
+    /* desconhecida: a regra trata como "nao economizar" */
+  }
+  try {
+    const st = await Battery.getBatteryStateAsync();
+    charging = st === Battery.BatteryState.CHARGING || st === Battery.BatteryState.FULL;
+  } catch {
+    /* idem */
+  }
+  return { percent, charging };
 }
 
 async function readSession(): Promise<StoredSession | null> {
@@ -117,6 +176,9 @@ interface PostCoords {
    *  caminho de primeiro plano e que tinha ficado de pe justamente aqui, no
    *  caminho que mais importa para "app fechado". */
   capturedAt?: number;
+  battery: TripBattery;
+  /** Quando vem o proximo envio: o servidor nao cutuca nem acusa sumico antes disso. */
+  nextReportSeconds: number;
 }
 
 /**
@@ -142,12 +204,7 @@ async function postTripLocation(tripId: string, token: string, coords: PostCoord
 }
 
 async function postTripLocationRaw(tripId: string, token: string, coords: PostCoords): Promise<number> {
-  let batteryLevel: number | null = null;
-  try {
-    batteryLevel = batteryPercentFromLevel(await Battery.getBatteryLevelAsync());
-  } catch {
-    /* the position matters more than the battery */
-  }
+  const batteryLevel = coords.battery.percent;
   const res = await fetch(`${env.apiBaseUrl}/api/v1/travels/${tripId}/location`, {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
@@ -155,7 +212,8 @@ async function postTripLocationRaw(tripId: string, token: string, coords: PostCo
       latitude: coords.latitude,
       longitude: coords.longitude,
       accuracyMeters: coords.accuracy,
-      ...(batteryLevel != null ? { batteryLevel } : {}),
+      ...(batteryLevel != null ? { batteryLevel, isCharging: coords.battery.charging } : {}),
+      nextReportSeconds: coords.nextReportSeconds,
       ...(coords.capturedAt ? { capturedAt: new Date(coords.capturedAt).toISOString() } : {}),
     }),
   });
@@ -164,7 +222,7 @@ async function postTripLocationRaw(tripId: string, token: string, coords: PostCo
 
 interface LocationTaskData {
   locations?: Array<{
-    coords: { latitude: number; longitude: number; accuracy: number | null };
+    coords: { latitude: number; longitude: number; accuracy: number | null; speed?: number | null };
     /** Instante da observacao, em ms epoch, como o SO reporta. */
     timestamp?: number;
   }>;
@@ -219,12 +277,37 @@ TaskManager.defineTask<LocationTaskData>(TASK_NAME, async ({ data, error }) => {
     return;
   }
 
+  // Economia de bateria: todos os pontos do lote medem o movimento; so o mais novo
+  // e enviado, e so quando a regra pede (tripPowerRules).
+  const battery = await readBattery();
+  const fixes: TripFix[] = (locations ?? []).map((l) => ({
+    latitude: l.coords.latitude,
+    longitude: l.coords.longitude,
+    accuracy: l.coords.accuracy ?? null,
+    speed: l.coords.speed ?? null,
+    timestamp: typeof l.timestamp === "number" ? l.timestamp : Date.now(),
+  }));
+  const prevPower = await readPower();
+  const decision = decide(prevPower, fixes, battery, Date.now());
+  await writePower(decision.state);
+  if (decision.restart) {
+    nativeLog(LOG, `modo ${prevPower.mode} -> ${decision.state.mode} (bateria ${battery.percent ?? "?"}%${battery.charging ? " carregando" : ""}): reiniciando o pedido ao sistema`);
+    await startTrackingService(await readNotification(), decision.state.mode, battery).catch(() => {});
+  }
+  if (!decision.upload) {
+    nativeLog(LOG, `ponto guardado, sem envio (modo ${decision.state.mode}, ${fixes.length} no lote)`);
+    return;
+  }
+
   const coords: PostCoords = {
     latitude: latest.coords.latitude,
     longitude: latest.coords.longitude,
     accuracy: latest.coords.accuracy ?? undefined,
     capturedAt: latest.timestamp,
+    battery,
+    nextReportSeconds: decision.nextReportSeconds,
   };
+  let algumOk = false;
 
   const stillActive: string[] = [];
   for (const tripId of ids) {
@@ -237,8 +320,9 @@ TaskManager.defineTask<LocationTaskData>(TASK_NAME, async ({ data, error }) => {
       }
     }
     if (status >= 200 && status < 300) {
-      await markTripPostOk();
-      nativeLog(LOG, `POST ok trip=${tripId} (+${Date.now() - entrouEm}ms desde a entrada)`);
+      algumOk = true;
+      await markTripPostOk(uploadIntervalMs(decision.state.mode, battery));
+      nativeLog(LOG, `POST ok trip=${tripId} modo=${decision.state.mode} proximo=${decision.nextReportSeconds}s (+${Date.now() - entrouEm}ms desde a entrada)`);
     } else {
       nativeLog(LOG, `POST recusado trip=${tripId} status=${status}`);
       await markTripPostFailed(`HTTP ${status}`);
@@ -249,6 +333,9 @@ TaskManager.defineTask<LocationTaskData>(TASK_NAME, async ({ data, error }) => {
     // Transient/network failures keep the trip for the next tick.
     if (status !== 403 && status !== 404 && status !== 410) stillActive.push(tripId);
   }
+
+  // Nada chegou ao servidor: o proximo ponto tenta de novo, sem esperar o ciclo todo.
+  if (!algumOk) await writePower({ ...decision.state, lastUpload: prevPower.lastUpload });
 
   if (stillActive.length !== ids.length) {
     // Drop ONLY the trips the server rejected, against a FRESH read of the
@@ -324,6 +411,10 @@ export async function ensureTripLocationTracking(
     return;
   }
   await writeActiveTripIds(tripIds);
+  await storage.setItem(NOTIFICATION_KEY, JSON.stringify(notification));
+  // Recomeca "andando": ao abrir o app a familia recebe um ponto fresco na hora, e a
+  // regra volta ao modo parado sozinha em 3 min se nada se mexer.
+  await writePower(INITIAL_TRIP_POWER);
 
   if (!(await requestPermissions())) return;
   await ensureBatteryOptimizationExemption();
@@ -333,27 +424,27 @@ export async function ensureTripLocationTracking(
 
 /** (Re)start the OS location task. Shared by the interactive path above and the
  *  headless push-resume path below (which must never prompt for anything). */
-async function startTrackingService(notification: TrackingNotification): Promise<void> {
+async function startTrackingService(
+  notification: TrackingNotification,
+  mode: TripPowerMode = "moving",
+  battery?: TripBattery,
+): Promise<void> {
+  const req = requestFor(mode, battery);
   // Always (re)start, even if the task is already running: startLocationUpdatesAsync
   // on a running task just swaps its options in place (the native consumer restarts
   // the fused request). An "already started? return" guard here would pin devices
   // to whatever cadence the OLD app version registered — forever.
   const start = () => Location.startLocationUpdatesAsync(TASK_NAME, {
-    // High, not Balanced: with the screen off / app killed, fused "balanced"
-    // fixes get throttled or skipped entirely under Doze on several OEMs, so
-    // the trip heartbeat silently dies. High priority keeps the GPS pipeline
-    // active for the foreground service — the battery cost is bounded by the
-    // trip's lifetime, which is the business rule anyway.
-    accuracy: Location.Accuracy.High,
-    // Uber-style live cadence: one fix every ~10s whether moving or not.
-    // Time-driven, not movement-driven (distanceInterval: 0): a stationary
-    // device must keep emitting so the server's freshness window never lapses
-    // and companions don't see the traveler drop "offline". Each fix is
-    // delivered immediately (deferredUpdatesInterval: 0) instead of letting
-    // Android batch them in the background.
-    timeInterval: 10_000,
+    // A cadencia vem de tripPowerRules: GPS de verdade so andando; parado ou com
+    // bateria baixa, Wi-Fi/rede (Balanced) e poucos pontos. Antes era High a cada
+    // 10 s sempre, com envio a cada ponto: o celular nao aguentava uma viagem longa.
+    // Andando, o sistema junta os pontos (deferredUpdatesInterval) e o app acorda
+    // so na hora de enviar. distanceInterval continua 0: com ele o sistema para de
+    // entregar pontos quando o celular para, e o servidor acharia que ele sumiu.
+    accuracy: req.accuracy === "high" ? Location.Accuracy.High : Location.Accuracy.Balanced,
+    timeInterval: req.timeIntervalMs,
     distanceInterval: 0,
-    deferredUpdatesInterval: 0,
+    deferredUpdatesInterval: req.deferredMs,
     activityType: Location.ActivityType.Other,
     pausesUpdatesAutomatically: false,
     showsBackgroundLocationIndicator: true,
@@ -428,10 +519,8 @@ export async function resumeTripTrackingFromPush(): Promise<void> {
       return;
     }
     await writeActiveTripIds(activeIds);
-    await startTrackingService({
-      title: "Viagem compartilhada ativa",
-      body: "Compartilhando sua localização com o grupo da viagem.",
-    });
+    await writePower(INITIAL_TRIP_POWER);
+    await startTrackingService(await readNotification());
   } catch {
     /* best-effort — the next nudge retries */
   }

@@ -163,10 +163,13 @@ export function useTripLocationBroadcast() {
             // `now` (ver CapturedAt em routes/trips.ts), e um fix de um minuto
             // atras chegava registrado como se fosse deste segundo.
             capturedAt: new Date(fix.at).toISOString(),
+            // App aberto = andando. O servidor usa isto para saber quando
+            // estranhar o silencio (ver lib/tripBattery.ts na API).
+            nextReportSeconds: 30,
           });
           // Mesmo carimbo que a tarefa nativa grava -- o diagnostico mede
           // ENTREGA, e nao importa por qual dos dois caminhos ela aconteceu.
-          await markTripPostOk();
+          await markTripPostOk(30_000);
           qc.invalidateQueries({ queryKey: ["trips", tripId, "map"] });
         } catch (err) {
           // 404: trip deleted, or this person is no longer in it.
