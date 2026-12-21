@@ -15,6 +15,36 @@
 > **Todo o código acionável foi entregue** — o que resta é validação em aparelho (usuário) + ações externas
 > (Google OAuth público, LGPD, pagamentos, Play Store) — ver seções abaixo.
 
+## 🆕 2026-12-21 (4ª parte) — GPS adaptativo no trajeto (bateria)
+
+Pedido do fundador: o celular do viajante não pode morrer no meio do trajeto. Commits `4f9727a`,
+`a53c922`, `1ba1cd9`, `02d6981`. API no QA (`r1221190005`); APK instalado no Android 14 do responsável.
+
+**Antes:** GPS `HIGH_ACCURACY` a cada 10 s durante o trajeto inteiro, parado ou não, e um POST por ponto.
+
+**Agora** (`apps/mobile/src/services/location/tripPowerRules.ts`, regra pura com 11 testes):
+- andando: GPS a cada 15 s, o sistema junta os pontos e o app envia a cada 30 s (60 s abaixo de 30%);
+- parado há 3 min: `Balanced` (Wi-Fi/rede) a cada 2 min, envio a cada 5 min ou se andar 75 m;
+- 15% ou menos fora da tomada: modo economia (histerese até 20%);
+- toda troca de modo envia na hora; cada envio manda `nextReportSeconds`. O servidor usa isso para a
+  cutucada de retomada (não acorda o GPS por um silêncio planejado) e para o aviso de bateria.
+- API (`lib/tripBattery.ts`): push "Bateria baixa no trajeto" (≤15%, uma vez por trajeto) e
+  "Possível falta de bateria" com a última posição (≤10% e silêncio maior que o dobro do ritmo; agendador).
+
+**Defeito achado no aparelho e corrigido (`02d6981`):** o `expo-location` recusava trocar as opções
+com o app em segundo plano (`ForegroundServiceStartNotAllowedException`) e o erro era engolido. O app
+decidia "parado", mas o GPS seguia ligado. Patch local em `apps/mobile/patches/expo-location/` (mesmo
+script do expo-task-manager; `expo-location` entrou em `buildFromSource`). Isso também afetava a
+retomada por push.
+
+**Medido no Xiaomi 22101320G (Android 14), Wi-Fi:** após o patch, `gps provider request = OFF` ao
+parar; com Doze forçado, um ponto a cada 2 min e envio a cada ~6 min. O batterystats estimou
+**12,3 mAh de GPS em 16 min ligado** (mais que todo o resto do app) e zero no modo parado.
+**Não medido:** a volta de parado para andando num deslocamento real e o gasto com dados móveis.
+
+Testes: app 254/254, API 228/228; e2e no QA: trajetos 21/21, modos 95/95, crianças 87/87 (a checagem
+de uso em dobro falhava às vezes por usar um admin que a corrida de rebaixamento podia tirar; corrigida).
+
 ## 🆕 2026-12-21 (3ª parte) — todos os modos testados; inventário em `docs/RECURSOS.md`
 
 **Lista completa de recursos com a marca de teste de cada um: [docs/RECURSOS.md](docs/RECURSOS.md)**

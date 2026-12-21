@@ -17,7 +17,7 @@ na Play, DNS e e-mail.
 | Não testado | Existe no código e não foi exercitado |
 
 Baterias automáticas, todas passando no QA em 2026-12-21: crianças 87/87, lançamento 69/69, trajetos
-18/18, antifurto 37/37, aprovação em tempo real 9/9, modos 95/95. Testes unitários: app 241/241, servidor 224/224.
+21/21, antifurto 37/37, aprovação em tempo real 9/9, modos 95/95. Testes unitários: app 254/254, servidor 228/228.
 
 ## Resumo
 
@@ -35,14 +35,14 @@ Baterias automáticas, todas passando no QA em 2026-12-21: crianças 87/87, lan�
 | Criança: pedidos, tempo extra e tarefas | 9 | 7 | 2 | 0 | 0 |
 | Painel do responsável | 7 | 3 | 3 | 1 | 0 |
 | Modo idoso | 9 | 0 | 9 | 0 | 0 |
-| Modo viajante | 10 | 0 | 9 | 1 | 0 |
+| Modo viajante | 13 | 1 | 9 | 3 | 0 |
 | Dois adultos e consentimento | 5 | 0 | 4 | 1 | 0 |
 | Privacidade e LGPD | 8 | 0 | 5 | 3 | 0 |
 | Notificações, ajustes e idiomas | 8 | 2 | 6 | 0 | 0 |
 | Sem internet | 4 | 1 | 3 | 0 | 0 |
 | Diagnóstico de proteção | 6 | 3 | 3 | 0 | 0 |
 | Servidor e operação | 6 | 0 | 0 | 6 | 0 |
-| **Total** | **149** | **52** | **81** | **14** | **2** |
+| **Total** | **152** | **53** | **81** | **16** | **2** |
 
 ## Conta e acesso
 
@@ -220,6 +220,9 @@ Baterias automáticas, todas passando no QA em 2026-12-21: crianças 87/87, lan�
 | Sair do trajeto | Para de compartilhar na hora | Emulador | Testado |
 | Encerrar trajeto | O organizador encerra para todos | Emulador | Testado |
 | Retomar após reiniciar | Push silencioso religa o envio de posição | Teste automático | Bateria de trajetos |
+| Economia de bateria no trajeto | Andando: GPS a cada 15 s e envio a cada 30 s. Parado há 3 min: GPS desligado, posição por Wi-Fi/rede a cada 2 min e envio a cada 5 a 6 min. Com 15% de bateria ou menos: modo economia | Aparelho real | Android 14 do responsável: GPS desligado ao parar (`dumpsys location`), entregas mantidas com Doze forçado; o Android estimou 12,3 mAh de GPS em 16 min ligado e zero no modo parado |
+| Aviso de bateria baixa | Com 15% ou menos, os companheiros recebem "Bateria baixa no trajeto", uma vez por trajeto | Teste automático | Servidor aceita o nível e o mapa mostra 12%; o push em si não foi visto num telefone |
+| Aviso de celular sem bateria | O celular parou de enviar com 10% ou menos: os companheiros recebem a última posição e o horário | Teste automático | Regra coberta por teste unitário; não foi disparado num telefone |
 
 ## Dois adultos e consentimento
 
@@ -294,6 +297,7 @@ Baterias automáticas, todas passando no QA em 2026-12-21: crianças 87/87, lan�
 | --- | --- | --- |
 | Tempo de uso contado em dobro | Uma abertura sem internet criava outro "aparelho" e a criança era bloqueada antes da hora | `091d68a` |
 | Pausa do Android impossível de resolver | Com acessibilidade ligada, o item da home pedia algo que a tela do Android não deixa fazer | `a6a6328` |
+| GPS sempre ligado no trajeto | O GPS ficava ligado a cada 10 s durante todo o trajeto, mesmo parado; com o app fechado o Android recusava trocar o ritmo | `4f9727a`, `02d6981` |
 | Botão "Desbloquear" à esquerda | Na trava do app o botão ficava fora do centro | `9b9029c` |
 | App não abria sem internet | Tela branca; agora mostra o último perfil | `3315564` |
 | Pausar não agia no app aberto | Só no ciclo seguinte; agora na hora | `2ab2e45` |
@@ -313,6 +317,8 @@ Não testado:
 - iPhone: nada foi testado; o plano é Android primeiro.
 - Tarefas, Sinal Alto e sirene repetidos nos telefones físicos com o APK final (passaram no emulador).
 - O pacote separado de compartilhar do Android 14 no celular da criança.
+- A volta de "parado" para "andando" num deslocamento real: está coberta por teste unitário, mas o celular de teste não saiu do lugar.
+- O gasto de bateria numa viagem real com dados móveis (o teste foi no Wi-Fi).
 
 Limites conhecidos:
 
