@@ -94,6 +94,20 @@
 -keep class expo.modules.location.taskConsumers.** { *; }
 -keep class expo.modules.location.services.** { *; }
 
+# Headless app loader: TaskService.executeTask() (job/broadcast com o processo FRIO,
+# ex.: logo apos `adb install -r`/update da Play) faz
+# AppLoaderProvider.getLoader("react-native-headless") -> Class.forName(<nome lido do
+# <meta-data org.unimodules.core.AppLoader#react-native-headless> do manifesto>).
+# Nada no grafo de codigo referencia RNHeadlessAppLoader (so uma string do manifesto),
+# entao o R8 REMOVIA a classe (confirmado em mapping/release/usage.txt). getLoader()
+# devolvia null e TaskService.java:426 (`getAppLoader().loadApp(...)`) estourava NPE no
+# JobService: "WardYou parou" no aparelho da crianca. O construtor tem
+# @DoNotStrip, mas a CLASSE nao, entao o -keep @DoNotStrip do expo-modules-core nao a pega.
+# Sem esta regra a localizacao em segundo plano (presenca/viagem) so funciona enquanto o
+# processo ja esta vivo.
+-keep class expo.modules.adapters.react.apploader.** { *; }
+-keep class expo.modules.apploader.** { *; }
+
 # ---------------------------------------------------------------------------
 # expo-notifications: NotificationRequest/Content sao persistidos por
 # serializacao Java (Base64Serialization / ObjectInputStream) para notificacoes
