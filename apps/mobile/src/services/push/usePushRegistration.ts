@@ -9,6 +9,7 @@ import { useSession } from "@/stores/session";
 import type { DeviceDto } from "@/features/devices/queries";
 import { registerForPush, pushSupported, usePushGrantNonce } from "./pushService";
 import { registerPushBackgroundTask } from "./pushBackgroundTask";
+import { routeForPush } from "./pushRoutes";
 import { handleSosAckPush } from "@/features/sos/ackStore";
 import { handleRingPush } from "@/features/ring/ringDevice";
 
@@ -21,33 +22,13 @@ function deviceLabel(): string {
   }
 }
 
-/** Route a tapped notification to the relevant screen based on its `data.type`. */
+/** Route a tapped notification to the relevant screen (see pushRoutes.ts). */
 function handleNotificationData(data: Record<string, unknown> | undefined) {
-  const type = typeof data?.type === "string" ? data.type : "";
   try {
-    if (type === "family-join" || type === "membership-approved") router.navigate("/family" as never);
-    else if (type === "sos" || type === "sos_acknowledged") {
-      // "Pedro viu e esta indo": guarda o reconhecimento para a tela de SOS.
-      handleSosAckPush(data);
-      router.navigate("/sos" as never);
-    }
-    // Pedidos de tempo extra e tarefas concluidas moram na home do responsavel
-    // ("Aguardando voce"); alertas de protecao/silencio tambem aparecem no hero.
-    else if (
-      type === "extra-time" ||
-      type === "task-completion" ||
-      type === "protection-off" ||
-      type === "child-silent"
-    )
-      router.navigate("/(tabs)" as never);
-    else if (type === "task-created") router.navigate("/tasks" as never);
-    // App novo no aparelho da crianca: direto para a lista de apps dela, onde
-    // o responsavel libera ou mantem bloqueado.
-    else if (type === "new-app" && typeof data?.childUserId === "string")
-      router.navigate(`/parental/${data.childUserId}/apps` as never);
-    // Chegou/saiu de uma zona: o mapa da familia mostra onde a pessoa esta agora.
-    else if (type === "zone") router.navigate("/family-map" as never);
-    else if (type === "extra-time-decided" || type === "task-reviewed") router.navigate("/(tabs)" as never);
+    // "Pedro viu e esta indo": guarda o reconhecimento para a tela de SOS.
+    if (data?.type === "sos" || data?.type === "sos_acknowledged") handleSosAckPush(data);
+    const route = routeForPush(data);
+    if (route) router.navigate(route as never);
   } catch {
     /* navigation best-effort */
   }
