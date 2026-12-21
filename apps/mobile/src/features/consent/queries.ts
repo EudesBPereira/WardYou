@@ -20,8 +20,10 @@ export type ConsentTypeName =
 // surfaced. LocationSharing gates map/device visibility AND the battery level
 // (BatteryStatus was listed here as "battery on map" but never gated anything:
 // the battery reached the family with it off -- removed 2026-12-06, the battery
-// now follows the location gate in the API); SosReceive (family emergency alerts) and DataAccess
-// (LGPD data processing) are kept for product/legal reasons. The dead ones
+// now follows the location gate in the API); SosReceive gates family emergency alerts.
+// DataAccess was removed 2026-12-21: it read "allows processing your data", was off by
+// default and changed nothing, so it recorded a "no" we did not honour. Processing
+// rests on the Terms/Privacy acceptance (TermsAndPrivacy). The dead ones
 // (PreciseLocation → device-level, LiveLocation/DeviceStatus/Notifications →
 // not ported to the Node stack) are hidden to avoid redundant, no-op switches.
 //
@@ -31,7 +33,6 @@ export type ConsentTypeName =
 export const CONSENT_TYPES: ConsentTypeName[] = [
   "LocationSharing",
   "SosReceive",
-  "DataAccess",
   "DeviceStatus",
 ];
 

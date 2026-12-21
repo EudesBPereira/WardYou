@@ -1101,6 +1101,13 @@
   },
   "audit": {
     "action": {
+      "SosExpired": "SOS expirado",
+      "SosReminderSent": "Lembrete de SOS enviado",
+      "AccountDeleted": "Conta excluída",
+      "ChildSilenceAlerted": "Aviso de aparelho sem sinal",
+      "AntifurtoTokenIssued": "Modo Guarda preparado neste aparelho",
+      "DeviceRingRequested": "Toque remoto pedido",
+      "DeviceRingResult": "Aparelho tocado por um responsável",
       "UserLoggedIn": "Login realizado",
       "UserRegistered": "Conta criada",
       "ConsentGranted": "Consentimento concedido",

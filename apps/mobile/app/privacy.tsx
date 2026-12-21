@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { View, ActivityIndicator, Alert, Share, Platform, Linking } from "react-native";
+import { View, ActivityIndicator, Alert, Platform, Linking } from "react-native";
 import { router } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { Ionicons } from "@expo/vector-icons";
@@ -8,6 +8,7 @@ import { colors } from "@/theme";
 import { suppressNextRelock } from "@/stores/appLock";
 import { humanizePascalCase } from "@/lib/humanize";
 import { formatDateTime } from "@/lib/formatTime";
+import { shareJsonFile } from "@/lib/shareJsonFile";
 import { siteUrl } from "@/lib/siteLinks";
 import { useSession } from "@/stores/session";
 import { confirmSensitive } from "@/services/auth/confirmSensitive";
@@ -34,18 +35,19 @@ export default function PrivacyScreen() {
     try {
       const data = await exportData.mutateAsync();
       const json = JSON.stringify(data, null, 2);
+      const name = `wardyou-data-export-${new Date().toISOString().slice(0, 10)}.json`;
       if (Platform.OS === "web") {
         const blob = new Blob([json], { type: "application/json" });
         const url = URL.createObjectURL(blob);
         const link = document.createElement("a");
         link.href = url;
-        link.download = `wardyou-data-export-${new Date().toISOString().slice(0, 10)}.json`;
+        link.download = name;
         link.click();
         URL.revokeObjectURL(url);
         Alert.alert(t("privacy.export"), t("privacy.exportReady"));
       } else {
         suppressNextRelock();
-        await Share.share({ message: json });
+        await shareJsonFile(name, json, t("privacy.export"));
       }
     } catch {
       Alert.alert(t("privacy.title"), t("common.genericError"));

@@ -1101,6 +1101,13 @@
   },
   "audit": {
     "action": {
+      "SosExpired": "SOS expiré",
+      "SosReminderSent": "Rappel de SOS envoyé",
+      "AccountDeleted": "Compte supprimé",
+      "ChildSilenceAlerted": "Alerte d’appareil sans signal",
+      "AntifurtoTokenIssued": "Mode Garde préparé sur cet appareil",
+      "DeviceRingRequested": "Sonnerie à distance demandée",
+      "DeviceRingResult": "Un responsable a fait sonner l’appareil",
       "UserLoggedIn": "Connexion",
       "UserRegistered": "Compte créé",
       "ConsentGranted": "Consentement accordé",
