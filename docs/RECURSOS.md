@@ -286,7 +286,7 @@ Baterias automáticas, todas passando no QA em 2026-12-21: crianças 87/87, lan�
 | Limite de tentativas | Login, cadastro, convite e esqueci a senha | Teste automático | Bateria de lançamento |
 | Lembretes agendados | Remédios, check-in e trajetos, uma vez cada | Teste automático | Bateria de modos com agendador |
 | Corridas e duplicidade | Pedidos simultâneos não criam crédito em dobro | Teste automático | Bateria de crianças |
-| Limpeza das contas de teste | Script apaga contas de teste e tudo ligado a elas | Teste automático | 352 contas removidas hoje |
+| Limpeza das contas de teste | Script apaga contas de teste e tudo ligado a elas | Teste automático | 367 contas removidas hoje |
 
 ## Defeitos achados e corrigidos em 2026-12-21
 
