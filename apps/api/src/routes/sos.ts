@@ -861,6 +861,8 @@ export async function registerSosRoutes(app: FastifyInstance) {
         e.FamilyId && familyIds.includes(e.FamilyId)
           ? e.users_sos_events_TriggeredByUserIdTousers?.PhoneNumber?.trim() || null
           : null,
+      // Companheiro de trajeto responde "estou indo", mas so a familia encerra.
+      canClose: !!e.FamilyId && familyIds.includes(e.FamilyId),
       batteryLevel: e.location_events?.BatteryLevel ?? baterias.get(e.TriggeredByUserId) ?? null,
       acknowledgedAt: e.AcknowledgedAt?.toISOString() ?? null,
       acknowledgedByUserId: e.AcknowledgedByUserId ?? null,
@@ -957,6 +959,16 @@ export async function registerSosRoutes(app: FastifyInstance) {
     emitToUser(updated.TriggeredByUserId, "SosUpdated", { id: updated.Id, status: "closed" });
     if (updated.FamilyId) emitToFamily(updated.FamilyId, "SosUpdated", { id: updated.Id, status: "closed" });
     await emitToTripCompanions(updated.TriggeredByUserId, { id: updated.Id, status: "closed" });
+    // Encerrado por outra pessoa: quem pediu socorro precisa saber na hora -- se
+    // ainda estiver em perigo, aciona de novo.
+    if (request.user.sub !== updated.TriggeredByUserId) {
+      const quem = await prisma.users.findUnique({ where: { Id: request.user.sub }, select: { FullName: true } });
+      pushToUsers([updated.TriggeredByUserId], {
+        title: "Seu SOS foi encerrado",
+        body: `${quem?.FullName ?? "Alguém da família"} encerrou o seu alerta. Se ainda precisar de ajuda, acione o SOS de novo.`,
+        data: { type: "sos", sosId: updated.Id, status: "closed" },
+      });
+    }
     await writeAudit({ actorUserId: request.user.sub, action: "SosClosed", sourceType: "Sos", targetUserId: updated.TriggeredByUserId, familyId: updated.FamilyId, metadata: { sosId: updated.Id } });
     return mapSos(updated);
   });

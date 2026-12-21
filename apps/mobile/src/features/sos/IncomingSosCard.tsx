@@ -10,7 +10,7 @@ import { formatSeenAt } from "@/lib/formatTime";
 import { reverseGeocodeLabel } from "@/services/location/locationService";
 import { useSession } from "@/stores/session";
 import { useFamilyMap } from "@/features/family/queries";
-import { useAcknowledgeSos } from "./queries";
+import { useAcknowledgeSos, useCloseSos } from "./queries";
 import { hasCoords, incomingAckState, mapsUrl, telUrl } from "./sosCard";
 import type { IncomingSosDto } from "@/services/api/types";
 
@@ -27,6 +27,7 @@ export function IncomingSosCard({ sos }: { sos: IncomingSosDto }) {
   const ago = useAgoLabel();
   const myUserId = useSession((s) => s.session?.userId ?? null);
   const acknowledge = useAcknowledgeSos();
+  const close = useCloseSos();
   const { data: members = [] } = useFamilyMap();
 
   const name = sos.triggeredByName;
@@ -65,6 +66,19 @@ export function IncomingSosCard({ sos }: { sos: IncomingSosDto }) {
     } catch {
       Alert.alert(t("sos.title"), t("common.genericError"));
     }
+  }
+
+  // Um SOS respondido nao expira sozinho: sem isto, se quem pediu ajuda nao
+  // conseguisse cancelar, o alerta ficava aberto para sempre na home da familia.
+  function confirmClose() {
+    Alert.alert(t("sos.title"), t("sos.closeOtherConfirm", { name: name ?? t("sos.someone") }), [
+      { text: t("sos.keepActive"), style: "cancel" },
+      {
+        text: t("sos.endActive"),
+        style: "destructive",
+        onPress: () => close.mutate(sos.id, { onError: () => Alert.alert(t("sos.title"), t("common.genericError")) }),
+      },
+    ]);
   }
 
   function seeOnMap() {
@@ -183,6 +197,16 @@ export function IncomingSosCard({ sos }: { sos: IncomingSosDto }) {
           onPress={seeOnMap}
         />
       </View>
+
+      {sos.canClose && ack.kind !== "none" ? (
+        <Button
+          label={t("sos.endActive")}
+          variant="ghost"
+          icon="close-circle-outline"
+          loading={close.isPending}
+          onPress={confirmClose}
+        />
+      ) : null}
     </Card>
   );
 }

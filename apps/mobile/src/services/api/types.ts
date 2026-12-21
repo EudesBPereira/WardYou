@@ -213,6 +213,7 @@ export interface IncomingSosDto extends SosEventDto {
   triggeredByUserId?: string | null;
   triggeredByPhone?: string | null;
   batteryLevel?: number | null;
+  canClose?: boolean;
 }
 
 

@@ -17,7 +17,7 @@ import {
   type MedicationDto,
   type MedicationInput,
 } from "@/features/elder/queries";
-import { isForToday } from "@/features/elder/medLogic";
+import { isDoseLate, isForToday } from "@/features/elder/medLogic";
 
 const ALL_DAYS = 0b0111_1111;
 
@@ -83,9 +83,12 @@ export default function ElderDetailScreen() {
       m.times.map((time) => ({
         key: `${m.id}-${time}`,
         label: `${time} ${m.name}`,
+        time,
+        createdAt: m.createdAt,
         taken: adherence.some((a) => a.medicationId === m.id && a.time === time),
       })),
     )
+    .map((d) => ({ ...d, late: isDoseLate(d.time, d.taken, new Date(), d.createdAt) }))
     .sort((a, b) => a.label.localeCompare(b.label));
 
   // One entry per day, newest first (a day may have several check-ins).
@@ -139,7 +142,7 @@ export default function ElderDetailScreen() {
     <ScreenContainer>
       <ScreenHeader
         title={t("elder.medications")}
-        subtitle={t("elder.med.subtitle")}
+        subtitle={[elderName, t("elder.med.subtitle")].filter(Boolean).join(" · ")}
         onBack={() => router.back()}
         action={
           form ? undefined : (
@@ -220,15 +223,15 @@ export default function ElderDetailScreen() {
             {dosesToday.map((d) => (
               <View
                 key={d.key}
-                className={`flex-row items-center gap-1 rounded-full px-3 py-1.5 ${d.taken ? "bg-safe-50" : "bg-surface-alt"}`}
+                className={`flex-row items-center gap-1 rounded-full px-3 py-1.5 ${d.taken ? "bg-safe-50" : d.late ? "bg-danger-50" : "bg-surface-alt"}`}
               >
                 <Ionicons
-                  name={d.taken ? "checkmark-circle" : "ellipse-outline"}
+                  name={d.taken ? "checkmark-circle" : d.late ? "alert-circle" : "ellipse-outline"}
                   size={14}
-                  color={d.taken ? colors.safe[600] : colors["ink-subtle"]}
+                  color={d.taken ? colors.safe[600] : d.late ? colors.danger[500] : colors["ink-subtle"]}
                 />
-                <Text variant="caption" color={d.taken ? "safe" : "muted"}>
-                  {d.label}
+                <Text variant="caption" color={d.taken ? "safe" : d.late ? "danger" : "muted"}>
+                  {d.late ? `${d.label} · ${t("elderHome.medLate")}` : d.label}
                 </Text>
               </View>
             ))}
@@ -304,8 +307,8 @@ export default function ElderDetailScreen() {
           <DayPicker value={form.daysOfWeek} labels={dayLabels} onChange={(d) => setForm({ ...form, daysOfWeek: d })} />
 
           <View className="mt-1 flex-row gap-3">
-            <Button label={t("common.cancel")} variant="secondary" onPress={() => setForm(null)} />
-            <Button label={t("common.save")} loading={save.isPending} disabled={!form.name.trim() || form.times.length === 0 || form.daysOfWeek === 0} onPress={submit} />
+            <Button label={t("common.cancel")} variant="secondary" fullWidth={false} className="flex-1" onPress={() => setForm(null)} />
+            <Button label={t("common.save")} fullWidth={false} className="flex-1" loading={save.isPending} disabled={!form.name.trim() || form.times.length === 0 || form.daysOfWeek === 0} onPress={submit} />
           </View>
         </Card>
       ) : awaitingConsent ? (

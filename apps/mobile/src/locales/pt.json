@@ -524,6 +524,8 @@
     "activeBody": "Quando estiver em segurança, encerre o alerta.",
     "cancelActive": "Cancelar SOS",
     "cancelConfirm": "Encerrar o alerta de emergência? Faça isso só quando estiver em segurança.",
+    "closeOtherConfirm": "{{name}} já está em segurança? O alerta será encerrado para toda a família, e a pessoa será avisada de que você encerrou.",
+    "someone": "A pessoa",
     "keepActive": "Manter alerta",
     "endActive": "Encerrar alerta",
     "config": {

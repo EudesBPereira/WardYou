@@ -21,6 +21,7 @@ export interface MedicationDto {
   times: string[];
   daysOfWeek: number;
   isActive: boolean;
+  createdAt?: string;
 }
 
 export interface MedicationInput {

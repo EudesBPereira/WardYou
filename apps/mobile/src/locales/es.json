@@ -524,6 +524,8 @@
     "activeBody": "Cuando estés a salvo, termina la alerta.",
     "cancelActive": "Cancelar SOS",
     "cancelConfirm": "¿Terminar la alerta de emergencia? Hazlo solo cuando estés a salvo.",
+    "closeOtherConfirm": "¿{{name}} ya está a salvo? La alerta terminará para toda la familia y se le avisará de que tú la terminaste.",
+    "someone": "Esta persona",
     "keepActive": "Mantener alerta",
     "endActive": "Terminar alerta",
     "config": {

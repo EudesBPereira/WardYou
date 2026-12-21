@@ -55,10 +55,11 @@ export function ElderHome() {
         time,
         name: m.name,
         dosage: m.dosage,
+        createdAt: m.createdAt,
         taken: adherence.some((a) => a.medicationId === m.id && a.time === time),
       })),
     )
-    .map((d) => ({ ...d, late: isDoseLate(d.time, d.taken, now) }))
+    .map((d) => ({ ...d, late: isDoseLate(d.time, d.taken, now, d.createdAt) }))
     .sort((a, b) => a.time.localeCompare(b.time));
   const lateMeds = todayMeds.filter((m) => m.late);
 

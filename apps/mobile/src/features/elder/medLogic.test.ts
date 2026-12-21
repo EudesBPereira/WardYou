@@ -30,3 +30,9 @@ test("horario futuro nao e atrasado; horario invalido tambem nao", () => {
   assert.equal(isDoseLate("21:00", false, at(8, 0)), false);
   assert.equal(isDoseLate("abc", false, at(8, 0)), false);
 });
+
+test("dose de antes do cadastro do remedio nao nasce atrasada", () => {
+  assert.equal(isDoseLate("08:00", false, at(13, 30), at(13, 0).toISOString()), false);
+  assert.equal(isDoseLate("13:05", false, at(13, 30), at(13, 0).toISOString()), true);
+  assert.equal(isDoseLate("08:00", false, at(13, 30), "2020-01-01T00:00:00Z"), true);
+});

@@ -24,6 +24,7 @@ interface MedicationRow {
   Times: string;
   DaysOfWeek: number;
   IsActive: boolean;
+  CreatedAt: Date;
 }
 
 function mapMedication(m: MedicationRow) {
@@ -35,6 +36,7 @@ function mapMedication(m: MedicationRow) {
     times: m.Times ? m.Times.split(",").map((t) => t.trim()).filter(Boolean) : [],
     daysOfWeek: m.DaysOfWeek,
     isActive: m.IsActive,
+    createdAt: m.CreatedAt.toISOString(),
   };
 }
 

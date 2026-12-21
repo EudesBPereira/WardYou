@@ -23,6 +23,7 @@ import { ProtectionStatusCard } from "@/features/protection/ProtectionStatusCard
 import { ElderHome } from "@/features/home/ElderHome";
 import { ProfileButton } from "@/components/ProfileButton";
 import { HomeTop } from "@/features/home/HomeTop";
+import { useIncomingSos } from "@/features/sos/queries";
 
 /** Report this device's position on open so the family map / trip companion and
  *  presence stay fresh. Best-effort; skipped in mock mode. */
@@ -103,6 +104,7 @@ export default function HomeScreen() {
 function AdultHome({ canApprove, hasFamily }: { canApprove: boolean; hasFamily: boolean }) {
   const { t } = useTranslation();
   const { data: allMembers = [] } = useFamilyMap();
+  const sosOpen = (useIncomingSos().data?.length ?? 0) > 0;
   useReportLocationOnOpen();
 
   // A member awaiting approval isn't a full family member yet: keep them out of
@@ -135,12 +137,14 @@ function AdultHome({ canApprove, hasFamily }: { canApprove: boolean; hasFamily: 
       {/* Estado da protecao tambem no aparelho do responsavel: GPS desligado,
           permissao negada ou push bloqueado AQUI quebram o produto do mesmo
           jeito — o pai deixa de ver a familia e de receber alerta de SOS. */}
-      <ProtectionStatusCard modoCrianca={false} />
+      {sosOpen ? null : <ProtectionStatusCard modoCrianca={false} />}
 
       {/* Hero = PIOR estado real da familia (SOS -> crianca sem protecao -> sem
           sinal -> ok), mais "Primeiros passos" e "Aguardando voce". Nunca mais
           "Todos seguros" incondicional. */}
       <HomeTop canApprove={canApprove} hasFamily={hasFamily} allMembers={allMembers} />
+      {/* Com um SOS aberto na familia, a emergencia vem primeiro. */}
+      {sosOpen ? <ProtectionStatusCard modoCrianca={false} /> : null}
 
       {/* Pending join requests — only admins/guardians can act on them. The
           approval lives in the Família tab, so nudge them there. */}
