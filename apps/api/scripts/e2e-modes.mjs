@@ -107,6 +107,7 @@ check("companheiro ve o SOS com posicao", inc && inc.latitude === SP.latitude &&
 check("...sem o telefone", inc?.triggeredByPhone === null);
 check("estranho nao ve o SOS", !(await get("/api/v1/sos/incoming", caio)).json.some((s) => s.id === sos.id));
 check("estranho nao responde ao SOS -> 404", (await put(`/api/v1/sos/${sos.id}/acknowledge`, caio)).status === 404);
+check("tela do companheiro nao oferece encerrar", inc?.canClose === false);
 check("companheiro NAO encerra o SOS do outro -> 404", (await put(`/api/v1/sos/${sos.id}/close`, bia)).status === 404);
 check("companheiro responde 'estou indo'", ok(await put(`/api/v1/sos/${sos.id}/acknowledge`, bia)));
 const act = (await get("/api/v1/sos/active", ana)).json.find((s) => s.id === sos.id);
@@ -179,6 +180,7 @@ check("quem nao cuida nao ve o check-in", !ok(await get(`/api/v1/elder/${vo.user
 const sosVo = (await post("/api/v1/sos", vo, { familyId: famElder.id, sendLocation: true, ...SP })).json;
 check("SOS do idoso chega ao cuidador", (await get("/api/v1/sos/incoming", filha)).json.some((s) => s.id === sosVo.id));
 await put(`/api/v1/sos/${sosVo.id}/acknowledge`, filha);
+check("tela do cuidador oferece encerrar", (await get("/api/v1/sos/incoming", filha)).json.find((s) => s.id === sosVo.id)?.canClose === true);
 check("cuidador pode encerrar o SOS do idoso", ok(await put(`/api/v1/sos/${sosVo.id}/close`, filha)));
 const semGps = (await post("/api/v1/sos", vo, { familyId: famElder.id, sendLocation: false })).json;
 const visto = async () => (await get("/api/v1/sos/incoming", filha)).json.find((s) => s.id === semGps.id);

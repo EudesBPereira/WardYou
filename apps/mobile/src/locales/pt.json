@@ -271,7 +271,9 @@
       "nobodySharing": "Ninguém está compartilhando a localização agora",
       "nobodySharingBody": "Peça para a família manter a localização ligada.",
       "ok": "Todos com sinal",
-      "okBody": "{{sharing}} de {{total}} compartilhando a localização"
+      "okBody": "{{sharing}} de {{total}} compartilhando a localização",
+      "okSome": "{{sharing}} de {{total}} com sinal agora",
+      "okSomeBody": "Os outros estão sem sinal no momento."
     },
     "firstSteps": {
       "title": "Primeiros passos",
@@ -309,6 +311,7 @@
       "body": "Toque para aprovar na aba Família"
     },
     "traveler": {
+      "active": "Trajeto em andamento até {{date}}. Toque para ver.",
       "title": "Viagem segura",
       "subtitle": "Compartilhe seu trajeto e deixe alguém te acompanhar.",
       "startTitle": "Iniciar um trajeto",
@@ -556,6 +559,9 @@
     "call190": "Ligar 190 (polícia)",
     "noFamilyTitle": "Ninguém da família vai receber este alerta",
     "noFamilyBody": "Você ainda não está em uma família no WardYou. Em perigo, ligue 190 (polícia), 192 (SAMU) ou 193 (bombeiros).",
+    "onlyTripTitle": "Só quem está no seu trajeto vai receber este alerta",
+    "onlyTripBody": "Você ainda não está em uma família no WardYou. Em perigo, ligue também 190 (polícia), 192 (SAMU) ou 193 (bombeiros).",
+    "incomingBodyTrip": "Quem está no trajeto com você pediu ajuda. Confirme que você viu para avisar que está a caminho.",
     "emergencyNotice": "O WardYou avisa sua família. Em emergência, ligue 190 (polícia), 192 (SAMU) ou 193 (bombeiros).",
     "emergency": {
       "police": "Polícia",

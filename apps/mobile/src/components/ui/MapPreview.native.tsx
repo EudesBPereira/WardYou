@@ -7,8 +7,9 @@ import { colors } from "@/theme";
 import type { MapPreviewProps } from "./MapPreview";
 import { AvatarMarker } from "./AvatarMarker.native";
 
-/** Padding around the pins when recentering on more than one. */
-const FIT_PADDING = { top: 48, right: 48, bottom: 48, left: 48 };
+/** Padding around the pins when recentering on more than one. The pin (61 dp) is
+ *  drawn ABOVE its coordinate, so the top needs more room than the bottom. */
+const FIT_PADDING = { top: 72, right: 48, bottom: 24, left: 48 };
 
 // Native implementation (Android/iOS) using react-native-maps with the Google
 // provider. Requires the native Maps API keys in app.config.ts. Members render

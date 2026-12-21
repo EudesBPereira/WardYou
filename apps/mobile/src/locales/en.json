@@ -271,7 +271,9 @@
       "nobodySharing": "Nobody is sharing location right now",
       "nobodySharingBody": "Ask your family to keep location on.",
       "ok": "Everyone has a signal",
-      "okBody": "{{sharing}} of {{total}} sharing location"
+      "okBody": "{{sharing}} of {{total}} sharing location",
+      "okSome": "{{sharing}} of {{total}} have a signal now",
+      "okSomeBody": "The others have no signal right now."
     },
     "firstSteps": {
       "title": "First steps",
@@ -309,6 +311,7 @@
       "body": "Tap to approve in the Family tab"
     },
     "traveler": {
+      "active": "Trip in progress until {{date}}. Tap to see it.",
       "title": "Safe travel",
       "subtitle": "Share your trip and let someone keep an eye on you.",
       "startTitle": "Start a trip",
@@ -556,6 +559,9 @@
     "call190": "Call emergency number",
     "noFamilyTitle": "Nobody in a family will receive this alert",
     "noFamilyBody": "You're not in a WardYou family yet. In danger, call your local emergency number.",
+    "onlyTripTitle": "Only the people on your trip will receive this alert",
+    "onlyTripBody": "You are not in a WardYou family yet. In danger, also call your local emergency number.",
+    "incomingBodyTrip": "Someone on your trip asked for help. Confirm you saw it to let them know you are on your way.",
     "emergencyNotice": "WardYou alerts your family. In an emergency, call your local emergency number.",
     "emergency": {
       "police": "Police",

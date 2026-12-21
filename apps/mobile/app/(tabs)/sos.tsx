@@ -18,6 +18,7 @@ import { getBiometricSupport } from "@/services/auth/biometrics";
 import { confirmSensitive } from "@/services/auth/confirmSensitive";
 import { useMyFamilies, useFamilyMembers } from "@/features/family/queries";
 import { useActiveSos, useCloseSos, useIncomingSos } from "@/features/sos/queries";
+import { useTrips } from "@/features/trips/queries";
 import { useFireSos } from "@/features/sos/useFireSos";
 import { useSession } from "@/stores/session";
 import { IncomingSosCard } from "@/features/sos/IncomingSosCard";
@@ -46,6 +47,7 @@ export default function SosScreen() {
   const close = useCloseSos();
   const { data: incomingSos = [] } = useIncomingSos();
   const { data: familyMembers = [], isSuccess: membersLoaded } = useFamilyMembers();
+  const { data: trips } = useTrips();
   const myUserId = useSession((s) => s.session?.userId ?? null);
   const localAcks = useSosAckStore((s) => s.acks);
 
@@ -160,7 +162,13 @@ export default function SosScreen() {
     (m) => m.membershipStatus === "active" && (!m.userId || m.userId !== myUserId),
   ).length;
   const noFamily = families.length === 0 || (membersLoaded && otherActiveMembers === 0);
-  const recipients = sentRecipientCount(active, membersLoaded ? otherActiveMembers : null);
+  // Companheiros de trajeto em andamento tambem recebem (o viajante sem familia
+  // lia "ninguem recebeu" com o alerta entregue ao companheiro).
+  const tripCompanions = Math.max(
+    0,
+    ...(trips ?? []).filter((trip) => trip.status === "active").map((trip) => trip.memberCount - 1),
+  );
+  const recipients = sentRecipientCount(active, membersLoaded ? Math.max(otherActiveMembers, tripCompanions) : null);
 
   async function fireSos() {
     const criado = await fire(families[0]?.id);
@@ -324,7 +332,7 @@ export default function SosScreen() {
       {active ? (
         <ActiveSosCard
           sos={active}
-          noFamily={noFamily}
+          noFamily={noFamily && !recipients}
           recipients={recipients}
           onCancel={handleCancel}
           cancelling={close.isPending}
@@ -334,9 +342,9 @@ export default function SosScreen() {
       {/* Sem familia e sem alerta ativo: avisa ANTES de o dono apertar. */}
       {!active && noFamily && membersLoaded ? (
         <Card className="mb-2 gap-1 border border-warning/40">
-          <Text variant="body-strong">{t("sos.noFamilyTitle")}</Text>
+          <Text variant="body-strong">{t(tripCompanions > 0 ? "sos.onlyTripTitle" : "sos.noFamilyTitle")}</Text>
           <Text variant="caption" color="muted">
-            {t("sos.noFamilyBody")}
+            {t(tripCompanions > 0 ? "sos.onlyTripBody" : "sos.noFamilyBody")}
           </Text>
         </Card>
       ) : null}

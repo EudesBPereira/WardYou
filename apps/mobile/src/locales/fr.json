@@ -271,7 +271,9 @@
       "nobodySharing": "Personne ne partage sa position en ce moment",
       "nobodySharingBody": "Demandez à votre famille de garder la localisation activée.",
       "ok": "Tout le monde a du signal",
-      "okBody": "{{sharing}} sur {{total}} partagent leur position"
+      "okBody": "{{sharing}} sur {{total}} partagent leur position",
+      "okSome": "{{sharing}} sur {{total}} ont du signal maintenant",
+      "okSomeBody": "Les autres n'ont pas de signal pour le moment."
     },
     "firstSteps": {
       "title": "Premiers pas",
@@ -309,6 +311,7 @@
       "body": "Touchez pour approuver dans l'onglet Famille"
     },
     "traveler": {
+      "active": "Trajet en cours jusqu'au {{date}}. Touchez pour le voir.",
       "title": "Voyage en sécurité",
       "subtitle": "Partagez votre trajet et laissez quelqu'un veiller sur vous.",
       "startTitle": "Démarrer un trajet",
@@ -556,6 +559,9 @@
     "call190": "Appeler les urgences",
     "noFamilyTitle": "Personne de la famille ne recevra cette alerte",
     "noFamilyBody": "Vous n'êtes pas encore dans une famille WardYou. En danger, appelez votre numéro d'urgence local.",
+    "onlyTripTitle": "Seules les personnes de votre trajet recevront cette alerte",
+    "onlyTripBody": "Vous n'êtes pas encore dans une famille WardYou. En danger, appelez aussi le numéro d'urgence local.",
+    "incomingBodyTrip": "Une personne de votre trajet a demandé de l'aide. Confirmez que vous l'avez vu pour la prévenir que vous arrivez.",
     "emergencyNotice": "WardYou prévient votre famille. En cas d'urgence, appelez votre numéro d'urgence local.",
     "emergency": {
       "police": "Police",

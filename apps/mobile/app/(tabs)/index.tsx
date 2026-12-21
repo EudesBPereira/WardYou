@@ -23,7 +23,10 @@ import { ProtectionStatusCard } from "@/features/protection/ProtectionStatusCard
 import { ElderHome } from "@/features/home/ElderHome";
 import { ProfileButton } from "@/components/ProfileButton";
 import { HomeTop } from "@/features/home/HomeTop";
+import { FamilyStatusHero } from "@/features/home/FamilyStatusHero";
+import { computeHomeStatus } from "@/features/home/homeStatus";
 import { useIncomingSos } from "@/features/sos/queries";
+import { useTrips } from "@/features/trips/queries";
 
 /** Report this device's position on open so the family map / trip companion and
  *  presence stay fresh. Best-effort; skipped in mock mode. */
@@ -254,6 +257,8 @@ function AdultHome({ canApprove, hasFamily }: { canApprove: boolean; hasFamily: 
  *  trip-focused hero and the shortcuts a traveler needs (Trajetos + SOS). */
 function TravelerHome() {
   const { t } = useTranslation();
+  const { data: incomingSos = [] } = useIncomingSos();
+  const active = useTrips().data?.find((trip) => trip.status === "active");
   useReportLocationOnOpen();
 
   const cards: Quick[] = [
@@ -270,18 +275,31 @@ function TravelerHome() {
         <ProfileButton />
       </View>
 
-      {/* Traveler hero */}
-      <Card tone="brand" className="mt-2 gap-3">
+      {/* A travel companion's SOS reaches this phone too, family or not. */}
+      {incomingSos.length > 0 ? (
+        <FamilyStatusHero
+          status={computeHomeStatus({ hasFamily: true, myUserId: null, incomingSos, members: [], children: [] })}
+        />
+      ) : null}
+      {/* The trip is only as good as this phone's location and notifications. */}
+      <ProtectionStatusCard modoCrianca={false} />
+
+      {/* Traveler hero: the running trip, or what the app is for. */}
+      <Card
+        tone="brand"
+        className="mt-2 gap-3"
+        onPress={active ? () => router.navigate(`/trips/${active.id}` as never) : undefined}
+      >
         <View className="flex-row items-center gap-3">
           <View className="h-12 w-12 items-center justify-center rounded-2xl bg-white/15">
             <Ionicons name="navigate" size={26} color="#FFFFFF" />
           </View>
           <View className="flex-1">
             <Text variant="title" color="inverse">
-              {t("home.traveler.title")}
+              {active ? active.name : t("home.traveler.title")}
             </Text>
             <Text variant="caption" color="inverse" className="opacity-90">
-              {t("home.traveler.subtitle")}
+              {active ? t("home.traveler.active", { date: active.endsLabel }) : t("home.traveler.subtitle")}
             </Text>
           </View>
         </View>

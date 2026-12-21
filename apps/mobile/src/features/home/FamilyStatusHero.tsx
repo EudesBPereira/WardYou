@@ -75,8 +75,13 @@ export function FamilyStatusHero({ status }: { status: HomeStatus }) {
       icon = "location-outline";
       break;
     default:
-      title = t("home.hero.ok");
-      subtitle = t("home.hero.okBody", { sharing: status.sharing, total: status.total });
+      // "Everyone has a signal" only when it is everyone.
+      title = status.sharing < status.total
+        ? t("home.hero.okSome", { sharing: status.sharing, total: status.total })
+        : t("home.hero.ok");
+      subtitle = status.sharing < status.total
+        ? t("home.hero.okSomeBody")
+        : t("home.hero.okBody", { sharing: status.sharing, total: status.total });
       icon = "shield-checkmark";
   }
 

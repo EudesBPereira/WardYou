@@ -147,7 +147,7 @@ export function IncomingSosCard({ sos }: { sos: IncomingSosDto }) {
 
       {ack.kind === "none" ? (
         <Text variant="caption" color="muted">
-          {t("sos.incomingBody")}
+          {t(sos.canClose === false ? "sos.incomingBodyTrip" : "sos.incomingBody")}
         </Text>
       ) : (
         <View className="flex-row items-center gap-2 rounded-xl bg-safe-50 p-3">

@@ -83,6 +83,10 @@ export function AvatarMarker({ coordinate, name, photoUri, isMe, isOnline = true
 
   return (
     <Marker
+      // A new native marker when its look changes: recolouring the mounted one
+      // (someone going from "no signal" to "online") captured it at 46x46 instead
+      // of 58x61, a pin cut in half (seen on 2026-12-21).
+      key={`${showPhoto}|${isMe}|${isOnline}`}
       ref={markerRef}
       coordinate={coordinate}
       anchor={{ x: 0.5, y: 1 }}
