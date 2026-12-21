@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { KeyboardAvoidingView, Platform, View } from "react-native";
+import { Alert, KeyboardAvoidingView, Platform, View } from "react-native";
 import { router } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { Ionicons } from "@expo/vector-icons";
@@ -23,9 +23,10 @@ export default function ForgotPasswordScreen() {
       await authApi.forgotPassword(email.trim());
       setSent(true);
     } catch {
-      // The endpoint never fails on unknown emails; treat errors as "sent" too
-      // so we never leak whether an address exists.
-      setSent(true);
+      // Unknown emails also answer OK, so an error here is always a real failure
+      // (no network, server down) and showing it leaks nothing. It used to say
+      // "sent" and leave the person waiting for an email that never left.
+      Alert.alert(t("auth.forgot.title"), t("common.genericError"));
     } finally {
       setLoading(false);
     }
