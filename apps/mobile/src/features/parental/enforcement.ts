@@ -79,6 +79,10 @@ const HAS_POLICY_KEY = "wardyou_has_child_policy";
 /** User id of the child whose rules are applied on this phone (absent = none). */
 const ENFORCED_CHILD_KEY = "wardyou_enforced_child";
 
+/** How many times this process lifted the rules. A sync that started before a
+ *  release must not write them back (seen on device: blocked again for 100 ms). */
+let releases = 0;
+
 /** Short stand-in for the app list: SecureStore is meant for small values. */
 function fingerprint(names: string[]): string {
   let h = 5381;
@@ -161,10 +165,9 @@ export function openUsageAccessSettings(): void {
  * caller's own id — these are the self-service parental endpoints), computes
  * the effective enforcement state locally, and pushes it into the native
  * AccessibilityService's cache. Android-only; a safe no-op elsewhere. Meant to
- * be called from the same ~60s loop as the existing heartbeat (see ChildHome).
+ * be called through `fullParentalSync`, which reads a fresh time budget first.
  */
-export async function syncEnforcement(childUserId: string, budget: TimeBudget): Promise<void> {
-  if (Platform.OS !== "android") return;
+async function syncEnforcement(childUserId: string, budget: TimeBudget, startedAt: number): Promise<void> {
   try {
     const [policy, appRules, sleepSchedule, blockSchedules] = await Promise.all([
       apiClient.get<PolicyDto>(`/api/v1/parental/children/${childUserId}/policy`),
@@ -172,6 +175,7 @@ export async function syncEnforcement(childUserId: string, budget: TimeBudget): 
       apiClient.get<SleepDto>(`/api/v1/parental/children/${childUserId}/sleep-schedule`),
       apiClient.get<BlockDto[]>(`/api/v1/parental/children/${childUserId}/block-schedules`),
     ]);
+    if (startedAt !== releases) return; // released while this was in flight
     // Firewall / default-deny is the child model: block everything except what
     // the guardian allowed.
     const state = computeEnforcementState({
@@ -275,6 +279,7 @@ export async function reportInstalledApps(onlyIfChanged = false): Promise<void> 
 export async function fullParentalSync(childUserId: string): Promise<void> {
   if (Platform.OS !== "android") return;
   try {
+    const startedAt = releases;
     await reportUsage(childUserId);
     const status = await apiClient.get<{ hasPolicy: boolean } & TimeBudget>("/api/v1/parental/my-status");
     await storage.setItem(HAS_POLICY_KEY, status?.hasPolicy ? "1" : "0");
@@ -283,7 +288,7 @@ export async function fullParentalSync(childUserId: string): Promise<void> {
       if ((await storage.getItem(ENFORCED_CHILD_KEY)) === childUserId) await releaseEnforcement("sem familia");
       return;
     }
-    await syncEnforcement(childUserId, status);
+    await syncEnforcement(childUserId, status, startedAt);
   } catch (e) {
     /* best-effort — the 60s loop is the fallback */
     AppBlock.nativeLog(PARENTAL_LOG, `fullParentalSync FALHOU (${errName(e)})`);
@@ -297,6 +302,7 @@ export async function fullParentalSync(childUserId: string): Promise<void> {
  */
 export async function releaseEnforcement(reason: string): Promise<void> {
   if (Platform.OS !== "android") return;
+  releases += 1;
   AppBlock.setEnforcementState({
     enabled: false,
     blockAll: false,

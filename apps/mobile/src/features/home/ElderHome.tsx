@@ -4,6 +4,7 @@ import { router } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { Ionicons } from "@expo/vector-icons";
 import { ScreenContainer, Card, Text, TypeScaleProvider } from "@/components/ui";
+import { useEmptyText } from "@/components/useEmptyText";
 import { ElderSos } from "@/features/elder/ElderSos";
 import { isDoseLate, isForToday } from "@/features/elder/medLogic";
 import { ProfileButton } from "@/components/ProfileButton";
@@ -17,6 +18,7 @@ import { useMyMedications, useMyCheckInStatus, useCheckIn, useMyAdherence, useMa
  *  today's medications and nothing to manage. */
 export function ElderHome() {
   const { t } = useTranslation();
+  const emptyText = useEmptyText();
   const { data: medications = [] } = useMyMedications();
   const { data: checkInStatus } = useMyCheckInStatus();
   const { data: adherence = [] } = useMyAdherence();
@@ -128,7 +130,7 @@ export function ElderHome() {
         <Card className="mt-3 items-center gap-2 py-8">
           <Ionicons name="medkit-outline" size={30} color={colors["ink-muted"]} />
           <Text variant="body" color="muted">
-            {t("elderHome.medsEmpty")}
+            {emptyText("elderHome.medsEmpty")}
           </Text>
         </Card>
       ) : (

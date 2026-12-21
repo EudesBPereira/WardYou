@@ -3,6 +3,7 @@ import { router } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { Ionicons } from "@expo/vector-icons";
 import { Button, ScreenContainer, ScreenHeader, Card, Text, ListItem, Avatar, TypeScaleProvider } from "@/components/ui";
+import { useEmptyText } from "@/components/useEmptyText";
 import { colors } from "@/theme";
 import { useFamilyMembers, useMyFamilies } from "@/features/family/queries";
 import { useConfirmExit } from "@/features/family/useConfirmExit";
@@ -17,6 +18,7 @@ import { useSession } from "@/stores/session";
  */
 export default function ElderFamilyScreen() {
   const { t } = useTranslation();
+  const emptyText = useEmptyText();
   const { data: members = [], isLoading } = useFamilyMembers();
   const { data: families = [] } = useMyFamilies();
   const exit = useConfirmExit();
@@ -38,7 +40,7 @@ export default function ElderFamilyScreen() {
           <Card className="mt-2 items-center gap-2 py-8">
             <Ionicons name="people-outline" size={32} color={colors["ink-muted"]} />
             <Text variant="body" color="muted" className="text-center">
-              {t("elderHome.family.empty")}
+              {emptyText("elderHome.family.empty")}
             </Text>
           </Card>
         ) : (

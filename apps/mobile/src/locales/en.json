@@ -536,7 +536,7 @@
     "holdingButton": "Keep holding…",
     "sentButton": "Sent",
     "holdHint": "Hold to prevent accidental triggers.",
-    "sendError": "Couldn't send the alert. Please try again.",
+    "sendError": "The alert could not be sent. Check your internet and try again. If it is urgent, call emergency services.",
     "activeTitle": "SOS active",
     "activeBody": "When you're safe, end the alert.",
     "cancelActive": "Cancel SOS",
@@ -1365,10 +1365,10 @@
   },
   "appLock": {
     "section": "Security",
-    "settingTitle": "Biometric lock",
-    "settingBody": "Require your fingerprint or face to open WardYou.",
+    "settingTitle": "App lock",
+    "settingBody": "Ask for your fingerprint, face or phone PIN to open WardYou.",
     "title": "WardYou locked",
-    "body": "Use your fingerprint or face to open.",
+    "body": "Use your fingerprint, face or phone PIN to open.",
     "unlock": "Unlock",
     "prompt": "Unlock WardYou",
     "confirm": "Confirm to change the lock"

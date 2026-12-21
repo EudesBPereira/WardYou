@@ -5,39 +5,10 @@ import { AppState, Platform } from "react-native";
 // safe default (never throws) — a device without biometrics simply reports it
 // as unavailable and the app falls back to whatever it did before.
 
-export interface BiometricSupport {
-  /** Hardware present AND at least one fingerprint/face enrolled. */
-  available: boolean;
-  /** "fingerprint" | "face" | "iris" | "biometric" — for copy/icon choice. */
-  kind: "fingerprint" | "face" | "iris" | "biometric";
-}
-
-export async function getBiometricSupport(): Promise<BiometricSupport> {
-  if (Platform.OS === "web") return { available: false, kind: "biometric" };
-  try {
-    const LA = require("expo-local-authentication");
-    const hasHardware = await LA.hasHardwareAsync();
-    const enrolled = await LA.isEnrolledAsync();
-    let kind: BiometricSupport["kind"] = "biometric";
-    try {
-      const types = await LA.supportedAuthenticationTypesAsync();
-      if (types.includes(LA.AuthenticationType.FACIAL_RECOGNITION)) kind = "face";
-      else if (types.includes(LA.AuthenticationType.FINGERPRINT)) kind = "fingerprint";
-      else if (types.includes(LA.AuthenticationType.IRIS)) kind = "iris";
-    } catch {
-      /* keep the generic kind */
-    }
-    return { available: !!hasHardware && !!enrolled, kind };
-  } catch {
-    return { available: false, kind: "biometric" };
-  }
-}
-
 /**
  * Whether this device can authenticate the owner AT ALL — biometrics enrolled
- * OR a screen lock (PIN/pattern/password) set. `getBiometricSupport` only
- * covers biometrics; this also catches "no fingerprint but has a lock screen",
- * which the OS prompt accepts because `disableDeviceFallback` is false.
+ * OR a screen lock (PIN/pattern/password) set. A phone with "no fingerprint
+ * but a lock screen" counts: the OS prompt accepts it because `disableDeviceFallback` is false.
  *
  * Usado por `confirmSensitive` para distinguir "o usuario cancelou" de "este
  * aparelho nao tem como autenticar ninguem" — no segundo caso exigir

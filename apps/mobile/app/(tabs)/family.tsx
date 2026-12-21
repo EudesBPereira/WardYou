@@ -13,6 +13,7 @@ import {
   ListItem,
   InputModal,
   Button,
+  ErrorState,
 } from "@/components/ui";
 import { colors } from "@/theme";
 import { suppressNextRelock } from "@/stores/appLock";
@@ -124,7 +125,10 @@ function Group({ title, members }: { title: string; members: FamilyMemberVM[] })
 export default function FamilyScreen() {
   const { t } = useTranslation();
   const { data: members = [], isLoading } = useFamilyMembers();
-  const { data: families = [] } = useMyFamilies();
+  const familiesQuery = useMyFamilies();
+  const families = familiesQuery.data ?? [];
+  // No answer from the server: not the moment to offer "create a family".
+  const unknown = familiesQuery.isError && !familiesQuery.data;
   const createFamily = useCreateFamily();
   const invite = useFamilyInvite();
   const join = useJoinFamily();
@@ -230,8 +234,12 @@ ${data.inviteLink}`);
         action={<ProfileButton />}
       />
 
+      {unknown ? (
+        <ErrorState onRetry={() => void familiesQuery.refetch()} retrying={familiesQuery.isFetching} />
+      ) : null}
+
       {/* Invite / create family */}
-      <Card onPress={handleInvite} className="mt-2 flex-row items-center gap-3">
+      <Card onPress={handleInvite} className={unknown ? "hidden" : "mt-2 flex-row items-center gap-3"}>
         <View className="h-11 w-11 items-center justify-center rounded-2xl bg-brand-50">
           <Ionicons name={hasFamily ? "link" : "add"} size={22} color={colors.brand[500]} />
         </View>

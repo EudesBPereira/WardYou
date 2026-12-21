@@ -4,6 +4,7 @@ import { router } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { Ionicons } from "@expo/vector-icons";
 import { ScreenContainer, ScreenHeader, Card, Text, ListItem, InputModal } from "@/components/ui";
+import { useEmptyText } from "@/components/useEmptyText";
 import { colors } from "@/theme";
 import { useMyFamilies } from "@/features/family/queries";
 import { useZones, useCreateZone } from "@/features/zones/queries";
@@ -13,6 +14,7 @@ const DEFAULT_RADIUS = 200;
 
 export default function ZonesScreen() {
   const { t } = useTranslation();
+  const emptyText = useEmptyText();
   const { data: families = [] } = useMyFamilies();
   const familyId = families[0]?.id;
   const { data: zones = [], isLoading } = useZones(familyId);
@@ -67,7 +69,7 @@ export default function ZonesScreen() {
       {!familyId ? (
         <Card className="mt-2">
           <Text variant="body" color="muted">
-            {t("zones.needFamily")}
+            {emptyText("zones.needFamily")}
           </Text>
         </Card>
       ) : isLoading ? (
@@ -76,7 +78,7 @@ export default function ZonesScreen() {
         <Card className="mt-2 items-center gap-2 py-8">
           <Ionicons name="map-outline" size={28} color={colors["ink-subtle"]} />
           <Text variant="body" color="muted">
-            {t("zones.empty")}
+            {emptyText("zones.empty")}
           </Text>
         </Card>
       ) : (

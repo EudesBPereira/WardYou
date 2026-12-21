@@ -4,6 +4,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { Ionicons } from "@expo/vector-icons";
 import { ScreenContainer, ScreenHeader, Card, Text, ListItem, Button, Badge, DayPicker, TimePickerModal } from "@/components/ui";
+import { useEmptyText } from "@/components/useEmptyText";
 import { confirmDelete } from "@/lib/confirmDelete";
 import { colors } from "@/theme";
 import { ApiError } from "@/services/api/client";
@@ -33,6 +34,7 @@ const blankForm: Form = { index: null, name: "", dosage: "", times: [], daysOfWe
 
 export default function ElderDetailScreen() {
   const { t, i18n } = useTranslation();
+  const emptyText = useEmptyText();
   const { elderUserId } = useLocalSearchParams<{ elderUserId: string }>();
   const cid = elderUserId as string;
   const dayLabels = t("parental.weekdays").split(",");
@@ -324,7 +326,7 @@ export default function ElderDetailScreen() {
         <Card className="mt-2 items-center gap-2 py-8">
           <Ionicons name="medkit-outline" size={28} color={colors["ink-subtle"]} />
           <Text variant="body" color="muted">
-            {t("elder.noMeds")}
+            {emptyText("elder.noMeds")}
           </Text>
         </Card>
       ) : (

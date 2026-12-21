@@ -4,6 +4,7 @@ import { router } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { Ionicons } from "@expo/vector-icons";
 import { ScreenContainer, Card, Text, Button } from "@/components/ui";
+import { useEmptyText } from "@/components/useEmptyText";
 import { ProfileButton } from "@/components/ProfileButton";
 import { colors } from "@/theme";
 import { useMocks } from "@/lib/env";
@@ -17,9 +18,7 @@ import {
   useHeartbeat,
 } from "@/features/parental/childQueries";
 import {
-  syncEnforcement,
   fullParentalSync,
-  reportUsage,
   reportInstalledApps,
   isAccessibilityServiceEnabled,
   isUsageAccessEnabled,
@@ -56,6 +55,7 @@ function formatMinutes(min: number): string {
  *  screen time via tasks. Management features are never shown here. */
 export function ChildHome() {
   const { t } = useTranslation();
+  const emptyText = useEmptyText();
   const session = useSession((s) => s.session);
   const { data: status, isLoading } = useMyParentalStatus();
   const { data: myTasks } = useMyTasks();
@@ -104,12 +104,10 @@ export function ChildHome() {
         );
       }
       if (userId) {
-        // Report real usage first so the server's remaining time is fresh, then
-        // push the enforcement decision to the AccessibilityService.
-        // Status not loaded yet: fetch it. Syncing without it wrote the bare
-        // daily limit for a moment, dropping extra time the guardian had granted.
-        if (status) reportUsage(userId).finally(() => syncEnforcement(userId, status));
-        else fullParentalSync(userId);
+        // Reports usage, reads a FRESH budget, then applies the rules. The status
+        // on screen is not reused: this timer keeps the one from when it started,
+        // so it could write back extra time already spent or rules already lifted.
+        fullParentalSync(userId);
       }
       // Newly installed apps show up for the guardian within ~15 min while the
       // child keeps the app open — not only on the next cold open.
@@ -355,7 +353,7 @@ export function ChildHome() {
           <Text variant="caption" color="inverse" className="opacity-90">
             {activeTasks.length > 0
               ? t("childHome.tasksBody", { count: activeTasks.length, min: earnableMinutes })
-              : t("childHome.tasksEmpty")}
+              : emptyText("childHome.tasksEmpty")}
           </Text>
         </View>
         <Ionicons name="chevron-forward" size={18} color="#FFFFFF" />

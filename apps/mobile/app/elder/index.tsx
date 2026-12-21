@@ -3,11 +3,13 @@ import { router } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { Ionicons } from "@expo/vector-icons";
 import { ScreenContainer, ScreenHeader, Card, Text, ListItem, Avatar } from "@/components/ui";
+import { useEmptyText } from "@/components/useEmptyText";
 import { colors } from "@/theme";
 import { useElders } from "@/features/elder/queries";
 
 export default function EldersScreen() {
   const { t } = useTranslation();
+  const emptyText = useEmptyText();
   const { data: elders = [], isLoading } = useElders();
 
   return (
@@ -20,7 +22,7 @@ export default function EldersScreen() {
         <Card className="mt-2 items-center gap-2 py-8">
           <Ionicons name="people-outline" size={28} color={colors["ink-subtle"]} />
           <Text variant="body" color="muted">
-            {t("elder.empty")}
+            {emptyText("elder.empty")}
           </Text>
         </Card>
       ) : (

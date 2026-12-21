@@ -3,6 +3,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { Ionicons } from "@expo/vector-icons";
 import { ScreenContainer, ScreenHeader, Card, Text } from "@/components/ui";
+import { useEmptyText } from "@/components/useEmptyText";
 import { colors } from "@/theme";
 import i18n from "@/i18n";
 import { useUsageOverview } from "@/features/parental/queries";
@@ -23,6 +24,7 @@ function dayLabel(iso: string) {
 
 function UsageScreenImpl() {
   const { t } = useTranslation();
+  const emptyText = useEmptyText();
   const { childUserId } = useLocalSearchParams<{ childUserId: string }>();
   const { data, isLoading } = useUsageOverview(childUserId, 7);
 
@@ -82,7 +84,7 @@ function UsageScreenImpl() {
             <Card className="items-center gap-2 py-8">
               <Ionicons name="stats-chart-outline" size={26} color={colors["ink-subtle"]} />
               <Text variant="body" color="muted">
-                {t("parental.usage.empty")}
+                {emptyText("parental.usage.empty")}
               </Text>
             </Card>
           ) : (

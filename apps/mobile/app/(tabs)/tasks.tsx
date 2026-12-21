@@ -12,6 +12,8 @@ import {
   Button,
   InputModal,
 } from "@/components/ui";
+import { useConnection } from "@/stores/connection";
+import { useEmptyText } from "@/components/useEmptyText";
 import { colors } from "@/theme";
 import { useMyProfile } from "@/features/profile/queries";
 import { useMyTasks, useCompleteTask } from "@/features/parental/childQueries";
@@ -33,6 +35,8 @@ const CATEGORY_ICONS: Record<string, keyof typeof Ionicons.glyphMap> = {
  *  shows the review status of recent submissions. */
 export default function TasksScreen() {
   const { t } = useTranslation();
+  const emptyText = useEmptyText();
+  const offline = useConnection((st) => st.hasError);
   const { data: profile } = useMyProfile();
   const { data, isLoading } = useMyTasks(profile?.appProfile === "child");
   const complete = useCompleteTask();
@@ -88,9 +92,9 @@ export default function TasksScreen() {
           <View className="h-16 w-16 items-center justify-center rounded-full bg-surface-alt">
             <Ionicons name="trophy-outline" size={30} color={colors["ink-muted"]} />
           </View>
-          <Text variant="title">{t("childTasks.empty.title")}</Text>
+          {offline ? null : <Text variant="title">{t("childTasks.empty.title")}</Text>}
           <Text variant="body" color="muted" className="text-center">
-            {t("childTasks.empty.body")}
+            {emptyText("childTasks.empty.body")}
           </Text>
         </Card>
       ) : null}

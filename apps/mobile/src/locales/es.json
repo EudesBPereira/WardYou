@@ -536,7 +536,7 @@
     "holdingButton": "Sigue manteniendo…",
     "sentButton": "Enviado",
     "holdHint": "Mantén pulsado para evitar activaciones accidentales.",
-    "sendError": "No se pudo enviar la alerta. Inténtalo de nuevo.",
+    "sendError": "No se pudo enviar la alerta. Revisa tu internet e inténtalo de nuevo. Si es urgente, llama a emergencias.",
     "activeTitle": "SOS activo",
     "activeBody": "Cuando estés a salvo, termina la alerta.",
     "cancelActive": "Cancelar SOS",
@@ -1365,10 +1365,10 @@
   },
   "appLock": {
     "section": "Seguridad",
-    "settingTitle": "Bloqueo biométrico",
-    "settingBody": "Pedir tu huella o rostro para abrir WardYou.",
+    "settingTitle": "Bloqueo de la app",
+    "settingBody": "Pedir tu huella, tu rostro o el PIN del teléfono para abrir WardYou.",
     "title": "WardYou bloqueado",
-    "body": "Usa tu huella o rostro para abrir.",
+    "body": "Usa tu huella, tu rostro o el PIN del teléfono para abrir.",
     "unlock": "Desbloquear",
     "prompt": "Desbloquea WardYou",
     "confirm": "Confirma para cambiar el bloqueo"

@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import i18n from "@/i18n";
 import { Ionicons } from "@expo/vector-icons";
 import { ScreenContainer, ScreenHeader, Card, Text, Toggle, ListItem, InputModal, Button } from "@/components/ui";
+import { useEmptyText } from "@/components/useEmptyText";
 import { colors } from "@/theme";
 import { confirmDelete } from "@/lib/confirmDelete";
 import {
@@ -50,6 +51,7 @@ const TEMP_HOURS = [1, 2, 4, 8];
 
 function AppRulesScreenImpl() {
   const { t } = useTranslation();
+  const emptyText = useEmptyText();
   const { childUserId } = useLocalSearchParams<{ childUserId: string }>();
   const { data: rules = [], isLoading } = useAppRules(childUserId);
   const { data: usage } = useDailyUsage(childUserId);
@@ -183,7 +185,7 @@ function AppRulesScreenImpl() {
         <Card className="mt-2 items-center gap-2 py-8">
           <Ionicons name="apps-outline" size={28} color={colors["ink-subtle"]} />
           <Text variant="body" color="muted" className="text-center">
-            {t("parental.apps.firewallEmpty")}
+            {emptyText("parental.apps.firewallEmpty")}
           </Text>
         </Card>
       ) : (
@@ -227,7 +229,7 @@ function AppRulesScreenImpl() {
             <Card padded={false} className="px-4">{allowed.map(renderRow)}</Card>
           ) : (
             <Text variant="caption" color="subtle" className="mb-1">
-              {t("parental.apps.allowedEmpty")}
+              {emptyText("parental.apps.allowedEmpty")}
             </Text>
           )}
 
@@ -238,7 +240,7 @@ function AppRulesScreenImpl() {
             <Card padded={false} className="px-4">{blocked.map(renderRow)}</Card>
           ) : (
             <Text variant="caption" color="subtle" className="mb-1">
-              {t("parental.apps.blockedEmpty")}
+              {emptyText("parental.apps.blockedEmpty")}
             </Text>
           )}
         </>

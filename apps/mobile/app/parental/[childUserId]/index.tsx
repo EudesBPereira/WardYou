@@ -7,6 +7,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { Ionicons } from "@expo/vector-icons";
 import { ScreenContainer, ScreenHeader, Card, Text, Toggle, ListItem, Button, Badge, DayPicker } from "@/components/ui";
+import { useEmptyText } from "@/components/useEmptyText";
 import { colors } from "@/theme";
 import {
   useChildren,
@@ -56,6 +57,7 @@ const BAND: Record<ProtectionTone, { wrap: string; icon: keyof typeof Ionicons.g
 
 export default function ChildDetailScreen() {
   const { t, i18n } = useTranslation();
+  const emptyText = useEmptyText();
   const { childUserId } = useLocalSearchParams<{ childUserId: string }>();
   const { data: policy, isLoading } = usePolicy(childUserId);
   const upsert = useUpsertPolicy(childUserId);
@@ -441,7 +443,7 @@ export default function ChildDetailScreen() {
           {tasks.length === 0 ? (
             <Card className="mt-3">
               <Text variant="body" color="muted">
-                {t("parental.tasksEmpty")}
+                {emptyText("parental.tasksEmpty")}
               </Text>
             </Card>
           ) : (

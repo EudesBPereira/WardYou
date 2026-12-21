@@ -14,6 +14,7 @@ import {
   Button,
   TimePickerModal,
 } from "@/components/ui";
+import { useEmptyText } from "@/components/useEmptyText";
 import { colors } from "@/theme";
 import {
   useSleepSchedule,
@@ -61,6 +62,7 @@ type PickerTarget = "sleepStart" | "sleepEnd" | "blockStart" | "blockEnd";
 
 function SchedulesScreenImpl() {
   const { t } = useTranslation();
+  const emptyText = useEmptyText();
   const { childUserId } = useLocalSearchParams<{ childUserId: string }>();
   const cid = childUserId as string;
   const dayLabels = t("parental.weekdays").split(",");
@@ -247,7 +249,7 @@ function SchedulesScreenImpl() {
           {blocks.length === 0 && !draft ? (
             <Card className="mt-3">
               <Text variant="body" color="muted">
-                {t("parental.schedules.blocksEmpty")}
+                {emptyText("parental.schedules.blocksEmpty")}
               </Text>
             </Card>
           ) : blocks.length > 0 ? (

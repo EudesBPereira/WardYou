@@ -20,7 +20,7 @@ import { mockUser } from "@/lib/mockData";
 import { setLanguage, SUPPORTED_LANGUAGES, type AppLanguage } from "@/i18n";
 import { useSession } from "@/stores/session";
 import { useAppLock } from "@/stores/appLock";
-import { getBiometricSupport, authenticateBiometric } from "@/services/auth/biometrics";
+import { authenticateBiometric, hasDeviceAuth } from "@/services/auth/biometrics";
 import { confirmSensitive } from "@/services/auth/confirmSensitive";
 import { authApi } from "@/services/api/auth";
 import { useMyProfile } from "@/features/profile/queries";
@@ -50,9 +50,9 @@ export default function SettingsScreen() {
   // has an enrolled fingerprint/face. Turning it on requires a live biometric.
   const lockEnabled = useAppLock((s) => s.enabled);
   const setLockEnabled = useAppLock((s) => s.setEnabled);
-  const [bio, setBio] = useState<{ available: boolean; kind: string }>({ available: false, kind: "biometric" });
+  const [canLock, setCanLock] = useState(false);
   useEffect(() => {
-    getBiometricSupport().then(setBio);
+    hasDeviceAuth().then(setCanLock);
   }, []);
 
   // Sair da conta derruba TODA a protecao de uma vez: sem sessao nao ha
@@ -150,9 +150,10 @@ export default function SettingsScreen() {
         </Card>
       ) : null}
 
-      {/* Biometric app lock (WhatsApp-style). Only shown when the device has an
-          enrolled biometric. */}
-      {Platform.OS !== "web" && bio.available ? (
+      {/* App lock (WhatsApp-style). Same condition AppLockGate uses to arm it: with
+          biometrics only, a phone with just a PIN was locked by default and had
+          no switch to turn it off. The child's app never locks. */}
+      {Platform.OS !== "web" && canLock && !isChild ? (
         <>
           <Text variant="label" color="muted" className="mb-2 mt-6">
             {t("appLock.section")}

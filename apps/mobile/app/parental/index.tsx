@@ -3,6 +3,7 @@ import { router } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { Ionicons } from "@expo/vector-icons";
 import { ScreenContainer, ScreenHeader, Card, Text, ListItem, Avatar, Button } from "@/components/ui";
+import { useEmptyText } from "@/components/useEmptyText";
 import { colors } from "@/theme";
 import {
   useChildren,
@@ -86,6 +87,7 @@ function AddChildGuide() {
 
 export default function ParentalScreen() {
   const { t } = useTranslation();
+  const emptyText = useEmptyText();
   const { data: children = [], isLoading } = useChildren();
   const { data: extraTime = [] } = usePendingExtraTime();
   const { data: completions = [] } = usePendingCompletions();
@@ -152,7 +154,7 @@ export default function ParentalScreen() {
           <Card className="items-center gap-2 py-8">
             <Ionicons name="happy-outline" size={28} color={colors["ink-subtle"]} />
             <Text variant="body" color="muted">
-              {t("parental.empty")}
+              {emptyText("parental.empty")}
             </Text>
           </Card>
           <AddChildGuide />

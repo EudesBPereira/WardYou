@@ -108,6 +108,7 @@ export const useSession = create<SessionState>((set, get) => ({
 
   clear: async () => {
     await storage.removeItem(SESSION_KEY);
+    await storage.removeItem("wardyou_last_profile"); // see profile/lastProfile.ts
     set({ status: "unauthenticated", session: null });
   },
 }));

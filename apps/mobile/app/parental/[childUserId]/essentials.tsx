@@ -4,6 +4,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { Ionicons } from "@expo/vector-icons";
 import { ScreenContainer, ScreenHeader, Card, Text, Button } from "@/components/ui";
+import { useEmptyText } from "@/components/useEmptyText";
 import { colors } from "@/theme";
 import {
   useChildren,
@@ -47,6 +48,7 @@ function toInput(r: AppRuleDto, isWhitelisted: boolean): AppRuleInput {
  */
 function EssentialsScreenImpl() {
   const { t } = useTranslation();
+  const emptyText = useEmptyText();
   const { childUserId } = useLocalSearchParams<{ childUserId: string }>();
   const { data: children = [] } = useChildren();
   const { data: rules = [], isLoading } = useAppRules(childUserId);
@@ -151,7 +153,7 @@ function EssentialsScreenImpl() {
         <Card className="mt-2 items-center gap-2 py-8">
           <Ionicons name="apps-outline" size={28} color={colors["ink-muted"]} />
           <Text variant="body" color="muted" className="text-center">
-            {t("parental.essentials.empty", { name })}
+            {emptyText("parental.essentials.empty", { name })}
           </Text>
         </Card>
       ) : (

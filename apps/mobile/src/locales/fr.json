@@ -536,7 +536,7 @@
     "holdingButton": "Continuez à maintenir…",
     "sentButton": "Envoyé",
     "holdHint": "Maintenez pour éviter les déclenchements accidentels.",
-    "sendError": "Impossible d'envoyer l'alerte. Réessayez.",
+    "sendError": "L'alerte n'a pas pu être envoyée. Vérifiez votre connexion et réessayez. En cas d'urgence, appelez les secours.",
     "activeTitle": "SOS actif",
     "activeBody": "Une fois en sécurité, mettez fin à l'alerte.",
     "cancelActive": "Annuler le SOS",
@@ -1365,10 +1365,10 @@
   },
   "appLock": {
     "section": "Sécurité",
-    "settingTitle": "Verrouillage biométrique",
-    "settingBody": "Exiger votre empreinte ou votre visage pour ouvrir WardYou.",
+    "settingTitle": "Verrouillage de l'app",
+    "settingBody": "Demander votre empreinte, votre visage ou le code du téléphone pour ouvrir WardYou.",
     "title": "WardYou verrouillé",
-    "body": "Utilisez votre empreinte ou votre visage pour ouvrir.",
+    "body": "Utilisez votre empreinte, votre visage ou le code du téléphone pour ouvrir.",
     "unlock": "Déverrouiller",
     "prompt": "Déverrouillez WardYou",
     "confirm": "Confirmez pour modifier le verrouillage"

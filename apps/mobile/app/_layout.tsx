@@ -50,6 +50,7 @@ import { DisclosureHost } from "@/features/disclosure/DisclosureHost";
 import { useAppBlockRequests } from "@/features/parental/useAppBlockRequests";
 import { useMyProfile } from "@/features/profile/queries";
 import { releaseIfNoLongerChildPhone } from "@/features/parental/enforcement";
+import { restoreLastProfile } from "@/features/profile/lastProfile";
 import { useConnection } from "@/stores/connection";
 import { ApiError } from "@/services/api/client";
 import { ConnectionBanner } from "@/components/ConnectionBanner";
@@ -231,7 +232,7 @@ export default function RootLayout() {
 
   useEffect(() => {
     loadPersistedLanguage();
-    useSession.getState().hydrate();
+    useSession.getState().hydrate().then(() => restoreLastProfile(queryClient));
     useOnboardingStore.getState().hydrate();
     useAppLock.getState().hydrate();
     // O antifurto tambem: hydrate() espelha o estado "armado" para as prefs

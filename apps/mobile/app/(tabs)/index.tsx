@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { View, Pressable } from "react-native";
+import { ActivityIndicator, View, Pressable } from "react-native";
 import { router } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { Ionicons } from "@expo/vector-icons";
@@ -9,6 +9,7 @@ import {
   Text,
   Avatar,
   Badge,
+  ErrorState,
   MapPreview,
 } from "@/components/ui";
 import type { MapMarker } from "@/components/ui";
@@ -106,7 +107,10 @@ export default function HomeScreen() {
 
 function AdultHome({ canApprove, hasFamily }: { canApprove: boolean; hasFamily: boolean }) {
   const { t } = useTranslation();
-  const { data: allMembers = [] } = useFamilyMap();
+  const map = useFamilyMap();
+  const allMembers = map.data ?? [];
+  // No answer yet (or no internet): saying "your family is just you" would be a lie.
+  const waiting = hasFamily && !map.data;
   const sosOpen = (useIncomingSos().data?.length ?? 0) > 0;
   useReportLocationOnOpen();
 
@@ -145,7 +149,13 @@ function AdultHome({ canApprove, hasFamily }: { canApprove: boolean; hasFamily: 
       {/* Hero = PIOR estado real da familia (SOS -> crianca sem protecao -> sem
           sinal -> ok), mais "Primeiros passos" e "Aguardando voce". Nunca mais
           "Todos seguros" incondicional. */}
-      <HomeTop canApprove={canApprove} hasFamily={hasFamily} allMembers={allMembers} />
+      {!waiting ? (
+        <HomeTop canApprove={canApprove} hasFamily={hasFamily} allMembers={allMembers} />
+      ) : map.isError ? (
+        <ErrorState onRetry={() => void map.refetch()} retrying={map.isFetching} />
+      ) : (
+        <ActivityIndicator className="mt-8" color={colors.brand[500]} />
+      )}
       {/* Com um SOS aberto na familia, a emergencia vem primeiro. */}
       {sosOpen ? <ProtectionStatusCard modoCrianca={false} /> : null}
 
@@ -174,7 +184,7 @@ function AdultHome({ canApprove, hasFamily }: { canApprove: boolean; hasFamily: 
           with none, they render as two hollow sections ("no locations shared",
           an empty avatar row) that only advertise emptiness. The quick-access
           card below is the way in to actually create one. */}
-      {hasFamily ? (
+      {hasFamily && !waiting ? (
         <>
           <Text variant="h2" className="mt-6">
             {t("home.mapTitle")}

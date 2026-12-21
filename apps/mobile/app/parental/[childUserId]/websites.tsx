@@ -4,6 +4,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { Ionicons } from "@expo/vector-icons";
 import { ScreenContainer, ScreenHeader, Card, Text, ListItem, InputModal, Toggle } from "@/components/ui";
+import { useEmptyText } from "@/components/useEmptyText";
 import { colors } from "@/theme";
 import { usePolicy, useSaveBlockedWebsites } from "@/features/parental/queries";
 import { RequireCapability } from "@/components/RequireCapability";
@@ -11,6 +12,7 @@ import { capabilities } from "@/lib/platformCapabilities";
 
 function WebsitesScreenImpl() {
   const { t } = useTranslation();
+  const emptyText = useEmptyText();
   const { childUserId } = useLocalSearchParams<{ childUserId: string }>();
   const { data: policy, isLoading } = usePolicy(childUserId);
   const save = useSaveBlockedWebsites(childUserId as string);
@@ -97,7 +99,7 @@ function WebsitesScreenImpl() {
         <Card className="mt-2 items-center gap-2 py-8">
           <Ionicons name="globe-outline" size={28} color={colors["ink-subtle"]} />
           <Text variant="body" color="muted">
-            {t("parental.websites.empty")}
+            {emptyText("parental.websites.empty")}
           </Text>
         </Card>
       ) : (

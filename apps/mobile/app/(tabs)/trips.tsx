@@ -13,6 +13,8 @@ import {
   ListItem,
   InputModal,
 } from "@/components/ui";
+import { useConnection } from "@/stores/connection";
+import { useEmptyText } from "@/components/useEmptyText";
 import { colors } from "@/theme";
 import { type MockTrip } from "@/lib/mockData";
 import { useTrips, useCreateTrip } from "@/features/trips/queries";
@@ -69,6 +71,8 @@ function Section({ title, trips }: { title: string; trips: MockTrip[] }) {
 
 export default function TripsScreen() {
   const { t } = useTranslation();
+  const emptyText = useEmptyText();
+  const offline = useConnection((st) => st.hasError);
   const { data: trips = [], isLoading } = useTrips();
   const createTrip = useCreateTrip();
   const [createOpen, setCreateOpen] = useState(false);
@@ -167,9 +171,9 @@ export default function TripsScreen() {
           <View className="h-16 w-16 items-center justify-center rounded-full bg-surface-alt">
             <Ionicons name="navigate" size={30} color={colors["ink-muted"]} />
           </View>
-          <Text variant="title">{t("trips.empty.title")}</Text>
+          {offline ? null : <Text variant="title">{t("trips.empty.title")}</Text>}
           <Text variant="body" color="muted" className="text-center">
-            {t("trips.empty.body")}
+            {emptyText("trips.empty.body")}
           </Text>
         </Card>
       ) : null}

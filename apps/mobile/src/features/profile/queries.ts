@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMocks } from "@/lib/env";
 import { apiClient } from "@/services/api/client";
 import { useSession } from "@/stores/session";
+import { rememberProfile } from "./lastProfile";
 
 /** Which experience the app renders. Derived server-side from family roles:
  *  child (most restricted, always wins) > elder > guardian/admin > member.
@@ -40,7 +41,9 @@ async function fetchMyProfile(): Promise<ProfileDto> {
       families: [],
     };
   }
-  return apiClient.get<ProfileDto>("/api/v1/profile/me");
+  const profile = await apiClient.get<ProfileDto>("/api/v1/profile/me");
+  void rememberProfile(profile);
+  return profile;
 }
 
 /**
