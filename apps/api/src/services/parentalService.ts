@@ -9,6 +9,8 @@ import { emitToUser, emitToUsers } from "../realtime.js";
 import { pushToUser, pushToUsers } from "./pushService.js";
 import { writeAudit, AUDIT_ACTION } from "./auditService.js";
 import { localDayStartUtc, localParts } from "../lib/localTime.js";
+import { env } from "../env.js";
+import { offlineKeyFor, OFFLINE_RELEASE_MINUTES } from "../lib/offlineKey.js";
 import { computeTaskScore, isTaskDueOn, nextDueDayIndex, normalizeRecurrence } from "../lib/taskRules.js";
 import { buildNewAppAlert } from "../lib/newAppAlert.js";
 import { usagePerPhone, isUncountedPackage } from "../lib/usageCounting.js";
@@ -2342,3 +2344,51 @@ export async function getCompletionHistory(userId: string, childUserId: string) 
 }
 
 export { ensure };
+
+// ── Offline release code ────────────────────────────────────────────────────
+// The guardian frees the child's phone for N minutes with a code read out by
+// phone, with no internet on the child's side or the servers down. The code
+// is made and checked on the phones (apps/mobile offlineCode.ts); the server
+// only hands out the shared key while online and, later, hears about each use.
+
+/** The per-child key: for a guardian of that child, or for the child itself. */
+export async function getOfflineKey(callerId: string | undefined, childUserId: string) {
+  const me = ensure(callerId);
+  if (me !== childUserId) await requireTutorChild(me, childUserId);
+  return { childUserId, key: offlineKeyFor(env.JWT_SECRET, childUserId), version: 1 };
+}
+
+/**
+ * The child's phone reports a code it accepted, once it is back online. The
+ * guardians learn that the phone was freed and for how long: a release that
+ * nobody hears about would be a hole in the parent's picture of the day.
+ */
+export async function recordOfflineRelease(
+  callerId: string | undefined,
+  input: { minutes: number; redeemedAt: string },
+) {
+  const childUserId = ensure(callerId);
+  if (!(OFFLINE_RELEASE_MINUTES as readonly number[]).includes(input.minutes)) {
+    throw new AppError("InvalidMinutes", "Duração inválida.", 400);
+  }
+  const at = new Date(input.redeemedAt);
+  const now = Date.now();
+  if (Number.isNaN(at.getTime()) || at.getTime() > now + 5 * 60_000 || at.getTime() < now - 7 * 24 * 60 * 60_000) {
+    throw new AppError("InvalidDate", "Data inválida.", 400);
+  }
+  const tutors = await getTutorsForChild(childUserId);
+  if (tutors.length === 0) throw new AppError("Forbidden", "Somente o aparelho de uma criança informa este uso.", 403);
+  await writeAudit({
+    actorUserId: childUserId,
+    action: "OfflineReleaseUsed",
+    sourceType: "Parental",
+    targetUserId: childUserId,
+    metadata: { minutes: input.minutes, redeemedAt: at.toISOString() },
+  });
+  pushToUsers(tutors, {
+    title: "Código de liberação usado",
+    body: `${await displayName(childUserId)} usou um código: ${input.minutes} min liberados às ${localParts(at).hhmm}.`,
+    data: { type: "offline-release", childUserId },
+  });
+  return { recorded: true };
+}

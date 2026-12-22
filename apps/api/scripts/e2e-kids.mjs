@@ -324,6 +324,23 @@ if (racePend[0]) {
 }
 const g2evt = await g2heard;
 check("o outro responsavel recebe TaskReviewed quando um aprova", g2evt?.status === "Approved" && g2evt?.childUserId === child.userId, JSON.stringify(g2evt));
+
+// Liberacao sem internet: a crianca e o responsavel recebem a MESMA chave; um estranho nao.
+{
+  const kc = await api(`/api/v1/parental/children/${child.userId}/offline-key`, { token: child.token });
+  const kg = await api(`/api/v1/parental/children/${child.userId}/offline-key`, { token: admin.token });
+  const ks = await api(`/api/v1/parental/children/${child.userId}/offline-key`, { token: solo.token });
+  check("chave offline: crianca e responsavel iguais, estranho 403",
+    kc.status === 200 && kg.status === 200 && /^[0-9a-f]{64}$/.test(kc.json?.key ?? "") && kc.json.key === kg.json.key && ks.status === 403,
+    `status=${kc.status}/${kg.status}/${ks.status}`);
+  const okUse = await api("/api/v1/parental/offline-release/redeemed", { method: "POST", token: child.token, body: { minutes: 30, redeemedAt: new Date().toISOString() } });
+  const badMin = await api("/api/v1/parental/offline-release/redeemed", { method: "POST", token: child.token, body: { minutes: 45, redeemedAt: new Date().toISOString() } });
+  const future = await api("/api/v1/parental/offline-release/redeemed", { method: "POST", token: child.token, body: { minutes: 30, redeemedAt: new Date(Date.now() + 3600_000).toISOString() } });
+  const notChild = await api("/api/v1/parental/offline-release/redeemed", { method: "POST", token: solo.token, body: { minutes: 30, redeemedAt: new Date().toISOString() } });
+  check("uso do codigo offline: aceito, duracao/data invalidas 400, quem nao e crianca 403",
+    okUse.status >= 200 && okUse.status < 300 && badMin.status === 400 && future.status === 400 && notChild.status === 403,
+    `status=${okUse.status}/${badMin.status}/${future.status}/${notChild.status}`);
+}
 g2sock.close();
 const extraAfter = (await api("/api/v1/parental/my-status", { token: child.token })).json.extraMinutesToday;
 check("a recompensa creditou uma vez so (+10, nao +40)", extraAfter - extraBefore === 10, `+${extraAfter - extraBefore}`);

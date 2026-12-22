@@ -53,6 +53,8 @@ export const AUDIT_ACTION = {
   SchedulerNoticeSent: 58,
   FamilyMemberRemoved: 59,
   FamilyMemberLeft: 60,
+  // The child's phone accepted an offline release code (see lib/offlineKey.ts).
+  OfflineReleaseUsed: 61,
 } as const;
 export type AuditActionName = keyof typeof AUDIT_ACTION;
 const ACTION_NAMES: Record<number, string> = Object.fromEntries(

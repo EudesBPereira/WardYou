@@ -61,6 +61,7 @@ const taskSchema = z.object({
 });
 const updateTaskSchema = taskSchema.extend({ isActive: z.boolean() });
 const reviewSchema = z.object({ parentNote: z.string().optional() }).optional();
+const offlineReleaseSchema = z.object({ minutes: z.number().int(), redeemedAt: z.string().min(1) });
 
 type Cid = { childUserId: string };
 
@@ -306,6 +307,16 @@ export async function registerParentalRoutes(app: FastifyInstance) {
   );
 
   // Tasks (child)
+  // Offline release code: the shared key (guardian of the child, or the child)
+  // and the child's report of a code it accepted while offline.
+  app.get<{ Params: Cid }>("/children/:childUserId/offline-key", auth, async (req) =>
+    parental.getOfflineKey(req.user.sub, req.params.childUserId),
+  );
+  app.post("/offline-release/redeemed", auth, async (req, reply) => {
+    const p = offlineReleaseSchema.safeParse(req.body);
+    if (!p.success) return reply.code(400).send({ message: "Payload inválido." });
+    return parental.recordOfflineRelease(req.user.sub, p.data);
+  });
   app.get("/tasks/my", auth, async (req) => parental.getMyTasks(req.user.sub));
   app.post("/tasks/complete", auth, async (req, reply) => {
     const p = z.object({ taskId: z.string().uuid(), childNote: z.string().optional() }).safeParse(req.body);
