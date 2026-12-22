@@ -4,6 +4,7 @@ import { AppError } from "../lib/errors.js";
 import { canShareWithFamily, canShareForRole } from "./consentService.js";
 import { evaluateLocation } from "./zoneService.js";
 import { writeAudit } from "./auditService.js";
+import { latestLocationEvents } from "../lib/latestLocations.js";
 
 const STATUS_ACTIVE = 1;
 const LOCATION_SOURCE_FAMILY = 1;
@@ -74,12 +75,7 @@ function mapDevice(d: DeviceRow, loc: LocRow | undefined) {
 async function latestByDevice(deviceIds: string[]): Promise<Map<string, LocRow>> {
   const map = new Map<string, LocRow>();
   if (deviceIds.length === 0) return map;
-  const rows = await prisma.location_events.findMany({
-    where: { DeviceId: { in: deviceIds } },
-    orderBy: [{ DeviceId: "asc" }, { ReceivedAt: "desc" }],
-    distinct: ["DeviceId"],
-    select: { DeviceId: true, Latitude: true, Longitude: true, AccuracyMeters: true, BatteryLevel: true, IsCharging: true, CapturedAt: true },
-  });
+  const rows = await latestLocationEvents({ by: "DeviceId", ids: deviceIds, newestBy: "ReceivedAt" });
   for (const r of rows) if (r.DeviceId) map.set(r.DeviceId, r);
   return map;
 }

@@ -6,6 +6,7 @@ import { canShareForRole } from "./consentService.js";
 import { evaluateLocation } from "./zoneService.js";
 import { emitToFamily } from "../realtime.js";
 import { fillSosWithoutPosition } from "../routes/sos.js";
+import { latestLocationEvents } from "../lib/latestLocations.js";
 
 // LocationSourceType.Family (legacy domain enum) — a routine presence ping.
 const LOCATION_SOURCE_FAMILY = 1;
@@ -165,12 +166,7 @@ interface LatestLocation {
 async function latestLocationsByUser(userIds: string[]): Promise<Map<string, LatestLocation>> {
   const map = new Map<string, LatestLocation>();
   if (userIds.length === 0) return map;
-  const events = await prisma.location_events.findMany({
-    where: { UserId: { in: userIds } },
-    orderBy: [{ UserId: "asc" }, { CapturedAt: "desc" }],
-    distinct: ["UserId"],
-    select: { UserId: true, Latitude: true, Longitude: true, AccuracyMeters: true, CapturedAt: true },
-  });
+  const events = await latestLocationEvents({ by: "UserId", ids: userIds, newestBy: "CapturedAt" });
   for (const e of events) map.set(e.UserId, e);
   return map;
 }

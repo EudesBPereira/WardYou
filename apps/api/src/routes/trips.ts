@@ -14,6 +14,7 @@ import { resolveCapturedAt } from "../services/locationService.js";
 import { fillSosWithoutPosition } from "./sos.js";
 import { clampReportSeconds, isLikelyDead, isLowBattery, nudgeStaleMs } from "../lib/tripBattery.js";
 import { localParts } from "../lib/localTime.js";
+import { latestLocationEvents } from "../lib/latestLocations.js";
 
 const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 // LocationSourceType.Travel (legacy domain enum) — a travel-group broadcast.
@@ -121,11 +122,12 @@ export async function alertDeadBatteryTravelers(now: Date): Promise<void> {
   for (const trip of trips) {
     const members = (await activeTripMembers(trip.Id)).filter((m) => m.ShareLiveLocation && m.ShareBatteryStatus);
     if (members.length === 0) continue;
-    const latest = await prisma.location_events.findMany({
-      where: { TravelGroupId: trip.Id, SourceType: LOCATION_SOURCE_TRAVEL, UserId: { in: members.map((m) => m.UserId) } },
-      orderBy: [{ UserId: "asc" }, { ReceivedAt: "desc" }],
-      distinct: ["UserId"],
-      select: { Id: true, UserId: true, BatteryLevel: true, IsCharging: true, ReceivedAt: true, CapturedAt: true },
+    const latest = await latestLocationEvents({
+      by: "UserId",
+      ids: members.map((m) => m.UserId),
+      newestBy: "ReceivedAt",
+      travelGroupId: trip.Id,
+      sourceType: LOCATION_SOURCE_TRAVEL,
     });
     for (const last of latest) {
       if (!isLikelyDead(last, reportSecondsByUser.get(last.UserId), now.getTime())) continue;
@@ -554,14 +556,12 @@ export async function registerTripsRoutes(app: FastifyInstance) {
     const trip = await accessibleTrip(request.params.id, userId);
     const members = await activeTripMembers(trip.Id);
 
-    const latest = await prisma.location_events.findMany({
-      where: {
-        TravelGroupId: trip.Id,
-        SourceType: LOCATION_SOURCE_TRAVEL,
-        UserId: { in: members.map((m) => m.UserId) },
-      },
-      orderBy: [{ UserId: "asc" }, { ReceivedAt: "desc" }],
-      distinct: ["UserId"],
+    const latest = await latestLocationEvents({
+      by: "UserId",
+      ids: members.map((m) => m.UserId),
+      newestBy: "ReceivedAt",
+      travelGroupId: trip.Id,
+      sourceType: LOCATION_SOURCE_TRAVEL,
     });
     const latestByUser = new Map(latest.map((e) => [e.UserId, e]));
 
@@ -678,14 +678,12 @@ export async function registerTripsRoutes(app: FastifyInstance) {
       const ultimoScan = lastNudgeScanAt.get(trip.Id) ?? 0;
       if (now.getTime() - ultimoScan >= NUDGE_SCAN_INTERVAL_MS) {
         lastNudgeScanAt.set(trip.Id, now.getTime());
-        const ultimas = await prisma.location_events.findMany({
-          where: {
-            TravelGroupId: trip.Id,
-            SourceType: LOCATION_SOURCE_TRAVEL,
-            UserId: { in: members.map((m) => m.UserId) },
-          },
-          orderBy: [{ UserId: "asc" }, { ReceivedAt: "desc" }],
-          distinct: ["UserId"],
+        const ultimas = await latestLocationEvents({
+          by: "UserId",
+          ids: members.map((m) => m.UserId),
+          newestBy: "ReceivedAt",
+          travelGroupId: trip.Id,
+          sourceType: LOCATION_SOURCE_TRAVEL,
         });
         nudgeStaleTripMembers(
           trip,
