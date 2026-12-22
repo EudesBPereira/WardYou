@@ -3,6 +3,7 @@ import { apiClient } from "@/services/api/client";
 import { storage } from "@/lib/storage";
 import { useSession } from "@/stores/session";
 import * as AppBlock from "@modules/app-block";
+import { appsSentRecord, canSkipAppsReport } from "./appsReport";
 import { isDisclosureAccepted } from "@/features/disclosure/disclosureStore";
 import { sendBlockRequests } from "./blockRequests";
 import { syncOfflineRelease } from "./offlineUnlock";
@@ -270,9 +271,9 @@ export async function reportInstalledApps(onlyIfChanged = false): Promise<void> 
       return;
     }
     const list = fingerprint(apps.map((a) => a.packageName));
-    if (onlyIfChanged && (await storage.getItem(APPS_SENT_KEY)) === list) return;
+    if (onlyIfChanged && canSkipAppsReport(await storage.getItem(APPS_SENT_KEY), list, Date.now())) return;
     const res = await apiClient.post<{ added?: number; removed?: number }>("/api/v1/parental/my-apps", { apps });
-    await storage.setItem(APPS_SENT_KEY, list);
+    await storage.setItem(APPS_SENT_KEY, appsSentRecord(list, Date.now()));
     AppBlock.nativeLog(
       PARENTAL_LOG,
       `lista de apps enviada: ${apps.length} apps, +${res?.added ?? "?"} -${res?.removed ?? "?"}`,
