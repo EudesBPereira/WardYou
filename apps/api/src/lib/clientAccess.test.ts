@@ -111,3 +111,16 @@ test("SOS recebido: payload traz posicao, horario, bateria e nome; telefone so n
   const noLoc = buildSosPushData({ ...input, latitude: null, longitude: null, batteryLevel: null, familyId: null });
   assert.ok(!("latitude" in noLoc) && !("batteryLevel" in noLoc) && !("familyId" in noLoc));
 });
+
+test("networkKey: IPv4 inteiro, IPv6 pelo /64, IPv4 mapeado volta a IPv4", async () => {
+  const { networkKey } = await import("./clientAccess.js");
+  assert.equal(networkKey("187.58.10.20"), "187.58.10.20");
+  assert.equal(networkKey("187.58.10.20:5555"), "187.58.10.20");
+  assert.equal(networkKey("::ffff:187.58.10.20"), "187.58.10.20");
+  // Dois enderecos do mesmo assinante caem na mesma chave.
+  assert.equal(networkKey("2804:14c:65a1:4c00:1111:2222:3333:4444"), "2804:14c:65a1:4c00::/64");
+  assert.equal(networkKey("2804:14c:65a1:4c00::9"), "2804:14c:65a1:4c00::/64");
+  assert.equal(networkKey("2804:014c:65a1:4c00::9"), "2804:14c:65a1:4c00::/64");
+  assert.equal(networkKey("[2804:14c::1]:443"), "2804:14c:0:0::/64");
+  assert.notEqual(networkKey("2804:14c:65a1:4c01::9"), networkKey("2804:14c:65a1:4c00::9"));
+});

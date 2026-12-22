@@ -68,9 +68,11 @@ export const loginFailures = new AttemptLimiter(10, 15 * 60_000);
 export const forgotPasswordRequests = new AttemptLimiter(3, 60 * 60_000);
 /** Codigos de convite errados por usuario: 10 a cada 15 min (anti brute force). */
 export const inviteCodeFailures = new AttemptLimiter(10, 15 * 60_000);
-/** Cadastros por e-mail-alvo de dominio nao se aplicam; teto global generoso por processo/hora
- *  protege o banco de um script de criacao em massa sem derrubar um pico legitimo. */
-export const registrations = new AttemptLimiter(600, 60 * 60_000);
+/** Teto GLOBAL de cadastros por processo/hora: so protege o banco de uma inundacao
+ *  distribuida (a defesa de verdade e o WAF na borda). Era 600, e 600 cadastros
+ *  falsos vindos de UM endereco bloqueavam todo cadastro real por uma hora. O
+ *  limite que segura um script agora e por rede de origem (rotas/auth.ts). */
+export const registrations = new AttemptLimiter(20_000, 60 * 60_000);
 
 // Antifurto nativo (token escopado, sem o JS do app). Chave = userId.
 /** Disparos de SOS pelo servico nativo: 6/min. O dedupe do SOS ja segura a duplicata; isto segura um aparelho em loop. */

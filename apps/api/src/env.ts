@@ -51,6 +51,9 @@ const schema = z.object({
   APNS_ENV: z.preprocess((v) => (v === "" ? undefined : v), z.enum(["production", "sandbox"]).optional()),
   APNS_TOPIC: z.string().default("com.wardyou.app"),
   TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(5).default(1),
+  // Cadastros por rede de origem (IPv4 ou /64) por hora. O QA sobe isto: as
+  // baterias e2e cadastram dezenas de contas da mesma maquina.
+  REGISTRATIONS_PER_NETWORK_HOUR: z.coerce.number().int().min(1).default(60),
 });
 
 export const env = schema.parse(process.env);

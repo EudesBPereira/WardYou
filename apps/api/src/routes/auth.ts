@@ -11,14 +11,16 @@ import { resetPasswordEmail, resetPage, resetResultPage } from "../lib/resetTemp
 import * as authService from "../services/authService.js";
 import { writeAudit } from "../services/auditService.js";
 import { notifyChildLoggedOut } from "../services/parentalService.js";
-import { accessMetadata, KeyedThrottle } from "../lib/clientAccess.js";
+import { accessMetadata, KeyedThrottle, networkKey } from "../lib/clientAccess.js";
 import { AppError } from "../lib/errors.js";
 import { recordRegistrationConsents } from "../services/consentService.js";
 import { isMinorByBirthYear } from "../lib/declaredAge.js";
-import { loginFailures, forgotPasswordRequests, registrations } from "../lib/rateLimit.js";
+import { AttemptLimiter, loginFailures, forgotPasswordRequests, registrations } from "../lib/rateLimit.js";
 
 const APP_AUTH_CALLBACK = "wardyou://auth/callback";
 const refreshAccessLog = new KeyedThrottle(60 * 60_000);
+/** Cadastros por rede de origem (ver `networkKey`). */
+const registrationsPerNetwork = new AttemptLimiter(env.REGISTRATIONS_PER_NETWORK_HOUR, 60 * 60_000);
 const GOOGLE_AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth";
 
 /**
@@ -136,7 +138,13 @@ export async function registerAuthRoutes(app: FastifyInstance) {
     if (birthYear !== undefined && (birthYear < 1900 || birthYear > new Date().getUTCFullYear())) {
       throw new AppError("INVALID_BIRTH_YEAR", "Ano de nascimento inválido.", 400);
     }
+    // Por rede de origem primeiro: um script num endereco so esgota a propria cota.
+    // Generoso de proposito: escolas e operadoras moveis poem muita gente atras do
+    // mesmo IP (CGNAT).
+    const network = networkKey(request.ip);
+    registrationsPerNetwork.assertAllowed(network, "Muitos cadastros desta rede em pouco tempo. Tente de novo mais tarde.");
     registrations.assertAllowed("global", "Muitos cadastros em pouco tempo. Tente de novo em instantes.");
+    registrationsPerNetwork.hit(network);
     registrations.hit("global");
     const result = await authService.register(credentials);
     await writeAudit({ actorUserId: result.user.Id, action: "UserRegistered", sourceType: "Auth", targetUserId: result.user.Id, metadata: accessMetadata(request) });

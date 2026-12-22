@@ -56,6 +56,26 @@ export function clientAccess(request: {
   return { ip, port: resolvedPort, forwardedFor };
 }
 
+/**
+ * Chave de limite por REDE de origem. IPv4: o proprio endereco. IPv6: o prefixo
+ * /64, porque um unico assinante recebe um /64 inteiro e trocaria de endereco a
+ * cada pedido para fugir do limite. IPv4 mapeado em IPv6 volta a ser IPv4.
+ */
+export function networkKey(rawIp: string): string {
+  const { ip } = splitIpAndPort(rawIp);
+  const mapped = /^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/i.exec(ip);
+  if (mapped) return mapped[1];
+  if (!ip.includes(":")) return ip;
+  const [head, tail = ""] = ip.toLowerCase().split("::");
+  const left = head ? head.split(":") : [];
+  const right = tail ? tail.split(":") : [];
+  const groups = ip.includes("::") ? [...left, ...Array(Math.max(0, 8 - left.length - right.length)).fill("0"), ...right] : left;
+  return groups
+    .slice(0, 4)
+    .map((g) => g.replace(/^0+(?=.)/, ""))
+    .join(":") + "::/64";
+}
+
 /** Pedaco de metadata de auditoria para mesclar no `metadata` do writeAudit. */
 export function accessMetadata(request: Parameters<typeof clientAccess>[0]): Record<string, unknown> {
   const a = clientAccess(request);
