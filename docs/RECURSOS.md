@@ -174,7 +174,7 @@ Baterias automáticas, todas passando no QA em 2026-12-21: crianças 87/87, lan�
 | Pedir mais tempo | 15, 30 ou 60 min; com botão Cancelar | Aparelho real | Pedido, aprovação e crédito ao vivo |
 | Aprovar ou recusar | Pela notificação ou pela tela do pai | Aparelho real | Aprovação na tela do responsável |
 | Tempo extra aumenta o entretenimento | O extra também vale para o limite de jogos e vídeo | Aparelho real | +30 min reabriu o YouTube |
-| Tarefas | O pai cria; a criança conclui com nota; o pai aprova e o tempo entra | Aparelho real | Criar, concluir e aprovar (+10 e +15 min) |
+| Tarefas | O pai cria; a criança conclui com nota; o pai aprova e o tempo entra | Aparelho real | Criar, concluir e aprovar (+10 e +15 min); repetido em 21/12 no Redmi com o APK final: tempo subiu 4h17 -> 4h22 segundos após aprovar |
 | Tarefas recorrentes | Todo dia ou em dias da semana | Emulador | Criada pela tela, vista no Redmi |
 | Pontos e sequência | Pontos = minutos ganhos; sequência de dias | Aparelho real | +30 pontos, sequência de 2 dias |
 | Nota do pai | A criança vê o comentário da tarefa aprovada | Aparelho real | "Muito bem!" |
@@ -319,7 +319,7 @@ Não testado:
 - Antifurto com a tela apagada por 30 min, e o gasto de bateria disso.
 - Login com Google (escondido) e o e-mail de troca de senha (o QA não tem serviço de e-mail).
 - iPhone: nada foi testado; o plano é Android primeiro.
-- Tarefas, Sinal Alto e sirene repetidos nos telefones físicos com o APK final (passaram no emulador).
+- Sinal Alto e sirene repetidos nos telefones físicos com o APK final (passaram no emulador; tocam alto, aguardam o fundador). Tarefas já repetidas no Redmi em 21/12.
 - O pacote separado de compartilhar do Android 14 no celular da criança.
 - O gasto de bateria numa viagem real com dados móveis (o teste foi no Wi-Fi).
 
