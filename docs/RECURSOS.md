@@ -244,7 +244,7 @@ servidor 261/261.
 | Exportar meus dados | Arquivo com tudo o que o servidor guarda | Emulador | Arquivo gerado |
 | Revogar tudo | Um botão revoga todas as permissões | Emulador | Estava quebrado de dois jeitos; corrigido. Pela tela: 1 revogada, a chave de localização apaga na hora e o aceite dos Termos fica. A criança não derruba mais o que o responsável concedeu (bateria de lançamento 74/74) |
 | Apagar conta | Apaga de verdade, inclusive no servidor | Emulador | Criança apagada pelo responsável |
-| Retenção | Localização 30 dias, uso 90 dias, auditoria 12 meses | Teste automático | 7/7 em 2026-12-11, local; não repetido hoje |
+| Retenção | Localização 30 dias, uso 90 dias, auditoria 12 meses | Teste automático | 7/7 em 2026-12-22, banco local (expurga o banco inteiro, por isso não roda no QA) |
 | Auditoria | Ações sensíveis gravadas | Teste automático | Lembretes e SOS conferidos na tabela |
 | Aviso de transparência | A criança vê o que é e não é visto | Emulador | Visto |
 | Divulgação em destaque | Antes de acessibilidade, uso e localização em segundo plano | Emulador | Vista; aceite gravado no servidor |
