@@ -29,7 +29,8 @@ Defeitos achados e corrigidos:
   Ausência < 2 s não tranca.
 - **PIN no meio do SOS** (`569f4c2`): a janela de permissão do Android trancava o app. `withoutRelock()`.
 - **Viagem não retomava após reiniciar** (`f790cc5`): patch no `LocationTaskConsumer` do expo-location
-  (mesma trava sha256). Ressalva: no emulador a liberação veio pela permissão de sobreposição.
+  (mesma trava sha256). Conferido também sem sobreposição e sem isenção de bateria: o serviço sobe no
+  BOOT_COMPLETED (liberação de 20 s que o Android dá a todo app) e as posições voltam a cada 30 s.
 - Texto do SOS para quem tem família só com ele mesmo (4 idiomas).
 
 Redmi (criança) com o APK novo: acessibilidade seguiu ligada, home "Proteção completa", YouTube
