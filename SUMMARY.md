@@ -15,6 +15,22 @@
 > **Todo o código acionável foi entregue** — o que resta é validação em aparelho (usuário) + ações externas
 > (Google OAuth público, LGPD, pagamentos, Play Store) — ver seções abaixo.
 
+## 🆕 2026-12-21 (9ª parte) — dois adultos nos telefones reais + cartão velho no outro responsável
+
+- **Defeito (`e17bf4c`)**: decidir um pedido da criança (tarefa, tempo extra, app) avisava só a criança.
+  Com dois responsáveis, quem não decidiu ficava com "Aprovar/Recusar" na home para sempre — visto no
+  Android 14 do responsável. Agora o evento vai à criança e a todos os responsáveis
+  (`emitDecision` em `parentalService.ts`); o app também atualiza placar e pedidos. Conferido no
+  telefone: o segundo adulto aprovou e o cartão sumiu em menos de 5 s. e2e-kids 89/89.
+- **Dois adultos no aparelho real**: segundo adulto de teste na família do QA. Sem aceite ninguém vê
+  ninguém; ele não consegue aceitar pelo responsável (403). Com o aceite do responsável, a posição REAL
+  do celular dele (bateria 83%) chegou ao outro; ao revogar, sumiu na hora e o celular parou de coletar
+  (tarefa de presença desregistrada, notificação fixa removida). O segundo adulto ao ligar apareceu no
+  mapa do responsável. Estado final do responsável: compartilhamento desligado, como antes.
+- Observação: o app só relê o consentimento ao voltar ao primeiro plano. Mudado pelo próprio app vale na
+  hora; mudado por outro caminho (só servidor) vale na próxima abertura.
+- Bloqueio e tarefas reconferidos no Redmi com o APK atual (painel apareceu; tempo subiu após aprovar).
+
 ## 🆕 2026-12-21 (8ª parte) — teste de carga e correções de escala
 
 Pedido do fundador: "use o quanto for necessário para garantir os testes e qualidade, pode ser usado por
