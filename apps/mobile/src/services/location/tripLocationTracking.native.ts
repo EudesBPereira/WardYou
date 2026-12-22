@@ -1,4 +1,5 @@
 import { Platform } from "react-native";
+import i18next from "i18next";
 import * as Battery from "expo-battery";
 import * as Location from "expo-location";
 import * as TaskManager from "expo-task-manager";
@@ -101,17 +102,21 @@ async function writePower(state: TripPowerState): Promise<void> {
   await storage.setItem(POWER_KEY, JSON.stringify(state));
 }
 
-const DEFAULT_NOTIFICATION: TrackingNotification = {
-  title: "Viagem compartilhada ativa",
-  body: "Compartilhando sua localização com o grupo da viagem.",
-};
+/** Only when no translated notification was stored (start always stores one).
+ *  Same keys as useTripLocationBroadcast; i18next may not be up in a headless run. */
+function defaultNotification(): TrackingNotification {
+  if (i18next.isInitialized) {
+    return { title: i18next.t("trips.tracking.notificationTitle"), body: i18next.t("trips.tracking.notificationBody") };
+  }
+  return { title: "WardYou", body: "\u{1F4CD}" };
+}
 
 async function readNotification(): Promise<TrackingNotification> {
   try {
     const raw = await storage.getItem(NOTIFICATION_KEY);
-    return raw ? (JSON.parse(raw) as TrackingNotification) : DEFAULT_NOTIFICATION;
+    return raw ? (JSON.parse(raw) as TrackingNotification) : defaultNotification();
   } catch {
-    return DEFAULT_NOTIFICATION;
+    return defaultNotification();
   }
 }
 
