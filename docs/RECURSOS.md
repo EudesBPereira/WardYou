@@ -35,14 +35,14 @@ Baterias automáticas, todas passando no QA em 2026-12-21: crianças 89/89, lan�
 | Criança: pedidos, tempo extra e tarefas | 9 | 7 | 2 | 0 | 0 |
 | Painel do responsável | 7 | 3 | 3 | 1 | 0 |
 | Modo idoso | 9 | 8 | 1 | 0 | 0 |
-| Modo viajante | 13 | 7 | 5 | 1 | 0 |
+| Modo viajante | 13 | 9 | 3 | 1 | 0 |
 | Dois adultos e consentimento | 5 | 2 | 2 | 1 | 0 |
 | Privacidade e LGPD | 8 | 0 | 5 | 3 | 0 |
 | Notificações, ajustes e idiomas | 8 | 2 | 6 | 0 | 0 |
 | Sem internet | 4 | 1 | 3 | 0 | 0 |
 | Diagnóstico de proteção | 6 | 3 | 3 | 0 | 0 |
 | Servidor e operação | 6 | 0 | 0 | 6 | 0 |
-| **Total** | **152** | **70** | **66** | **14** | **2** |
+| **Total** | **152** | **72** | **64** | **14** | **2** |
 
 ## Conta e acesso
 
@@ -215,10 +215,10 @@ Baterias automáticas, todas passando no QA em 2026-12-21: crianças 89/89, lan�
 | Rastreamento rápido | Compartilha por um tempo definido | Emulador | Testado |
 | Convite por link ou código | Quem não é da família entra no trajeto | Aparelho real | Android 14 recebeu o push "entrou no trajeto" |
 | Consentimento do companheiro | Escolhe o que compartilhar; recusa de bateria respeitada | Emulador | Conferido no servidor |
-| Mapa do trajeto | Posição e bateria dos participantes | Emulador | Visto |
+| Mapa do trajeto | Posição e bateria dos participantes | Aparelho real | Emulador; no Android 14, a posição real entrou no mapa do trajeto logo após o início |
 | SOS no trajeto | Chega aos companheiros, que podem dizer "Estou indo" | Aparelho real | Android 14: chegou à companheira com posição; "Estou indo" só no emulador |
 | Sair do trajeto | Para de compartilhar na hora | Emulador | Testado |
-| Encerrar trajeto | O organizador encerra para todos | Emulador | Testado |
+| Encerrar trajeto | O organizador encerra para todos | Aparelho real | Android 14 com o APK final: encerrado pelo servidor, o celular desligou o envio e tirou a notificação fixa 1 s depois, sem toque na tela |
 | Retomar após reiniciar | Push silencioso religa o envio de posição | Teste automático | Bateria de trajetos |
 | Economia de bateria no trajeto | Andando: GPS a cada 15 s e envio a cada 30 s. Parado há 3 min: GPS desligado, posição por Wi-Fi/rede a cada 2 min e envio a cada 5 a 6 min. Com 15% de bateria ou menos: modo economia | Aparelho real | Android 14 do responsável: GPS desligado ao parar (`dumpsys location`), entregas mantidas com Doze forçado; com deslocamento simulado de 300 m, voltou a "andando" em 47 s, religou o GPS e o mapa mostrou a posição nova; o Android estimou 12,3 mAh de GPS em 16 min ligado e zero no modo parado |
 | Aviso de bateria baixa | Com 15% ou menos, os companheiros recebem "Bateria baixa no trajeto", uma vez por trajeto | Aparelho real | Android 14 recebeu "Paula está com 12% de bateria (às 20:20)" |
