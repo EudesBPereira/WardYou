@@ -65,3 +65,16 @@ test("normalizeDomain rejects an empty string", () => {
 test("normalizeDomain accepts a plain hostname unchanged (case-folded)", () => {
   assert.equal(normalizeDomain("Sub.Example.CO"), "sub.example.co");
 });
+
+test("recorrente: o dia e o LOCAL (Brasilia), inclusive entre 21h e meia-noite", () => {
+  // 21h40 em Brasilia = 00h40Z do dia seguinte.
+  const now = new Date("2026-12-22T00:40:00Z");
+  // Aprovada as 21h10 local (00h10Z): mesmo dia local -> ja paga.
+  assert.equal(isTaskAlreadyCredited(true, [new Date("2026-12-22T00:10:00Z")], now), true);
+  // Aprovada as 08h local do mesmo dia (11h00Z do dia 21): ja paga.
+  assert.equal(isTaskAlreadyCredited(true, [new Date("2026-12-21T11:00:00Z")], now), true);
+  // Aprovada as 23h local do dia ANTERIOR (02h00Z do dia 21): pode concluir de novo hoje.
+  assert.equal(isTaskAlreadyCredited(true, [new Date("2026-12-21T02:00:00Z")], now), false);
+  // De manha (10h local = 13h00Z do dia 22), a aprovacao das 21h10 de ontem nao bloqueia.
+  assert.equal(isTaskAlreadyCredited(true, [new Date("2026-12-22T00:10:00Z")], new Date("2026-12-22T13:00:00Z")), false);
+});

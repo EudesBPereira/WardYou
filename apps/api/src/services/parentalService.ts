@@ -2137,9 +2137,12 @@ export function isTaskAlreadyCredited(
 ): boolean {
   if (approvedReviewedAtDates.length === 0) return false;
   if (!isRecurring) return true;
-  const today = todayLocal(now);
-  const tomorrow = new Date(today.getTime() + 24 * 60 * 60_000);
-  return approvedReviewedAtDates.some((d) => d >= today && d < tomorrow);
+  // Dia LOCAL de cada aprovacao, como o placar (computeTaskScore). Antes comparava
+  // o instante com `todayLocal()`, que e um ROTULO de data (00:00Z): entre 21h e
+  // meia-noite de Brasilia a aprovacao caia "amanha" e a crianca recebia a mesma
+  // tarefa recorrente duas vezes no dia (achado no e2e em 2026-12-21, 21h40).
+  const today = localParts(now).date;
+  return approvedReviewedAtDates.some((d) => localParts(d).date === today);
 }
 
 async function assertNotAlreadyCredited(
