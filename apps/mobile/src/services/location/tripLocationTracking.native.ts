@@ -541,7 +541,10 @@ export async function resumeTripTrackingFromPush(): Promise<void> {
     await writeActiveTripIds(activeIds);
     await writePower(INITIAL_TRIP_POWER);
     const err = await startTrackingService(await readNotification());
-    nativeLog(LOG, err ? `retomada por push: o sistema recusou (${err})` : "retomada por push: rastreamento de volta");
+    // O JS so sabe que PEDIU: quem diz se o servico subiu e o LocationTaskConsumer
+    // (patch nosso), que loga "INICIADO" ou "RECUSADO". Antes este log afirmava
+    // "rastreamento de volta" enquanto o Android recusava em silencio (2026-12-22).
+    nativeLog(LOG, err ? `retomada por push: o sistema recusou (${err})` : "retomada por push: pedido feito ao sistema");
   } catch {
     /* best-effort — the next nudge retries */
   }

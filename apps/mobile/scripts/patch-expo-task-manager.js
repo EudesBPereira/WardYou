@@ -39,8 +39,16 @@ const PACKAGES = [
     pkg: "expo-location",
     version: "56.0.18",
     relDir: path.join("android", "src", "main", "java", "expo", "modules", "location"),
-    files: [{ name: "LocationModule.kt", original: "646cb2b68961d22cfa48897d966398dd0aa09c03864fcb40221fa5def3ad9203" }],
-    without: "o GPS do trajeto nao muda de cadencia com o app em segundo plano (gasta bateria)",
+    files: [
+      { name: "LocationModule.kt", original: "646cb2b68961d22cfa48897d966398dd0aa09c03864fcb40221fa5def3ad9203" },
+      {
+        name: path.join("taskConsumers", "LocationTaskConsumer.kt"),
+        original: "4ed55ae2a285ffc3add788266ad997808754d82b09559d0d03237ffdc218acb4",
+      },
+    ],
+    without:
+      "o GPS do trajeto nao muda de cadencia com o app em segundo plano (gasta bateria) e a retomada " +
+      "por push depois de reiniciar o telefone nao sobe o servico de localizacao",
   },
 ];
 const PATCH_ROOT = path.join(__dirname, "..", "patches");
