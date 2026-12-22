@@ -17,7 +17,7 @@ na Play, DNS e e-mail.
 | Não testado | Existe no código e não foi exercitado |
 
 Baterias automáticas, todas passando no QA em 2026-12-21: crianças 87/87, lançamento 69/69, trajetos
-21/21, antifurto 37/37, aprovação em tempo real 9/9, modos 95/95. Testes unitários: app 254/254, servidor 228/228.
+21/21, antifurto 37/37, aprovação em tempo real 9/9, modos 95/95. Testes unitários: app 260/260, servidor 230/230.
 
 ## Resumo
 
@@ -27,7 +27,7 @@ Baterias automáticas, todas passando no QA em 2026-12-21: crianças 87/87, lan�
 | Família | 10 | 2 | 8 | 0 | 0 |
 | Mapa e localização | 6 | 3 | 3 | 0 | 0 |
 | Zonas de segurança | 5 | 1 | 4 | 0 | 0 |
-| SOS | 8 | 3 | 5 | 0 | 0 |
+| SOS | 8 | 4 | 4 | 0 | 0 |
 | Antifurto (Modo Guarda) | 10 | 5 | 3 | 1 | 1 |
 | Sinal Alto | 5 | 1 | 4 | 0 | 0 |
 | Criança: configuração do aparelho | 8 | 4 | 4 | 0 | 0 |
@@ -42,7 +42,7 @@ Baterias automáticas, todas passando no QA em 2026-12-21: crianças 87/87, lan�
 | Sem internet | 4 | 1 | 3 | 0 | 0 |
 | Diagnóstico de proteção | 6 | 3 | 3 | 0 | 0 |
 | Servidor e operação | 6 | 0 | 0 | 6 | 0 |
-| **Total** | **152** | **67** | **69** | **14** | **2** |
+| **Total** | **152** | **68** | **68** | **14** | **2** |
 
 ## Conta e acesso
 
@@ -103,7 +103,7 @@ Baterias automáticas, todas passando no QA em 2026-12-21: crianças 87/87, lan�
 | "Estou indo" | Quem recebe avisa que viu; quem pediu recebe push | Aparelho real | Push "Alguém viu seu SOS" |
 | Encerrar alerta | Quem pediu encerra; a família encerra um alerta já atendido, com confirmação | Aparelho real | Criança encerrou; cuidador encerrou o do idoso |
 | Números de emergência | 190, 192 e 193 na tela de SOS | Emulador | Visíveis também sem internet |
-| SOS sem internet | Avisa que está sem conexão e envia sozinho quando a rede volta (insiste por 30 min); os números de emergência continuam na tela | Emulador | Modo avião, 1 min sem rede: o alerta chegou 12 s depois da rede voltar, com posição |
+| SOS sem internet | Avisa que está sem conexão e envia sozinho quando a rede volta (insiste por 30 min); os números de emergência continuam na tela | Aparelho real | Xiaomi (Android 14), ~1,5 min em modo avião: o alerta chegou 9 s depois da rede voltar, com posição, e a tela passou a "Enviado para 1 pessoa". No emulador, 12 s |
 | SOS do companheiro de viagem | Quem não é da família, mas está no trajeto, recebe e atende | Emulador | Push, cartão e "Estou indo" |
 | Card do SOS recebido | Endereço, tempo e ações na home de quem recebe | Emulador | Visto pelo cuidador |
 
