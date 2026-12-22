@@ -5,6 +5,7 @@ import { withAdvisoryLock } from "../lib/dbLock.js";
 import { ROLE, STATUS } from "./familyService.js";
 import { writeAudit } from "./auditService.js";
 import { localParts } from "../lib/localTime.js";
+import { userTimeZone, userTimeZones } from "./timeZoneService.js";
 import { getDeclaredBirthYear, isMinorByBirthYear } from "../lib/declaredAge.js";
 import { pushToUsers } from "./pushService.js";
 
@@ -550,7 +551,9 @@ export async function hasActiveFamilyConsent(familyId: string, userId: string, t
     orderBy: { GrantedAt: "desc" },
   });
   if (!consent) return false;
-  return isAllowedNow(consent.AllowedFromHour, consent.AllowedToHour);
+  // A janela e do TITULAR: vale na hora local dele, nao na do servidor nem na de quem olha.
+  const tz = consent.AllowedFromHour === null ? undefined : await userTimeZone(userId);
+  return isAllowedNow(consent.AllowedFromHour, consent.AllowedToHour, new Date(), tz);
 }
 
 /**
@@ -616,11 +619,15 @@ export async function canShareForRoles(
     select: { UserId: true, Type: true, IsActive: true, AllowedFromHour: true, AllowedToHour: true, Version: true },
   });
   const now = new Date();
+  // A janela horaria (AllowedFrom/To) e do titular, lida na hora local dele. So
+  // busca os fusos se alguma linha realmente tem janela (o caso comum nao tem).
+  const hasWindow = rows.some((r) => r.AllowedFromHour !== null && r.AllowedToHour !== null);
+  const zones = hasWindow ? await userTimeZones(userIds) : new Map<string, string>();
   const userConsent = new Map<string, boolean>();
   const birthYear = new Map<string, number | null>();
   for (const id of userIds) {
     const mine = rows.filter((r) => r.UserId === id);
-    userConsent.set(id, decideConsent(mine.filter((r) => r.Type === domainType), domainType, now));
+    userConsent.set(id, decideConsent(mine.filter((r) => r.Type === domainType), domainType, now, zones.get(id)));
     // Igual a getDeclaredBirthYear: a declaracao mais recente, se for um ano valido.
     const decl = mine.find((r) => r.Type === CONSENT_TYPE.AgeDeclaration);
     const year = decl ? Number(decl.Version) : NaN;
@@ -641,10 +648,13 @@ export async function canShareForRoles(
       orderBy: { GrantedAt: "desc" },
       select: { FamilyId: true, UserId: true, AllowedFromHour: true, AllowedToHour: true },
     });
+    if (!hasWindow && fRows.some((r) => r.AllowedFromHour !== null && r.AllowedToHour !== null)) {
+      for (const [k, v] of await userTimeZones([...new Set(fRows.map((r) => r.UserId))])) zones.set(k, v);
+    }
     for (const r of fRows) {
       const key = `${r.FamilyId}:${r.UserId}`;
       // A mais recente decide, como em hasActiveFamilyConsent.
-      if (!familyConsent.has(key)) familyConsent.set(key, isAllowedNow(r.AllowedFromHour, r.AllowedToHour, now));
+      if (!familyConsent.has(key)) familyConsent.set(key, isAllowedNow(r.AllowedFromHour, r.AllowedToHour, now, zones.get(r.UserId)));
     }
   }
 
@@ -684,7 +694,8 @@ export async function hasActiveUserConsent(userId: string, type: ConsentTypeName
     orderBy: { GrantedAt: "desc" },
     select: { IsActive: true, AllowedFromHour: true, AllowedToHour: true },
   });
-  return decideConsent(rows, domainType, new Date());
+  const windowed = rows.some((r) => r.AllowedFromHour !== null && r.AllowedToHour !== null);
+  return decideConsent(rows, domainType, new Date(), windowed ? await userTimeZone(userId) : undefined);
 }
 
 export interface ConsentDecisionRow {
@@ -699,9 +710,9 @@ export interface ConsentDecisionRow {
  * classifySosForLazySweep). `rows` sao TODAS as linhas daquele tipo para o
  * usuario, ativas ou nao -- e essa distincao que torna o default-on seguro.
  */
-export function decideConsent(rows: ConsentDecisionRow[], domainType: number, now: Date): boolean {
+export function decideConsent(rows: ConsentDecisionRow[], domainType: number, now: Date, tz?: string): boolean {
   const ativo = rows.find((r) => r.IsActive);
-  if (ativo) return isAllowedNow(ativo.AllowedFromHour, ativo.AllowedToHour, now);
+  if (ativo) return isAllowedNow(ativo.AllowedFromHour, ativo.AllowedToHour, now, tz);
   // Existe linha, mas nenhuma ativa: a pessoa REVOGOU. Uma revogacao explicita
   // vence qualquer default -- sem isto, desligar o compartilhamento nao
   // desligaria nada, que e pior do que nunca ter tido a opcao.
@@ -713,13 +724,13 @@ export function decideConsent(rows: ConsentDecisionRow[], domainType: number, no
   return DEFAULT_ON_TYPES.has(domainType);
 }
 
-function isAllowedNow(from: number | null, to: number | null, now: Date = new Date()): boolean {
+function isAllowedNow(from: number | null, to: number | null, now: Date = new Date(), tz?: string): boolean {
   if (from === null || to === null || from === to) return true;
-  // Hora LOCAL (lib/localTime, America/Sao_Paulo), como o resto do sistema
+  // Hora LOCAL do titular (lib/localTime; ELDER_TZ se o fuso e desconhecido), como o resto do sistema
   // (horarios de bloqueio, silencio de madrugada). Com getUTCHours a janela
   // "22h-6h" que a pessoa escolhe valia 19h-3h (M-7, latente: o app ainda nao
   // envia janela, mas ligar o recurso traria o deslocamento junto).
-  const hour = Number(localParts(now).hhmm.slice(0, 2));
+  const hour = Number(localParts(now, tz).hhmm.slice(0, 2));
   return from < to ? hour >= from && hour < to : hour >= from || hour < to;
 }
 

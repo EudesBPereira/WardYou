@@ -133,3 +133,26 @@ test("score: sem creditos -> tudo zero; best streak historica sobrevive", () => 
   assert.equal(s.streakDays, 0);
   assert.equal(s.bestStreakDays, 3);
 });
+
+test("score e dia da tarefa seguem o fuso DA CRIANCA (Lisboa x Sao Paulo)", () => {
+  // 2026-03-04T02:30Z: Lisboa ja e quarta 02:30; Sao Paulo ainda e terca 23:30.
+  const now = new Date("2026-03-04T02:30:00Z");
+  const credit = [{ at: new Date("2026-03-04T01:00:00Z"), minutes: 10 }];
+  assert.equal(computeTaskScore(credit, now, "Europe/Lisbon").todayMinutes, 10);
+  assert.equal(computeTaskScore(credit, now, "America/Sao_Paulo").todayMinutes, 10); // terca 22:00 e 23:30: mesmo dia local
+  // Credito de 2026-03-04T00:30Z: terca 21:30 em SP, mas quarta 00:30 em Lisboa.
+  const early = [{ at: new Date("2026-03-04T00:30:00Z"), minutes: 7 }];
+  assert.equal(computeTaskScore(early, now, "Europe/Lisbon").todayMinutes, 7);
+  assert.equal(computeTaskScore(early, now, "America/Sao_Paulo").todayMinutes, 7);
+  // Mas as 03:30Z (Lisboa quarta 03:30; SP quarta 00:30) o credito de 02:00Z cai em dias diferentes.
+  const later = new Date("2026-03-04T03:30:00Z");
+  const c2 = [{ at: new Date("2026-03-04T02:00:00Z"), minutes: 5 }];
+  assert.equal(computeTaskScore(c2, later, "Europe/Lisbon").todayMinutes, 5);
+  assert.equal(computeTaskScore(c2, later, "America/Sao_Paulo").todayMinutes, 0); // SP: terca 23:00 vs hoje quarta 00:30
+});
+
+test("score: sem fuso informado mantem o comportamento antigo (DEFAULT_TZ)", () => {
+  const now = at("2026-03-04");
+  const c = [{ at: at("2026-03-04"), minutes: 10 }];
+  assert.deepEqual(computeTaskScore(c, now), computeTaskScore(c, now, undefined));
+});

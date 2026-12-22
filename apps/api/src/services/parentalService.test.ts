@@ -78,3 +78,13 @@ test("recorrente: o dia e o LOCAL (Brasilia), inclusive entre 21h e meia-noite",
   // De manha (10h local = 13h00Z do dia 22), a aprovacao das 21h10 de ontem nao bloqueia.
   assert.equal(isTaskAlreadyCredited(true, [new Date("2026-12-22T00:10:00Z")], new Date("2026-12-22T13:00:00Z")), false);
 });
+
+test("recorrente: o dia local e o da CRIANCA (Lisboa x Sao Paulo)", () => {
+  // Aprovada 2026-12-21T22:00Z; agora 2026-12-22T01:00Z.
+  // Lisboa: aprovada 21 22:00, agora 22 01:00 -> dias diferentes -> pagavel de novo.
+  // Sao Paulo: aprovada 21 19:00, agora 21 22:00 -> mesmo dia -> ja paga.
+  const approved = [new Date("2026-12-21T22:00:00Z")];
+  const now = new Date("2026-12-22T01:00:00Z");
+  assert.equal(isTaskAlreadyCredited(true, approved, now, "Europe/Lisbon"), false);
+  assert.equal(isTaskAlreadyCredited(true, approved, now, "America/Sao_Paulo"), true);
+});

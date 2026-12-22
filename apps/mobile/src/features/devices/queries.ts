@@ -97,7 +97,7 @@ export function useDeleteDevice() {
 /** Register a device's push token (PUT /devices/push-token). */
 export function useRegisterPushToken() {
   return useMutation({
-    mutationFn: (input: { deviceId: string; pushToken: string; pushLanguage?: string }) =>
+    mutationFn: (input: { deviceId: string; pushToken: string; pushLanguage?: string; timeZone?: string }) =>
       apiClient.put("/api/v1/devices/push-token", input),
   });
 }

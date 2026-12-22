@@ -9,6 +9,7 @@ import { emitToUser, emitToUsers } from "../realtime.js";
 import { pushToUser, pushToUsers } from "./pushService.js";
 import { writeAudit, AUDIT_ACTION } from "./auditService.js";
 import { localDayStartUtc, localParts } from "../lib/localTime.js";
+import { userTimeZone, userTimeZones } from "./timeZoneService.js";
 import { env } from "../env.js";
 import { offlineKeyFor, OFFLINE_RELEASE_MINUTES } from "../lib/offlineKey.js";
 import { computeTaskScore, isTaskDueOn, nextDueDayIndex, normalizeRecurrence } from "../lib/taskRules.js";
@@ -117,12 +118,15 @@ function dateOnlyToString(d: Date): string {
  * timezone" problem (built for the elder-care scheduler) — reuse it here so
  * the boundary matches a real family-local midnight instead of UTC's.
  *
+ * `tz` is the CHILD's own zone (userTimeZone(childId)): a child in Lisbon must roll
+ * over at Lisbon midnight, not Sao Paulo's. Unknown zone -> ELDER_TZ default.
+ *
  * This is a DATE LABEL for `UsageDate` columns (00:00Z of the local date), not an
  * instant: comparing a timestamp with it starts "today" at 21:00 of the day before
  * in Brazil. For timestamps use `localDayStartUtc()`.
  */
-function todayLocal(now: Date = new Date()): Date {
-  return new Date(`${localParts(now).date}T00:00:00Z`);
+function todayLocal(now: Date = new Date(), tz?: string): Date {
+  return new Date(`${localParts(now, tz).date}T00:00:00Z`);
 }
 
 function ensure(id: string | undefined): string {
@@ -756,7 +760,6 @@ export async function notifyChildLoggedOut(userId: string): Promise<void> {
  * De madrugada nao avisa: sai na primeira varredura depois das 07:00.
  */
 export async function sweepSilentChildren(now: Date = new Date()): Promise<{ checked: number; alerted: number }> {
-  if (isQuietHour(localParts(now).hhmm)) return { checked: 0, alerted: 0 };
   const rows = await prisma.family_members.findMany({
     where: {
       Role: ROLE.child,
@@ -783,6 +786,11 @@ export async function sweepSilentChildren(now: Date = new Date()): Promise<{ che
       if (already) continue;
       const tutors = await activeChildTutors(childUserId);
       if (tutors.length === 0) continue;
+      // Quem o aviso acorda sao os RESPONSAVEIS, entao o "de madrugada nao avisa" vale
+      // no fuso de cada um: se qualquer um esta na madrugada, espera a proxima
+      // varredura (nada foi gravado, entao ela tenta de novo).
+      const tutorZones = await userTimeZones(tutors);
+      if (tutors.some((t) => isQuietHour(localParts(now, tutorZones.get(t)).hhmm))) continue;
       const childName = await displayName(childUserId);
       const hours = Math.floor((now.getTime() - seenAt.getTime()) / 3_600_000);
       emitToUsers(tutors, "ChildProtectionChanged", { childUserId, active: false, reason: "silent" });
@@ -834,7 +842,8 @@ export async function getMyStatus(userId: string) {
     }
   }
 
-  const today = todayLocal();
+  const tz = await userTimeZone(userId);
+  const today = todayLocal(new Date(), tz);
   const now = new Date();
 
   const [usageRows, extra, pending, sleep, blockedApps] = await Promise.all([
@@ -846,7 +855,7 @@ export async function getMyStatus(userId: string) {
     }),
     prisma.extra_time_requests.aggregate({
       _sum: { RequestedMinutes: true },
-      where: { ChildUserId: userId, Status: EXTRA_STATUS.Approved, RespondedAt: { gte: localDayStartUtc() } },
+      where: { ChildUserId: userId, Status: EXTRA_STATUS.Approved, RespondedAt: { gte: localDayStartUtc(now, tz) } },
     }),
     prisma.extra_time_requests.findFirst({
       where: { ChildUserId: userId, Status: EXTRA_STATUS.Pending, ExpiresAt: { gt: now } },
@@ -1630,7 +1639,7 @@ export async function saveUsageSummary(userId: string, input: UsageSummaryInput)
 
 export async function getUsageSummary(userId: string, childUserId: string, date?: string) {
   if (userId !== childUserId) await requireTutorChild(userId, childUserId);
-  const target = date ? new Date(`${date}T00:00:00Z`) : todayLocal();
+  const target = date ? new Date(`${date}T00:00:00Z`) : todayLocal(new Date(), await userTimeZone(childUserId));
   const rows = usagePerPhone(
     await prisma.app_usage_summaries.findMany({
       where: { ChildUserId: childUserId, UsageDate: target },
@@ -1661,7 +1670,7 @@ export async function getUsageSummary(userId: string, childUserId: string, date?
 export async function getUsageOverview(userId: string, childUserId: string, days: number) {
   if (userId !== childUserId) await requireTutorChild(userId, childUserId);
   const windowDays = Math.min(Math.max(days, 1), 31);
-  const today = todayLocal();
+  const today = todayLocal(new Date(), await userTimeZone(childUserId));
   const first = new Date(today.getTime() - (windowDays - 1) * 24 * 60 * 60_000);
 
   const rows = usagePerPhone(
@@ -1928,8 +1937,8 @@ function mapTask(t: TaskRow) {
  * se nao vale, qual o proximo dia (0 = seg ... 6 = dom). O app so usa isto para
  * decidir o que mostrar; quem bloqueia de verdade e submitCompletion.
  */
-function mapTaskForChild(t: TaskRow, now: Date = new Date()) {
-  const dayBit = localParts(now).dayBit;
+function mapTaskForChild(t: TaskRow, now: Date = new Date(), tz?: string) {
+  const dayBit = localParts(now, tz).dayBit;
   return {
     ...mapTask(t),
     isDueToday: isTaskDueOn(t.IsRecurring, t.RecurringDays, dayBit),
@@ -2079,12 +2088,13 @@ export async function getMyTasks(userId: string) {
   // Return the tasks plus the latest completion status (so the child sees what's
   // available and what's pending/approved) and the score board.
   const now = new Date();
+  const tz = await userTimeZone(userId);
   return {
-    tasks: tasks.map((t) => mapTaskForChild(t, now)),
+    tasks: tasks.map((t) => mapTaskForChild(t, now, tz)),
     completions: completions
       .filter((c) => taskMap.has(c.ChildTaskId))
       .map((c) => mapCompletion(c, taskMap.get(c.ChildTaskId)!)),
-    score: await getTaskScore(userId, now),
+    score: await getTaskScore(userId, now, tz),
   };
 }
 
@@ -2095,7 +2105,8 @@ export async function getMyTasks(userId: string) {
  * sobreviver a edicao de recompensa ou a exclusao da tarefa. Os dias sao os do
  * fuso da familia -- ver lib/taskRules.ts.
  */
-export async function getTaskScore(childUserId: string, now: Date = new Date()) {
+export async function getTaskScore(childUserId: string, now: Date = new Date(), tz?: string) {
+  const zone = tz ?? (await userTimeZone(childUserId));
   const credits = await prisma.extra_time_requests.findMany({
     where: {
       ChildUserId: childUserId,
@@ -2110,6 +2121,7 @@ export async function getTaskScore(childUserId: string, now: Date = new Date()) 
   return computeTaskScore(
     credits.map((c) => ({ at: c.RespondedAt as Date, minutes: c.RequestedMinutes })),
     now,
+    zone,
   );
 }
 
@@ -2148,6 +2160,7 @@ export function isTaskAlreadyCredited(
   isRecurring: boolean,
   approvedReviewedAtDates: Date[],
   now: Date = new Date(),
+  tz?: string,
 ): boolean {
   if (approvedReviewedAtDates.length === 0) return false;
   if (!isRecurring) return true;
@@ -2155,8 +2168,8 @@ export function isTaskAlreadyCredited(
   // o instante com `todayLocal()`, que e um ROTULO de data (00:00Z): entre 21h e
   // meia-noite de Brasilia a aprovacao caia "amanha" e a crianca recebia a mesma
   // tarefa recorrente duas vezes no dia (achado no e2e em 2026-12-21, 21h40).
-  const today = localParts(now).date;
-  return approvedReviewedAtDates.some((d) => localParts(d).date === today);
+  const today = localParts(now, tz).date;
+  return approvedReviewedAtDates.some((d) => localParts(d, tz).date === today);
 }
 
 async function assertNotAlreadyCredited(
@@ -2164,13 +2177,14 @@ async function assertNotAlreadyCredited(
   taskId: string,
   childUserId: string,
   task: TaskRow,
+  tz: string,
 ): Promise<void> {
   const approved = await db.task_completions.findMany({
     where: { ChildTaskId: taskId, ChildUserId: childUserId, Status: COMPLETION_STATUS.Approved },
     select: { ReviewedAt: true },
   });
   const dates = approved.map((a) => a.ReviewedAt).filter((d): d is Date => !!d);
-  if (isTaskAlreadyCredited(task.IsRecurring, dates)) {
+  if (isTaskAlreadyCredited(task.IsRecurring, dates, new Date(), tz)) {
     throw new AppError(
       "Conflict",
       task.IsRecurring
@@ -2185,7 +2199,9 @@ export async function submitCompletion(userId: string, taskId: string, childNote
   const task = await prisma.child_tasks.findFirst({ where: { Id: taskId, ChildUserId: userId, IsActive: true } });
   if (!task) throw new AppError("NotFound", "Tarefa não encontrada ou inativa.", 404);
   // Tarefa recorrente so vale nos dias marcados (dia LOCAL da familia).
-  if (!isTaskDueOn(task.IsRecurring, task.RecurringDays, localParts().dayBit)) {
+  // Dia local DA CRIANCA (o fuso do aparelho dela), nao o do servidor nem o do responsavel.
+  const tz = await userTimeZone(userId);
+  if (!isTaskDueOn(task.IsRecurring, task.RecurringDays, localParts(new Date(), tz).dayBit)) {
     throw new AppError("TaskNotDueToday", "Esta tarefa não está disponível hoje.", 409);
   }
   // "Ja ha uma pendente?" + "ja foi paga?" + criar e ler-checar-gravar sem indice
@@ -2199,7 +2215,7 @@ export async function submitCompletion(userId: string, taskId: string, childNote
       select: { Id: true },
     });
     if (pending) throw new AppError("Conflict", "Já existe uma conclusão pendente para essa tarefa.", 409);
-    await assertNotAlreadyCredited(tx, taskId, userId, task);
+    await assertNotAlreadyCredited(tx, taskId, userId, task, tz);
     return tx.task_completions.create({
       data: {
         Id: randomUUID(),
@@ -2387,7 +2403,7 @@ export async function recordOfflineRelease(
   });
   pushToUsers(tutors, {
     title: "Código de liberação usado",
-    body: `${await displayName(childUserId)} usou um código: ${input.minutes} min liberados às ${localParts(at).hhmm}.`,
+    body: `${await displayName(childUserId)} usou um código: ${input.minutes} min liberados às ${localParts(at, await userTimeZone(childUserId)).hhmm} (horário do aparelho).`,
     data: { type: "offline-release", childUserId },
   });
   return { recorded: true };

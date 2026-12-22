@@ -8,6 +8,7 @@ import { writeAudit, AUDIT_ACTION } from "./auditService.js";
 import { emitToUsers } from "../realtime.js";
 import { pushToUsers } from "./pushService.js";
 import { localDayStartUtc } from "../lib/localTime.js";
+import { userTimeZone } from "./timeZoneService.js";
 import { hasHealthConsent, canShareForRole } from "./consentService.js";
 import { matchMedications } from "../lib/medicationMatch.js";
 
@@ -197,9 +198,9 @@ async function checkInStatusFor(elderUserId: string) {
     where: { ActorUserId: elderUserId, Action: AUDIT_ACTION.ElderCheckIn },
     orderBy: { CreatedAt: "desc" },
   });
-  // Family-local midnight (not UTC): a 22h BRT check-in must still count as
-  // "today", and must not leak into tomorrow at 21h.
-  const startOfToday = localDayStartUtc();
+  // Local midnight of the ELDER (their phone's zone, not UTC): a 22h BRT check-in
+  // must still count as "today", and must not leak into tomorrow at 21h.
+  const startOfToday = localDayStartUtc(new Date(), await userTimeZone(elderUserId));
   return {
     lastCheckInAt: last?.CreatedAt.toISOString() ?? null,
     checkedInToday: !!last && last.CreatedAt >= startOfToday,
@@ -237,7 +238,10 @@ export async function getCheckInStatus(userId: string, elderUserId: string) {
 /** Check-in history (one entry per check-in, newest first) for the last N days. */
 export async function getCheckInHistory(userId: string, elderUserId: string, days = 7) {
   if (userId !== elderUserId) await ensureManages(userId, elderUserId);
-  const since = new Date(localDayStartUtc().getTime() - (days - 1) * 24 * 60 * 60_000);
+  const tz = await userTimeZone(elderUserId);
+  // Noon of the first day, then its own midnight: a plain "- N * 24 h" is an hour off across DST.
+  const DAY = 24 * 60 * 60_000;
+  const since = localDayStartUtc(new Date(localDayStartUtc(new Date(), tz).getTime() - (days - 1) * DAY + DAY / 2), tz);
   const rows = await prisma.audit_logs.findMany({
     where: { ActorUserId: elderUserId, Action: AUDIT_ACTION.ElderCheckIn, CreatedAt: { gte: since } },
     orderBy: { CreatedAt: "desc" },
@@ -260,12 +264,15 @@ interface AdherenceEntry {
 export async function adherenceTodayFor(
   elderUserId: string,
   db: Pick<Prisma.TransactionClient, "audit_logs"> = prisma,
+  tz?: string,
 ): Promise<AdherenceEntry[]> {
+  // O dia do remedio e o do IDOSO. `tz` vem pronto de quem ja o tem (scheduler, trava).
+  const zone = tz ?? (await userTimeZone(elderUserId));
   const rows = await db.audit_logs.findMany({
     where: {
       ActorUserId: elderUserId,
       Action: AUDIT_ACTION.ElderMedicationTaken,
-      CreatedAt: { gte: localDayStartUtc() },
+      CreatedAt: { gte: localDayStartUtc(new Date(), zone) },
     },
     orderBy: { CreatedAt: "asc" },
     select: { CreatedAt: true, MetadataJson: true },
@@ -298,8 +305,9 @@ export async function markMedicationTaken(elderUserId: string, medicationId: str
   // "Idempotente por (remedio, horario, dia)" e ler-checar-gravar: dois toques no
   // "tomei" juntos gravavam duas doses (e avisavam o cuidador duas vezes). A trava
   // por (remedio, horario) faz o segundo enxergar a dose do primeiro.
+  const tz = await userTimeZone(elderUserId); // fora da transacao: nao ocupa a conexao da trava
   const recorded = await withAdvisoryLock(`med-taken:${elderUserId}:${medicationId}:${time}`, async (tx) => {
-    const today = await adherenceTodayFor(elderUserId, tx);
+    const today = await adherenceTodayFor(elderUserId, tx, tz);
     if (today.some((e) => e.medicationId === medicationId && e.time === time)) return false;
     await writeAudit(
       {

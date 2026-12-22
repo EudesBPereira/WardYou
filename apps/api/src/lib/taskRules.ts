@@ -4,7 +4,7 @@
  *
  * Convencao de dias: a MESMA de `DaysOfWeek` dos horarios de sono/bloqueio e do
  * `localParts().dayBit` -- bit0 = segunda ... bit6 = domingo; 127 = todos.
- * Os dias sao os do fuso da familia (ELDER_TZ, padrao America/Sao_Paulo),
+ * Os dias sao os do fuso da CRIANCA (o do aparelho dela; ELDER_TZ so se desconhecido),
  * nunca o UTC do servidor.
  *
  * `RecurringDays` das tarefas legadas recorrentes vale 0 ("sem dias
@@ -73,8 +73,8 @@ function addDays(dateStr: string, n: number): string {
   return d.toISOString().slice(0, 10);
 }
 
-export function computeTaskScore(credits: TaskCredit[], now: Date = new Date()): TaskScore {
-  const nowParts = localParts(now);
+export function computeTaskScore(credits: TaskCredit[], now: Date = new Date(), tz?: string | null): TaskScore {
+  const nowParts = localParts(now, tz);
   const today = nowParts.date;
   const weekStart = addDays(today, -bitIndex(nowParts.dayBit));
 
@@ -82,7 +82,7 @@ export function computeTaskScore(credits: TaskCredit[], now: Date = new Date()):
   let weekMinutes = 0;
   const days = new Set<string>();
   for (const c of credits) {
-    const day = localParts(c.at).date;
+    const day = localParts(c.at, tz).date;
     if (day > today) continue; // relogio adiantado: nao conta futuro
     days.add(day);
     if (day === today) todayMinutes += c.minutes;

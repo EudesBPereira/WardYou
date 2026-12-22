@@ -15,12 +15,12 @@ export interface LocalMinute {
 
 const MINUTE = 60_000;
 
-/** Every local minute in (after, until], oldest first. */
-export function localMinutesBetween(after: Date, until: Date): LocalMinute[] {
+/** Every local minute in (after, until] in zone `tz`, oldest first. */
+export function localMinutesBetween(after: Date, until: Date, tz?: string | null): LocalMinute[] {
   const out: LocalMinute[] = [];
   for (let t = Math.floor(after.getTime() / MINUTE) * MINUTE + MINUTE; t <= until.getTime(); t += MINUTE) {
     const at = new Date(t);
-    out.push({ at, ...localParts(at) });
+    out.push({ at, ...localParts(at, tz) });
   }
   return out;
 }

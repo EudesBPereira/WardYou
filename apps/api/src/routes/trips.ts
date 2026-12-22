@@ -14,6 +14,7 @@ import { resolveCapturedAt } from "../services/locationService.js";
 import { fillSosWithoutPosition } from "./sos.js";
 import { clampReportSeconds, isLikelyDead, isLowBattery, nudgeStaleMs } from "../lib/tripBattery.js";
 import { localParts } from "../lib/localTime.js";
+import { userTimeZone } from "../services/timeZoneService.js";
 import { latestLocationEvents } from "../lib/latestLocations.js";
 
 const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -103,7 +104,7 @@ async function warnLowBattery(trip: { Id: string }, userId: string, level: numbe
   if (!who || others.length === 0) return;
   await pushToUsers(others, {
     title: "Bateria baixa no trajeto",
-    body: `${firstName(who.users.FullName)} está com ${level}% de bateria (às ${localParts(at).hhmm}). O WardYou passou a economizar para durar mais.`,
+    body: `${firstName(who.users.FullName)} está com ${level}% de bateria (às ${localParts(at, await userTimeZone(userId)).hhmm}). O WardYou passou a economizar para durar mais.`,
     data: { type: "trip", travelGroupId: trip.Id },
   });
 }
@@ -138,7 +139,7 @@ export async function alertDeadBatteryTravelers(now: Date): Promise<void> {
       if (!who || others.length === 0) continue;
       await pushToUsers(others, {
         title: "Possível falta de bateria",
-        body: `O celular de ${firstName(who.users.FullName)} parou de enviar com ${last.BatteryLevel}% de bateria. Última posição às ${localParts(last.CapturedAt).hhmm}: toque para ver no mapa.`,
+        body: `O celular de ${firstName(who.users.FullName)} parou de enviar com ${last.BatteryLevel}% de bateria. Última posição às ${localParts(last.CapturedAt, await userTimeZone(last.UserId)).hhmm}: toque para ver no mapa.`,
         data: { type: "trip", travelGroupId: trip.Id },
       });
     }

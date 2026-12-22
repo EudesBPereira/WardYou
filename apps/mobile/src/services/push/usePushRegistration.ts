@@ -1,5 +1,5 @@
-import { useEffect } from "react";
-import { Platform } from "react-native";
+import { useEffect, useState } from "react";
+import { AppState, Platform } from "react-native";
 import { router } from "expo-router";
 import i18next from "i18next";
 import { useMocks } from "@/lib/env";
@@ -22,6 +22,22 @@ function deviceLabel(): string {
     return "Meu aparelho";
   }
 }
+
+/**
+ * IANA zone of this phone ("Europe/Lisbon"). The server computes each person's
+ * "today" (daily limit, tasks, medication times...) in THIS zone; undefined when
+ * the runtime cannot tell, and the server then falls back to its default.
+ */
+function deviceTimeZone(): string | undefined {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Zone last accepted by the server in this process (re-sent when it changes, e.g. after a flight). */
+let lastSentZone: string | undefined;
 
 /** Reopening the app in a live process returns the same last tap again. */
 let lastTapId: string | undefined;
@@ -59,6 +75,17 @@ export function usePushRegistration() {
   const userId = useSession((s) => s.session?.userId);
   // Sobe quando o pedido de notificacao e concedido depois do priming.
   const grantNonce = usePushGrantNonce((s) => s.nonce);
+  // Bumps when the app returns to the foreground in a different timezone, so the
+  // registration below runs again and tells the server.
+  const [zoneNonce, setZoneNonce] = useState(0);
+  useEffect(() => {
+    const sub = AppState.addEventListener("change", (state) => {
+      if (state === "active" && lastSentZone !== undefined && deviceTimeZone() !== lastSentZone) {
+        setZoneNonce((n) => n + 1);
+      }
+    });
+    return () => sub.remove();
+  }, []);
 
   // Foreground display + tap handlers (set up once).
   useEffect(() => {
@@ -135,7 +162,9 @@ export function usePushRegistration() {
           deviceId,
           pushToken: token,
           pushLanguage: i18next.language,
+          timeZone: deviceTimeZone(),
         });
+        lastSentZone = deviceTimeZone();
       } catch (e) {
         // Forget the row only when the server says it is not ours any more (the next
         // launch recreates it). Any failure used to do it: one launch without
@@ -146,5 +175,5 @@ export function usePushRegistration() {
     return () => {
       cancelled = true;
     };
-  }, [status, userId, grantNonce]);
+  }, [status, userId, grantNonce, zoneNonce]);
 }

@@ -14,7 +14,13 @@ const updateSchema = z.object({
   sharePreciseLocation: z.boolean(),
   isActive: z.boolean(),
 });
-const pushTokenSchema = z.object({ deviceId: z.string().uuid(), pushToken: z.string().min(1), pushLanguage: z.string().optional() });
+const pushTokenSchema = z.object({
+  deviceId: z.string().uuid(),
+  pushToken: z.string().min(1),
+  pushLanguage: z.string().max(32).optional(),
+  // IANA do aparelho (Intl). Invalido nao derruba o registro do push: so e ignorado.
+  timeZone: z.string().max(64).optional(),
+});
 const ringAckSchema = z.object({ result: z.enum(RING_ACK_RESULTS) });
 const locationSchema = z.object({
   latitude: z.number(),
@@ -39,7 +45,7 @@ export async function registerDeviceRoutes(app: FastifyInstance) {
   app.put("/push-token", auth, async (req, reply) => {
     const p = pushTokenSchema.safeParse(req.body);
     if (!p.success) return reply.code(400).send({ message: "Payload de push token inválido." });
-    await devices.updatePushToken(req.user.sub, p.data.deviceId, p.data.pushToken, p.data.pushLanguage);
+    await devices.updatePushToken(req.user.sub, p.data.deviceId, p.data.pushToken, p.data.pushLanguage, p.data.timeZone);
     return reply.code(204).send();
   });
 

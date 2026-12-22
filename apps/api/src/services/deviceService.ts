@@ -5,6 +5,8 @@ import { canShareWithFamily, canShareForRole } from "./consentService.js";
 import { evaluateLocation } from "./zoneService.js";
 import { writeAudit } from "./auditService.js";
 import { latestLocationEvents } from "../lib/latestLocations.js";
+import { mergeDeviceLocale } from "../lib/deviceLocale.js";
+import { invalidateUserTimeZone } from "./timeZoneService.js";
 
 const STATUS_ACTIVE = 1;
 const LOCATION_SOURCE_FAMILY = 1;
@@ -142,7 +144,13 @@ export async function deleteDevice(userId: string, deviceId: string) {
   await writeAudit({ actorUserId: userId, action: "DeviceRemoved", sourceType: "Device", targetUserId: userId, deviceId: d.Id });
 }
 
-export async function updatePushToken(userId: string, deviceId: string, pushToken: string, pushLanguage?: string) {
+export async function updatePushToken(
+  userId: string,
+  deviceId: string,
+  pushToken: string,
+  pushLanguage?: string,
+  timeZone?: string,
+) {
   const d = await ownedDevice(userId, deviceId);
   const token = pushToken.trim().slice(0, 500);
   // Um token FCM identifica a INSTALACAO, nao a conta. Se o aparelho trocou de
@@ -150,10 +158,18 @@ export async function updatePushToken(userId: string, deviceId: string, pushToke
   // dela (inclusive SOS) chegariam no aparelho errado. O token passa a
   // pertencer so a este device.
   await releasePushToken(token, d.Id);
+  // Idioma + fuso do aparelho vivem juntos em PushLanguage (lib/deviceLocale.ts;
+  // sem coluna nova). So grava quando mudou; fuso invalido e ignorado.
+  const locale = mergeDeviceLocale(d.PushLanguage, { language: pushLanguage ?? undefined, timeZone });
   await prisma.devices.update({
     where: { Id: d.Id },
-    data: { PushToken: token, PushLanguage: pushLanguage ?? null, LastSeenAt: new Date() },
+    data: {
+      PushToken: token,
+      ...(locale !== null ? { PushLanguage: locale } : {}),
+      LastSeenAt: new Date(),
+    },
   });
+  if (locale !== null) invalidateUserTimeZone(userId);
 }
 
 /** Desassocia `pushToken` de qualquer device que nao seja `exceptDeviceId`. */
