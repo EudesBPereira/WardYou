@@ -15,6 +15,27 @@
 > **Todo o código acionável foi entregue** — o que resta é validação em aparelho (usuário) + ações externas
 > (Google OAuth público, LGPD, pagamentos, Play Store) — ver seções abaixo.
 
+## 🆕 2026-12-22 — código de liberação sem internet + preparação global
+
+- **Código de liberação sem internet** (`baed630`, `b783b9d`): o responsável abre "Liberar sem internet"
+  na tela da criança e gera um código de 8 números (15/30/60/120 min); a criança digita em "Tenho um código
+  de liberação" e o celular se libera, conferido no próprio aparelho. Chave por criança =
+  HMAC(JWT_SECRET, id) — sem tabela nova; os dois aparelhos guardam a chave quando estão online. Uso único,
+  janela de 10 min (aceita a anterior e a seguinte), 5 erros travam 15 min, filtro de sites continua.
+  Nativo grava `offline_release_until_millis` à parte do estado sincronizado. O uso fica numa fila e vai
+  ao servidor quando a rede volta (`POST /parental/offline-release/redeemed`: auditoria
+  `OfflineReleaseUsed` + push aos responsáveis). **Redmi em modo avião**: errado recusado, certo liberou o
+  YouTube, repetido recusado, push chegou ao responsável 9 s após religar a rede, bloqueio voltou ao vencer.
+- **Painel de bloqueio cobria o WardYou** (`ec800c4`): achado no teste acima; agora some ao abrir o app.
+- **Produto global** (decisão do fundador): fuso de cada pessoa em vez de `ELDER_TZ` fixo (`220c10e`;
+  guardado em `devices.PushLanguage` como `lang|zona`, sem mudança de schema — `ELDER_TZ` virou só o
+  padrão de quem ainda não informou); número de emergência por país, datas pela região do aparelho e mapa
+  no país (`6c271c6`). QA: crianças 91/91, modos 95/95, trajetos 21/21, lançamento 69/69, tempo real 9/9.
+- **Fica para decisão do fundador**: textos legais por país (GDPR, DPO e representante na UE), idade de
+  consentimento por país, pt-PT, pushes do servidor ainda só em português, relógio 12h nos EUA, semana
+  começando no domingo, infra de produção elástica (Front Door, Container Apps 2+ réplicas, Web PubSub para
+  o Socket.IO, Redis, Postgres General Purpose com HA) e regiões (Europa).
+
 ## 🆕 2026-12-21 (9ª parte) — dois adultos nos telefones reais + cartão velho no outro responsável
 
 - **Defeito (`e17bf4c`)**: decidir um pedido da criança (tarefa, tempo extra, app) avisava só a criança.
@@ -1742,15 +1763,9 @@ Arquivos: `apps/mobile/modules/app-block/` (nativo: Accessibility + UsageStats +
 - **Antifurto Fase 2** (nativo) — Device Admin `lockNow()` + foreground service p/ monitorar em background. Não iniciado.
 - **Deep links** — falta hospedar `apple-app-site-association` + `assetlinks.json` em `app.wityu.com`.
 - **`family_elder_settings`** — toggles nunca expostos na UI (não gatilham nada ainda; evitar UI morta).
-- **FILA (pedido do fundador, 2026-12-21) — desbloqueio da criança sem internet / com o WardYou fora do ar.**
-  Hoje toda liberação (pedido de tempo extra, app liberado, regra trocada) passa pelo servidor: se o aparelho
-  da criança está sem rede, ou se a infra cai, o responsável não tem como destravar nada. Ideia dele: canal
-  **local**, por exemplo **Bluetooth** (BLE) entre o telefone do responsável e o da criança, para liberar
-  app/tempo/recursos na hora. A decidir antes de construir: autenticação offline (chave do par
-  responsável-criança gerada no vínculo, comando assinado e com validade curta, contra replay), o que pode
-  ser liberado offline (só afrouxar, nunca apertar?), como sincroniza com o servidor quando a rede volta, e
-  alternativa sem rádio (código de uso único gerado no app do responsável, digitado na criança — funciona
-  até por telefone). **Não iniciado — decisão de produto.**
+- **Desbloqueio sem internet — FEITO em 2026-12-22 como código de uso único** (pedido do fundador em
+  2026-12-21; Bluetooth ficou só como ideia, o código cobre o caso e funciona até por ligação). Ver a seção
+  de 2026-12-22 no topo.
 - **Manutenção do banco** — trajetos vencidos + extra-time já fecham lazy-on-read; `remote_commands` (que o
   worker .NET expirava) **não é usado no stack Node** → não há o que manter. Item efetivamente fechado.
 

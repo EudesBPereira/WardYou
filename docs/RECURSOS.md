@@ -1,6 +1,6 @@
 # WardYou: recursos e testes
 
-Situação em 2026-12-21. Lista de tudo o que o sistema faz, com a marca do que foi testado e como.
+Situação em 2026-12-22. Lista de tudo o que o sistema faz, com a marca do que foi testado e como.
 
 O app Android está pronto para o teste fechado da Play: todos os modos (criança, responsável, idoso,
 viajante e dois adultos com consentimento) foram exercitados de ponta a ponta, e os defeitos achados
@@ -16,8 +16,9 @@ na Play, DNS e e-mail.
 | Teste automático | Coberto pelos testes de ponta a ponta contra o servidor de QA ou por testes unitários, sem tela |
 | Não testado | Existe no código e não foi exercitado |
 
-Baterias automáticas, todas passando no QA em 2026-12-21: crianças 89/89, lançamento 69/69, trajetos
-21/21, antifurto 37/37, aprovação em tempo real 9/9, modos 95/95. Testes unitários: app 260/260, servidor 230/230.
+Baterias automáticas, todas passando no QA em 2026-12-22: crianças 91/91, lançamento 69/69, trajetos
+21/21, aprovação em tempo real 9/9, modos 95/95 (antifurto 37/37 em 2026-12-21). Testes unitários: app 285/285,
+servidor 250/250.
 
 ## Resumo
 
@@ -27,7 +28,7 @@ Baterias automáticas, todas passando no QA em 2026-12-21: crianças 89/89, lan�
 | Família | 10 | 2 | 8 | 0 | 0 |
 | Mapa e localização | 6 | 3 | 3 | 0 | 0 |
 | Zonas de segurança | 5 | 1 | 4 | 0 | 0 |
-| SOS | 8 | 4 | 4 | 0 | 0 |
+| SOS | 8 | 5 | 3 | 0 | 0 |
 | Antifurto (Modo Guarda) | 10 | 5 | 3 | 1 | 1 |
 | Sinal Alto | 5 | 2 | 3 | 0 | 0 |
 | Criança: configuração do aparelho | 8 | 4 | 4 | 0 | 0 |
@@ -39,10 +40,11 @@ Baterias automáticas, todas passando no QA em 2026-12-21: crianças 89/89, lan�
 | Dois adultos e consentimento | 5 | 2 | 2 | 1 | 0 |
 | Privacidade e LGPD | 8 | 0 | 5 | 3 | 0 |
 | Notificações, ajustes e idiomas | 8 | 2 | 6 | 0 | 0 |
-| Sem internet | 4 | 1 | 3 | 0 | 0 |
+| Sem internet | 7 | 3 | 4 | 0 | 0 |
+| Uso fora do Brasil | 4 | 1 | 0 | 3 | 0 |
 | Diagnóstico de proteção | 6 | 3 | 3 | 0 | 0 |
 | Servidor e operação | 6 | 0 | 0 | 6 | 0 |
-| **Total** | **152** | **73** | **63** | **14** | **2** |
+| **Total** | **159** | **77** | **63** | **17** | **2** |
 
 ## Conta e acesso
 
@@ -102,7 +104,7 @@ Baterias automáticas, todas passando no QA em 2026-12-21: crianças 89/89, lan�
 | SOS sem GPS | Envia sem posição e completa quando a posição chega | Emulador | Posição anexada cerca de 50 s depois |
 | "Estou indo" | Quem recebe avisa que viu; quem pediu recebe push | Aparelho real | Push "Alguém viu seu SOS" |
 | Encerrar alerta | Quem pediu encerra; a família encerra um alerta já atendido, com confirmação | Aparelho real | Criança encerrou; cuidador encerrou o do idoso |
-| Números de emergência | 190, 192 e 193 na tela de SOS | Emulador | Visíveis também sem internet |
+| Números de emergência | Os do país do aparelho: 190, 192 e 193 no Brasil, 112 na Europa, 911 nos EUA e boa parte da América Latina; 112 onde não se sabe | Aparelho real | Redmi (Brasil): 190/192/193; emulador como Portugal: 112. Visíveis também sem internet |
 | SOS sem internet | Avisa que está sem conexão e envia sozinho quando a rede volta (insiste por 30 min); os números de emergência continuam na tela | Aparelho real | Xiaomi (Android 14), ~1,5 min em modo avião: o alerta chegou 9 s depois da rede voltar, com posição, e a tela passou a "Enviado para 1 pessoa". No emulador, 12 s |
 | SOS do companheiro de viagem | Quem não é da família, mas está no trajeto, recebe e atende | Emulador | Push, cartão e "Estou indo" |
 | Card do SOS recebido | Endereço, tempo e ações na home de quem recebe | Emulador | Visto pelo cuidador |
@@ -268,6 +270,18 @@ Baterias automáticas, todas passando no QA em 2026-12-21: crianças 89/89, lan�
 | Telas vazias honestas | Sem dados, dizem que não carregou em vez de "nenhum item" | Emulador | Listas conferidas |
 | Bloqueios sem internet | Regras da criança valem offline | Aparelho real | Redmi com Wi-Fi e dados desligados |
 | Volta sozinho | Ao voltar a rede, tudo recarrega | Emulador | Testado |
+| Código de liberação (criança) | A criança digita o código de 8 números ditado pelo responsável e o celular se libera por 15, 30, 60 ou 120 min, sem internet. Uso único; 5 erros travam por 15 min; filtro de sites continua | Aparelho real | Redmi em modo avião: errado recusado ("Restam 4 tentativas"), certo liberou o YouTube, repetido recusado, e às 01:05 o bloqueio voltou sozinho |
+| Código de liberação (responsável) | "Liberar sem internet" na tela da criança gera o código, também sem internet | Emulador | Em modo avião o código saiu na hora e bateu com o calculado pelo servidor |
+| Aviso do código usado | Quando a rede volta, o responsável recebe "fulano usou um código" e fica no registro de auditoria | Aparelho real | Push chegou ao Android 14 do responsável 9 s depois de religar a rede do Redmi |
+
+## Uso fora do Brasil
+
+| Recurso | O que faz | Marca | Evidência |
+| --- | --- | --- | --- |
+| Fuso de cada pessoa | Limite diário, tempo extra, tarefas, remédios, check-in e horários dos avisos no fuso de quem a regra trata | Teste automático | Testes Lisboa x São Paulo, horário de verão europeu e Índia; o Redmi gravou `America/Sao_Paulo` no servidor |
+| Número de emergência por país | Ver SOS | Aparelho real | Redmi e emulador |
+| Datas no formato do país | Idioma do app + região do aparelho (en-GB, pt-PT, es-MX) | Teste automático | Testes unitários |
+| Mapa no país do aparelho | Sem nenhuma posição, o mapa abre numa cidade do país em vez de São Paulo | Teste automático | Testes unitários |
 
 ## Diagnóstico de proteção
 
@@ -291,7 +305,7 @@ Baterias automáticas, todas passando no QA em 2026-12-21: crianças 89/89, lan�
 | Corridas e duplicidade | Pedidos simultâneos não criam crédito em dobro | Teste automático | Bateria de crianças |
 | Limpeza das contas de teste | Script apaga contas de teste e tudo ligado a elas | Teste automático | 367 contas removidas hoje |
 
-## Defeitos achados e corrigidos em 2026-12-21
+## Defeitos achados e corrigidos em 2026-12-21 e 2026-12-22
 
 | Defeito | Efeito para o usuário | Commit |
 | --- | --- | --- |
@@ -314,6 +328,10 @@ Baterias automáticas, todas passando no QA em 2026-12-21: crianças 89/89, lan�
 | Tarefa recorrente paga duas vezes | Entre 21h e meia-noite a criança recebia a recompensa da mesma tarefa duas vezes no dia | `9df41e3` |
 | Cadastro bloqueável por um script | Um teto global de 600 cadastros por hora: 600 cadastros falsos de um endereço barravam todos os reais | `7689e72` |
 | Mapa lia o histórico inteiro | A cada 20 s, a última posição de cada membro trazia todas as posições guardadas dele | `715b242` |
+| Painel de bloqueio por cima do WardYou | A criança que abria o WardYou com o painel na tela (para pedir tempo ou digitar o código) ficava com o painel por até 30 s; agora some na hora (Redmi) | `ec800c4` |
+| Código offline esperava a rede | Sem internet, a tela do responsável ficava carregando; agora usa a chave guardada na hora | `6c271c6` |
+| Tudo no fuso de São Paulo | Fora do Brasil o limite diário zerava na hora errada (3h em Lisboa) e o remédio do idoso tocava horas fora | `220c10e` |
+| Emergência só do Brasil | O SOS mandava ligar 190 em qualquer país | `6c271c6` |
 
 ## Não testado e limites conhecidos
 
