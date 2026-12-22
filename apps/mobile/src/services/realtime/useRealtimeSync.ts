@@ -44,11 +44,15 @@ export function useRealtimeSync() {
       // mostra a regra nova (o push e o alerta).
       ChildAppsDiscovered: () => invalidate([["parental", "children"], ["parental", "apps"]]),
       // Children get their day budget refreshed the moment a guardian decides.
-      ExtraTimeDecided: () => invalidate([["parental", "extra-time", "pending"], ["parental", "my-status"]]),
+      // Also reaches every guardian: the one who did not decide drops the stale card.
+      ExtraTimeDecided: () =>
+        invalidate([["parental", "extra-time", "pending"], ["parental", "my-status"], ["parental", "children"], ["parental", "requests"]]),
       // A guardian just created a task — the child's task list refreshes live.
       TaskCreated: () => invalidate([["parental", "my-tasks"], ["parental", "my-status"]]),
       TaskCompletionPending: () => invalidate([["parental", "completions", "pending"]]),
-      TaskReviewed: () => invalidate([["parental", "completions", "pending"], ["parental", "my-tasks"], ["parental", "my-status"]]),
+      // Also reaches every guardian: the pending card goes away and the child's score updates.
+      TaskReviewed: () =>
+        invalidate([["parental", "completions", "pending"], ["parental", "tasks"], ["parental", "my-tasks"], ["parental", "my-status"]]),
       PolicyUpdated: () => invalidate([["parental", "policy"], ["parental", "children"], ["parental", "my-status"]]),
       // Child device: apply the guardian's change in seconds, not on the next
       // 60s tick. Android-only no-op elsewhere; fire-and-forget.

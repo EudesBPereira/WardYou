@@ -1,3 +1,4 @@
+import { io } from "socket.io-client";
 // e2e for the role-based profile + kids module against the local Node API:
 // approval with role, /profile/me derivation, child my-status, extra time,
 // task rewards, heartbeat and authz negatives. Cleanup: cleanup-e2e-users.mjs.
@@ -312,9 +313,18 @@ const subs = await par(4, () => api("/api/v1/parental/tasks/complete", { method:
 check("4 envios simultaneos da tarefa -> um 200 e tres 409", sorted(subs) === "200,409,409,409", sorted(subs));
 const racePend = (await api("/api/v1/parental/tasks/completions/pending", { token: admin.token })).json.filter((c) => c.childTaskId === raceTask.json.id);
 check("...e so uma conclusao pendente", racePend.length === 1, String(racePend.length));
+// Dois responsaveis: quem NAO aprovou precisa saber, senao o cartao velho com
+// Aprovar/Recusar fica na tela dele (visto no telefone real, 2026-12-21).
+const g2sock = io(BASE, { path: "/realtime", auth: { token: guard2.token }, transports: ["websocket"], reconnection: false, timeout: 20000 });
+const g2ready = await new Promise((res) => { g2sock.on("connect", () => res(true)); g2sock.on("connect_error", () => res(false)); setTimeout(() => res(false), 20000); });
+check("segundo responsavel conectado ao tempo real", g2ready);
+const g2heard = new Promise((res) => { g2sock.on("TaskReviewed", (p) => res(p ?? {})); setTimeout(() => res(null), 15000); });
 if (racePend[0]) {
   await api(`/api/v1/parental/tasks/completions/${racePend[0].id}/approve`, { method: "PUT", token: admin.token, body: {} });
 }
+const g2evt = await g2heard;
+check("o outro responsavel recebe TaskReviewed quando um aprova", g2evt?.status === "Approved" && g2evt?.childUserId === child.userId, JSON.stringify(g2evt));
+g2sock.close();
 const extraAfter = (await api("/api/v1/parental/my-status", { token: child.token })).json.extraMinutesToday;
 check("a recompensa creditou uma vez so (+10, nao +40)", extraAfter - extraBefore === 10, `+${extraAfter - extraBefore}`);
 

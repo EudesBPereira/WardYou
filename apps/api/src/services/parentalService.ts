@@ -1329,6 +1329,18 @@ export async function requestAppAccess(userId: string, packageName: string, labe
   return { sent: true, throttled: false };
 }
 
+/**
+ * A decision on a child's request goes to the child AND to every guardian of
+ * that child. With two guardians, the one who did NOT decide kept the stale
+ * card with Approve/Decline on screen (seen on a real phone, 2026-12-21): the
+ * app already refreshes the list on these events, the server just never sent
+ * them to the other guardians.
+ */
+async function emitDecision(childUserId: string, event: string, payload: Record<string, unknown>) {
+  const tutors = await getTutorsForChild(childUserId);
+  emitToUsers([...new Set([childUserId, ...tutors])], event, payload);
+}
+
 async function getTutorsForChild(childUserId: string): Promise<string[]> {
   const childMemberships = await prisma.family_members.findMany({
     where: { UserId: childUserId, Role: { in: [...CHILD_ROLES] }, Status: STATUS.active },
@@ -1476,7 +1488,7 @@ export async function decideAppAccess(
   // label the child's phone synced; fall back to the package only if absent.
   const label = await appLabelFor(childUserId, pkg);
 
-  emitToUser(childUserId, "AppAccessDecided", { packageName: pkg, approved: input.approve });
+  await emitDecision(childUserId, "AppAccessDecided", { packageName: pkg, approved: input.approve, childUserId });
   pushToUser(childUserId, {
     title: input.approve ? "App liberado" : "Pedido não aprovado",
     body: input.approve
@@ -1543,7 +1555,7 @@ async function decideExtraTime(userId: string, requestId: string, status: number
     throw new AppError("ExtraTimeRequestAlreadyResponded", "Este pedido já foi respondido.", 409);
   }
   const updated = await prisma.extra_time_requests.findUniqueOrThrow({ where: { Id: requestId } });
-  emitToUser(request.ChildUserId, "ExtraTimeDecided", { id: requestId, status: EXTRA_STATUS_NAMES[status] });
+  await emitDecision(request.ChildUserId, "ExtraTimeDecided", { id: requestId, status: EXTRA_STATUS_NAMES[status], childUserId: request.ChildUserId });
   pushToUser(request.ChildUserId, {
     title: status === EXTRA_STATUS.Approved ? "Tempo extra aprovado" : "Pedido recusado",
     body:
@@ -2281,7 +2293,7 @@ export async function approveCompletion(userId: string, completionId: string, pa
     });
     return tx.task_completions.findUniqueOrThrow({ where: { Id: completionId } });
   });
-  emitToUser(completion.ChildUserId, "TaskReviewed", { id: completionId, status: "Approved", rewardMinutes: task.RewardMinutes });
+  await emitDecision(completion.ChildUserId, "TaskReviewed", { id: completionId, status: "Approved", rewardMinutes: task.RewardMinutes, childUserId: completion.ChildUserId });
   pushToUser(completion.ChildUserId, {
     title: "Tarefa aprovada",
     body: `"${task.Title}" aprovada — você ganhou +${task.RewardMinutes} min.`,
@@ -2307,7 +2319,7 @@ export async function rejectCompletion(userId: string, completionId: string, par
   // pode reescrever a primeira (e uma aprovacao ja creditou o tempo).
   if (claimed.count === 0) throw alreadyReviewed();
   const updated = await prisma.task_completions.findUniqueOrThrow({ where: { Id: completionId } });
-  emitToUser(completion.ChildUserId, "TaskReviewed", { id: completionId, status: "Rejected" });
+  await emitDecision(completion.ChildUserId, "TaskReviewed", { id: completionId, status: "Rejected", childUserId: completion.ChildUserId });
   pushToUser(completion.ChildUserId, {
     title: "Tarefa não aprovada",
     body: `"${task.Title}" foi recusada. Veja o retorno do responsável.`,
