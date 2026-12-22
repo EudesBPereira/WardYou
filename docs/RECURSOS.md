@@ -41,10 +41,10 @@ servidor 261/261.
 | Privacidade e LGPD | 8 | 0 | 5 | 3 | 0 |
 | Notificações, ajustes e idiomas | 8 | 2 | 6 | 0 | 0 |
 | Sem internet | 7 | 3 | 4 | 0 | 0 |
-| Uso fora do Brasil | 6 | 1 | 0 | 5 | 0 |
+| Uso fora do Brasil | 6 | 1 | 1 | 4 | 0 |
 | Diagnóstico de proteção | 6 | 3 | 3 | 0 | 0 |
 | Servidor e operação | 6 | 0 | 0 | 6 | 0 |
-| **Total** | **161** | **77** | **63** | **19** | **2** |
+| **Total** | **161** | **77** | **64** | **18** | **2** |
 
 ## Conta e acesso
 
@@ -282,7 +282,7 @@ servidor 261/261.
 | Número de emergência por país | Ver SOS | Aparelho real | Redmi e emulador |
 | Datas no formato do país | Idioma do app + região do aparelho (en-GB, pt-PT, es-MX) | Teste automático | Testes unitários |
 | Mapa no país do aparelho | Sem nenhuma posição, o mapa abre numa cidade do país em vez de São Paulo | Teste automático | Testes unitários |
-| Avisos no idioma do aparelho | Os 51 tipos de push do servidor saem em português, inglês, espanhol ou francês conforme o idioma do app de quem recebe | Teste automático | Catálogo testado nos 4 idiomas; textos em português idênticos aos de antes; cinco baterias no QA passando |
+| Avisos no idioma do aparelho | Os 51 tipos de push do servidor saem em português, inglês, espanhol ou francês conforme o idioma do app de quem recebe | Emulador | Emulador em inglês e no fuso de Lisboa: o servidor gravou `en\|Europe/Lisbon` e o push chegou como "Release code used". Catálogo testado nos 4 idiomas |
 | Notificação fixa da viagem | O texto de reserva segue o idioma do app | Teste automático | Typecheck e testes; o texto normal já era traduzido |
 
 ## Diagnóstico de proteção
