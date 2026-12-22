@@ -16,6 +16,9 @@ import { authenticateBiometric, hasDeviceAuth } from "@/services/auth/biometrics
  * Never arms on the login screen (gated on session status), so a logged-out
  * user is never asked for a fingerprint.
  */
+/** Ausencia minima para re-trancar. Ver o comentario no listener de AppState. */
+const RELOCK_MIN_AWAY_MS = 2_000;
+
 export function AppLockGate({ children }: { children: React.ReactNode }) {
   const { t } = useTranslation();
   const authed = useSession((s) => s.status === "authenticated");
@@ -83,11 +86,26 @@ export function AppLockGate({ children }: { children: React.ReactNode }) {
   const decidingLock = authed && hydrated && enabled && (podeAutenticar === null || !profile);
 
   // Re-lock on every background → foreground transition (like WhatsApp).
+  //
+  // FIXED 2026-12-22 (emulador): com o app ABERTO, tocar numa notificacao do
+  // proprio WardYou (ou abrir um link wardyou://) entrega o intent a activity
+  // que ja esta na frente -- o Android faz pause -> onNewIntent -> resume em
+  // milissegundos, o React Native reporta isso como "background" -> "active" e
+  // o bloqueio pedia digital/PIN de novo. Ninguem saiu do app. Num SOS, era o
+  // responsavel tocando no aviso e esbarrando num PIN antes de ver o mapa.
+  // Uma ida de verdade (home, trocar de app, entregar o telefone) leva bem
+  // mais que isso, entao ausencias abaixo de RELOCK_MIN_AWAY_MS nao re-trancam.
+  const backgroundAt = useRef(0);
   useEffect(() => {
     const sub = AppState.addEventListener("change", (next) => {
       const prev = appState.current;
       appState.current = next;
-      if (next === "active" && prev.match(/inactive|background/) && useAppLock.getState().enabled) {
+      if (next !== "active") {
+        if (prev === "active") backgroundAt.current = Date.now();
+        return;
+      }
+      if (prev.match(/inactive|background/) && useAppLock.getState().enabled) {
+        const blip = backgroundAt.current > 0 && Date.now() - backgroundAt.current < RELOCK_MIN_AWAY_MS;
         // A native share sheet / export flow just backgrounded us on purpose —
         // see suppressNextRelock() in stores/appLock.ts. Consume it and skip
         // this one re-lock instead of demanding biometrics again.
@@ -103,7 +121,7 @@ export function AppLockGate({ children }: { children: React.ReactNode }) {
         // stacked prompts on top of it. The effect below prompts once it closes.
         if (useAppLock.getState().alarmOpen) lock();
         else if (useAppLock.getState().locked) void promptUnlockRef.current();
-        else lock();
+        else if (!blip) lock();
       }
     });
     return () => sub.remove();
