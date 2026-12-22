@@ -6,6 +6,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { ScreenContainer, ScreenHeader, Card, Text, ListItem, Button, Badge, DayPicker, TimePickerModal } from "@/components/ui";
 import { useEmptyText } from "@/components/useEmptyText";
 import { confirmDelete } from "@/lib/confirmDelete";
+import { dateLocale } from "@/lib/dateLocale";
 import { colors } from "@/theme";
 import { ApiError } from "@/services/api/client";
 import {
@@ -59,7 +60,7 @@ export default function ElderDetailScreen() {
 
   const elderInfo = elders.find((e) => e.userId === elderUserId);
   const lastSeen = elderInfo?.lastSeenAt
-    ? new Date(elderInfo.lastSeenAt).toLocaleString(i18n.language, {
+    ? new Date(elderInfo.lastSeenAt).toLocaleString(dateLocale(i18n.language), {
         day: "2-digit",
         month: "2-digit",
         hour: "2-digit",
@@ -69,7 +70,7 @@ export default function ElderDetailScreen() {
     : null;
 
   const lastCheckIn = checkIn?.lastCheckInAt
-    ? new Date(checkIn.lastCheckInAt).toLocaleString(i18n.language, {
+    ? new Date(checkIn.lastCheckInAt).toLocaleString(dateLocale(i18n.language), {
         day: "2-digit",
         month: "2-digit",
         hour: "2-digit",
@@ -97,7 +98,7 @@ export default function ElderDetailScreen() {
   // Achado de QA 2026-09-11: `[]` (locale do SO) em vez do idioma do app —
   // ver formatDateTime em src/lib/formatTime.ts para o caso mais grave.
   const historyDays = [
-    ...new Set(history.map((h) => new Date(h).toLocaleDateString(i18n.language, { day: "2-digit", month: "2-digit" }))),
+    ...new Set(history.map((h) => new Date(h).toLocaleDateString(dateLocale(i18n.language), { day: "2-digit", month: "2-digit" }))),
   ];
 
   const toInput = (m: MedicationDto): MedicationInput => ({ id: m.id, name: m.name, dosage: m.dosage ?? undefined, times: m.times, daysOfWeek: m.daysOfWeek });

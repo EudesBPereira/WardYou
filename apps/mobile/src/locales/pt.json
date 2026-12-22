@@ -133,7 +133,7 @@
     ],
     "sosTitle": "O botão de SOS",
     "sosBody": "Se você estiver com medo ou em perigo, segure o botão SOS. Sua família recebe um aviso com o lugar onde você está.",
-    "sosWarning": "Atenção: o SOS avisa a sua família, não a polícia. Se for uma emergência de verdade, peça ajuda a um adulto por perto ou ligue 190 (polícia) ou 192 (ambulância).",
+    "sosWarning": "Atenção: o SOS avisa a sua família, não a polícia. Se for uma emergência de verdade, peça ajuda a um adulto por perto ou ligue {{emergency}}.",
     "rightsTitle": "Seus direitos",
     "rights": [
       "Você tem o direito de saber o que está sendo compartilhado. Por isso existe este aviso.",
@@ -569,17 +569,19 @@
     "sentTo_other": "Enviado para {{count}} pessoas",
     "sentUnknown": "Alerta enviado",
     "sentNobody": "Ninguém recebeu este alerta",
-    "sentNobodyBody": "Você não tem ninguém na família para receber. Só quem estiver em um trajeto com você é avisado. Em perigo, ligue 190 (polícia), 192 (SAMU) ou 193 (bombeiros).",
+    "sentNobodyBody": "Você não tem ninguém na família para receber. Só quem estiver em um trajeto com você é avisado. Em perigo, ligue {{emergency}}.",
     "sentAckedBy": "{{name}} viu e está indo",
     "sentAckedUnknown": "Alguém da família viu e está indo",
-    "call190": "Ligar 190 (polícia)",
+    "callEmergency": "Ligar para a emergência ({{number}})",
     "noFamilyTitle": "Ninguém da família vai receber este alerta",
-    "noFamilyBody": "Você ainda não está em uma família no WardYou. Em perigo, ligue 190 (polícia), 192 (SAMU) ou 193 (bombeiros).",
+    "noFamilyBody": "Você ainda não está em uma família no WardYou. Em perigo, ligue {{emergency}}.",
     "onlyTripTitle": "Só quem está no seu trajeto vai receber este alerta",
-    "onlyTripBody": "Você ainda não está em uma família no WardYou. Em perigo, ligue também 190 (polícia), 192 (SAMU) ou 193 (bombeiros).",
+    "onlyTripBody": "Você ainda não está em uma família no WardYou. Em perigo, ligue também {{emergency}}.",
     "incomingBodyTrip": "Quem está no trajeto com você pediu ajuda. Confirme que você viu para avisar que está a caminho.",
-    "emergencyNotice": "O WardYou avisa sua família. Em emergência, ligue 190 (polícia), 192 (SAMU) ou 193 (bombeiros).",
+    "emergencyNotice": "O WardYou avisa sua família. Em emergência, ligue {{emergency}}.",
     "emergency": {
+      "general": "Emergência",
+      "or": "ou",
       "police": "Polícia",
       "samu": "SAMU",
       "fire": "Bombeiros",
@@ -894,7 +896,8 @@
       "apps": "Apps",
       "schedules": "Horários",
       "usage": "Uso",
-      "websites": "Sites bloqueados"
+      "websites": "Sites bloqueados",
+      "offlineCode": "Liberar sem internet"
     },
     "apps": {
       "subtitle": "Bloqueie apps específicos",
@@ -1000,7 +1003,18 @@
     "confirmDisable": "Autentique para desligar a proteção",
     "protectionOn": "Proteção ativa",
     "protectionPartial": "Proteção incompleta — falta acesso de uso",
-    "protectionOff": "SEM proteção — acessibilidade desligada"
+    "protectionOff": "SEM proteção — acessibilidade desligada",
+    "offlineCode": {
+      "title": "Liberar sem internet",
+      "subtitle": "Código de uso único para quando não há conexão",
+      "noKey": "Este aparelho ainda não tem a chave desta criança. Abra esta tela uma vez com internet; depois ela funciona mesmo sem conexão.",
+      "howLong": "Liberar por quanto tempo?",
+      "codeLabel": "Código para {{minutes}} min",
+      "validity": "Vale por cerca de 10 minutos e só pode ser usado uma vez.",
+      "newCode": "Gerar de novo",
+      "howTitle": "Como funciona",
+      "howBody": "Passe o código para a criança por ligação, SMS ou pessoalmente. No celular dela: WardYou → \"Tenho um código de liberação\". Funciona sem internet nos dois aparelhos. Os apps ficam liberados pelo tempo escolhido; o filtro de sites continua ligado. Quando a internet voltar, você recebe um aviso."
+    }
   },
   "elder": {
     "med": {
@@ -1100,7 +1114,7 @@
     "delete": "Excluir minha conta",
     "deleteConfirm": "Deseja solicitar a exclusão da sua conta? Nossa equipe processará o pedido.",
     "deleteDone": "Pedido de exclusão registrado.",
-    "deleteNote": "A exclusão é processada manualmente conforme a LGPD.",
+    "deleteNote": "A exclusão é processada manualmente conforme a lei de proteção de dados.",
     "deleteSection": "Excluir conta",
     "deleteWhatTitle": "O que será apagado",
     "deleteWhatBody": "Seu perfil, suas localizações, consentimentos, zonas, viagens, tarefas, medicamentos e os aparelhos ligados à conta. Você sai de todas as famílias.",
@@ -1147,6 +1161,7 @@
       "DeviceRemoved": "Dispositivo removido",
       "FamilyMemberRemoved": "Membro removido da família",
       "FamilyMemberLeft": "Saída da família",
+      "OfflineReleaseUsed": "Código de liberação usado",
       "FamilyCreated": "Família criada",
       "UserDataExportRequested": "Exportação de dados",
       "AccountDeletionRequested": "Exclusão de conta solicitada",
@@ -1274,7 +1289,7 @@
     "medTakeAction": "Confirmar que tomou {{name}}",
     "sosHint": "Segure o botão até o círculo completar",
     "sosSent": "Pedido de ajuda enviado",
-    "sosNoFamily": "Você ainda não faz parte de uma família no WardYou, então ninguém recebe este alerta. Em emergência, ligue 192 (SAMU) ou 190 (Polícia).",
+    "sosNoFamily": "Você ainda não faz parte de uma família no WardYou, então ninguém recebe este alerta. Em emergência, ligue {{emergency}}.",
     "medLate": "Atrasado",
     "lateTitle_one": "{{count}} remédio atrasado",
     "lateTitle_other": "{{count}} remédios atrasados",
@@ -1702,5 +1717,22 @@
         "oemHint": ""
       }
     }
+  },
+  "offlineCode": {
+    "link": "Tenho um código de liberação",
+    "title": "Código de liberação",
+    "subtitle": "Peça ao seu responsável",
+    "activeUntil": "Liberado até {{time}}",
+    "ask": "Digite o código de 8 números que seu responsável passou.",
+    "inputLabel": "Código de liberação",
+    "submit": "Liberar",
+    "released": "Pronto! {{minutes}} min liberados, até {{time}}.",
+    "invalid_one": "Código errado. Resta {{count}} tentativa.",
+    "invalid_other": "Código errado. Restam {{count}} tentativas.",
+    "locked": "Muitas tentativas erradas. Tente de novo às {{time}}.",
+    "used": "Este código já foi usado. Peça um novo.",
+    "noKey": "Este celular ainda não recebeu a chave. Conecte à internet uma vez e tente de novo.",
+    "failed": "Não foi possível liberar. Verifique se a proteção do WardYou está ligada.",
+    "note": "O código vale por cerca de 10 minutos. Seu responsável fica sabendo quando você usar."
   }
 }

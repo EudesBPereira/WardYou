@@ -1,4 +1,5 @@
 import i18n from "@/i18n";
+import { dateLocale } from "@/lib/dateLocale";
 
 /**
  * Achado de QA 2026-09-11: "Atividade recente" (app/privacy.tsx) e o
@@ -13,7 +14,7 @@ import i18n from "@/i18n";
  * hora 24h para nao reintroduzir a mesma ambiguidade de ordem.
  */
 export function formatDateTime(iso: string): string {
-  return new Date(iso).toLocaleString(i18n.language, {
+  return new Date(iso).toLocaleString(dateLocale(i18n.language), {
     day: "2-digit",
     month: "2-digit",
     year: "numeric",
@@ -43,7 +44,7 @@ export function formatSeenAt(iso: string): string {
   // Mesmo idioma do app, nao o do SO -- ver formatDateTime acima.
   return sameDay
     ? d.toLocaleTimeString(i18n.language, { hour: "2-digit", minute: "2-digit", hour12: false })
-    : d.toLocaleString(i18n.language, {
+    : d.toLocaleString(dateLocale(i18n.language), {
         day: "2-digit",
         month: "2-digit",
         hour: "2-digit",

@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { differenceInCalendarDays, endOfDay, isSameDay, startOfDay } from "date-fns";
 import { colors } from "@/theme";
 import { cn } from "@/lib/cn";
+import { dateLocale } from "@/lib/dateLocale";
 import { Text, Button, DateRangePicker, type DateRange } from "@/components/ui";
 import type { CreateTripRequest, TripType } from "@/services/api/types";
 
@@ -40,7 +41,7 @@ export function CreateTripModal({ visible, loading = false, quick = false, onCon
   }, [visible, quick, t]);
 
   const dateFmt = useMemo(
-    () => new Intl.DateTimeFormat(i18n.language, { day: "2-digit", month: "short" }),
+    () => new Intl.DateTimeFormat(dateLocale(i18n.language), { day: "2-digit", month: "short" }),
     [i18n.language],
   );
 

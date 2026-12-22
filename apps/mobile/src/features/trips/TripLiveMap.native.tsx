@@ -12,11 +12,12 @@ import type { TripMapMemberDto } from "@/services/api/types";
 import type { TripLiveMapProps } from "./TripLiveMap";
 import { formatSeenAt } from "@/lib/formatTime";
 import { isLocationStale } from "@/lib/staleness";
+import { deviceMapCenter } from "@/lib/deviceMapCenter";
 
-// São Paulo — neutral start before anyone has a fix (same as the MAUI page).
+// Neutral start before anyone has a fix: a city of the country set on the
+// device (Sao Paulo when unknown).
 const FALLBACK_REGION = {
-  latitude: -23.5505,
-  longitude: -46.6333,
+  ...deviceMapCenter(),
   latitudeDelta: 0.09,
   longitudeDelta: 0.09,
 };

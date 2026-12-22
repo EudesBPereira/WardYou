@@ -19,6 +19,7 @@ import type { MapMarker } from "@/components/ui";
 import { colors } from "@/theme";
 import { suppressNextRelock } from "@/stores/appLock";
 import { formatSeenAt } from "@/lib/formatTime";
+import { dateLocale } from "@/lib/dateLocale";
 import { TripSharingStatusCard } from "@/features/trips/TripSharingStatusCard";
 import { useTripSharingHealth } from "@/features/trips/useTripSharingHealth";
 import {
@@ -131,7 +132,7 @@ export default function TripDetailScreen() {
   // corrige os outros lugares, com dia+mes (sem ano: e so o cabecalho de um
   // trajeto ativo, nao um log de auditoria de longo prazo).
   const fmtDateTime = (iso: string) =>
-    new Date(iso).toLocaleString(i18n.language, {
+    new Date(iso).toLocaleString(dateLocale(i18n.language), {
       day: "2-digit",
       month: "2-digit",
       hour: "2-digit",

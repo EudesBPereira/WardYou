@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Alert, View } from "react-native";
 import { useTranslation } from "react-i18next";
+import { dateLocale } from "@/lib/dateLocale";
 import { Ionicons } from "@expo/vector-icons";
 import { Button, Card, Text } from "@/components/ui";
 import { colors } from "@/theme";
@@ -157,7 +158,7 @@ type TFn = (key: string, opts?: Record<string, unknown>) => string;
 function clock(iso: string, lang: string): string {
   const d = new Date(iso);
   const sameDay = d.toDateString() === new Date().toDateString();
-  return d.toLocaleString(lang, {
+  return d.toLocaleString(dateLocale(lang), {
     ...(sameDay ? {} : { day: "2-digit", month: "2-digit" }),
     hour: "2-digit",
     minute: "2-digit",

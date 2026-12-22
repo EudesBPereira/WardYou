@@ -133,7 +133,7 @@
     ],
     "sosTitle": "The SOS button",
     "sosBody": "If you are scared or in danger, hold the SOS button. Your family gets an alert with the place where you are.",
-    "sosWarning": "Careful: SOS alerts your family, not the police. If it is a real emergency, ask a nearby adult for help or call your local emergency number (for example 911 in the US, 999 in the UK, 112 in Europe).",
+    "sosWarning": "Careful: SOS alerts your family, not the police. If it is a real emergency, ask a nearby adult for help or call {{emergency}}.",
     "rightsTitle": "Your rights",
     "rights": [
       "You have the right to know what is being shared. That is why this notice exists.",
@@ -572,7 +572,7 @@
     "sentNobodyBody": "You have nobody in your family to receive it. Only people on a trip with you are notified. In danger, call your local emergency number.",
     "sentAckedBy": "{{name}} saw it and is on the way",
     "sentAckedUnknown": "Someone in the family saw it and is on the way",
-    "call190": "Call emergency number",
+    "callEmergency": "Call emergency services ({{number}})",
     "noFamilyTitle": "Nobody in a family will receive this alert",
     "noFamilyBody": "You're not in a WardYou family yet. In danger, call your local emergency number.",
     "onlyTripTitle": "Only the people on your trip will receive this alert",
@@ -580,6 +580,8 @@
     "incomingBodyTrip": "Someone on your trip asked for help. Confirm you saw it to let them know you are on your way.",
     "emergencyNotice": "WardYou alerts your family. In an emergency, call your local emergency number.",
     "emergency": {
+      "general": "Emergency",
+      "or": "or",
       "police": "Police",
       "samu": "Ambulance",
       "fire": "Fire",
@@ -894,7 +896,8 @@
       "apps": "Apps",
       "schedules": "Schedules",
       "usage": "Usage",
-      "websites": "Blocked sites"
+      "websites": "Blocked sites",
+      "offlineCode": "Release without internet"
     },
     "apps": {
       "subtitle": "Block specific apps",
@@ -1000,7 +1003,18 @@
     "confirmDisable": "Authenticate to turn protection off",
     "protectionOn": "Protection active",
     "protectionPartial": "Incomplete — usage access missing",
-    "protectionOff": "NOT protected — accessibility is off"
+    "protectionOff": "NOT protected — accessibility is off",
+    "offlineCode": {
+      "title": "Release without internet",
+      "subtitle": "One-time code for when there is no connection",
+      "noKey": "This phone doesn't have this child's key yet. Open this screen once while online; after that it works without a connection.",
+      "howLong": "Release for how long?",
+      "codeLabel": "Code for {{minutes}} min",
+      "validity": "Valid for about 10 minutes and can be used only once.",
+      "newCode": "Generate again",
+      "howTitle": "How it works",
+      "howBody": "Give the code to the child by call, text or in person. On their phone: WardYou → \"I have a release code\". It works without internet on both phones. Apps stay unlocked for the time you chose; the website filter stays on. When the internet is back, you get a notice."
+    }
   },
   "elder": {
     "med": {
@@ -1147,6 +1161,7 @@
       "DeviceRemoved": "Device removed",
       "FamilyMemberRemoved": "Member removed from family",
       "FamilyMemberLeft": "Left the family",
+      "OfflineReleaseUsed": "Release code used",
       "FamilyCreated": "Family created",
       "UserDataExportRequested": "Data export",
       "AccountDeletionRequested": "Account deletion requested",
@@ -1702,5 +1717,22 @@
         "oemHint": ""
       }
     }
+  },
+  "offlineCode": {
+    "link": "I have a release code",
+    "title": "Release code",
+    "subtitle": "Ask your parent or guardian",
+    "activeUntil": "Unlocked until {{time}}",
+    "ask": "Type the 8-digit code your parent or guardian gave you.",
+    "inputLabel": "Release code",
+    "submit": "Unlock",
+    "released": "Done! {{minutes}} min unlocked, until {{time}}.",
+    "invalid_one": "Wrong code. {{count}} try left.",
+    "invalid_other": "Wrong code. {{count}} tries left.",
+    "locked": "Too many wrong tries. Try again at {{time}}.",
+    "used": "This code was already used. Ask for a new one.",
+    "noKey": "This phone hasn't received the key yet. Connect to the internet once and try again.",
+    "failed": "Couldn't unlock. Check that WardYou protection is on.",
+    "note": "The code is valid for about 10 minutes. Your parent or guardian is told when you use it."
   }
 }

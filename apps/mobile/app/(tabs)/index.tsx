@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { ActivityIndicator, View, Pressable } from "react-native";
 import { router } from "expo-router";
 import { useTranslation } from "react-i18next";
+import { deviceMapCenter } from "@/lib/deviceMapCenter";
 import { Ionicons } from "@expo/vector-icons";
 import {
   ScreenContainer,
@@ -80,8 +81,9 @@ const iconHex: Record<Quick["tone"], string> = {
   night: colors.ink,
 };
 
-// São Paulo — last-resort map center when no member has shared a position yet.
-const FALLBACK_CENTER = { latitude: -23.5505, longitude: -46.6333 };
+// Last-resort map center when no member has shared a position yet: a city of
+// the country set on the device (Sao Paulo when unknown).
+const FALLBACK_CENTER = deviceMapCenter();
 
 /** The home tab renders a different experience per app profile: children get
  *  the screen-time view, elders the simplified big-button view, travelers a

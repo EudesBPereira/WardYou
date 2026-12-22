@@ -133,7 +133,7 @@
     ],
     "sosTitle": "Le bouton SOS",
     "sosBody": "Si tu as peur ou si tu es en danger, maintiens le bouton SOS. Ta famille reçoit une alerte avec l'endroit où tu es.",
-    "sosWarning": "Attention : le SOS prévient ta famille, pas la police. Si c'est une vraie urgence, demande de l'aide à un adulte près de toi ou appelle le 112 (ou le 17 pour la police, le 15 pour le SAMU).",
+    "sosWarning": "Attention : le SOS prévient ta famille, pas la police. Si c'est une vraie urgence, demande de l'aide à un adulte près de toi ou appelle le {{emergency}}.",
     "rightsTitle": "Tes droits",
     "rights": [
       "Tu as le droit de savoir ce qui est partagé. C'est pour ça que cet avis existe.",
@@ -572,7 +572,7 @@
     "sentNobodyBody": "Vous n'avez personne dans la famille pour la recevoir. Seules les personnes en trajet avec vous sont prévenues. En danger, appelez votre numéro d'urgence local.",
     "sentAckedBy": "{{name}} l'a vue et arrive",
     "sentAckedUnknown": "Quelqu'un de la famille l'a vue et arrive",
-    "call190": "Appeler les urgences",
+    "callEmergency": "Appeler les urgences ({{number}})",
     "noFamilyTitle": "Personne de la famille ne recevra cette alerte",
     "noFamilyBody": "Vous n'êtes pas encore dans une famille WardYou. En danger, appelez votre numéro d'urgence local.",
     "onlyTripTitle": "Seules les personnes de votre trajet recevront cette alerte",
@@ -580,6 +580,8 @@
     "incomingBodyTrip": "Une personne de votre trajet a demandé de l'aide. Confirmez que vous l'avez vu pour la prévenir que vous arrivez.",
     "emergencyNotice": "WardYou prévient votre famille. En cas d'urgence, appelez votre numéro d'urgence local.",
     "emergency": {
+      "general": "Urgences",
+      "or": "ou",
       "police": "Police",
       "samu": "Ambulance",
       "fire": "Pompiers",
@@ -894,7 +896,8 @@
       "apps": "Applis",
       "schedules": "Horaires",
       "usage": "Utilisation",
-      "websites": "Sites bloqués"
+      "websites": "Sites bloqués",
+      "offlineCode": "Débloquer sans internet"
     },
     "apps": {
       "subtitle": "Bloquez des applis précises",
@@ -1000,7 +1003,18 @@
     "confirmDisable": "Authentifiez-vous pour désactiver la protection",
     "protectionOn": "Protection active",
     "protectionPartial": "Incomplète — accès à l'utilisation manquant",
-    "protectionOff": "NON protégé — accessibilité désactivée"
+    "protectionOff": "NON protégé — accessibilité désactivée",
+    "offlineCode": {
+      "title": "Débloquer sans internet",
+      "subtitle": "Code à usage unique quand il n'y a pas de connexion",
+      "noKey": "Ce téléphone n'a pas encore la clé de cet enfant. Ouvrez cet écran une fois avec internet ; ensuite il fonctionne sans connexion.",
+      "howLong": "Débloquer pour combien de temps ?",
+      "codeLabel": "Code pour {{minutes}} min",
+      "validity": "Valable environ 10 minutes, une seule fois.",
+      "newCode": "Générer à nouveau",
+      "howTitle": "Comment ça marche",
+      "howBody": "Donnez le code à l'enfant par appel, SMS ou en personne. Sur son téléphone : WardYou → « J'ai un code de déblocage ». Cela marche sans internet sur les deux téléphones. Les apps restent débloquées pendant la durée choisie ; le filtre de sites reste actif. Quand internet revient, vous recevez un avis."
+    }
   },
   "elder": {
     "med": {
@@ -1147,6 +1161,7 @@
       "DeviceRemoved": "Appareil supprimé",
       "FamilyMemberRemoved": "Membre retiré de la famille",
       "FamilyMemberLeft": "Départ de la famille",
+      "OfflineReleaseUsed": "Code de déblocage utilisé",
       "FamilyCreated": "Famille créée",
       "UserDataExportRequested": "Export de données",
       "AccountDeletionRequested": "Suppression de compte demandée",
@@ -1702,5 +1717,22 @@
         "oemHint": ""
       }
     }
+  },
+  "offlineCode": {
+    "link": "J'ai un code de déblocage",
+    "title": "Code de déblocage",
+    "subtitle": "Demandez-le à votre responsable",
+    "activeUntil": "Débloqué jusqu'à {{time}}",
+    "ask": "Tapez le code à 8 chiffres donné par votre responsable.",
+    "inputLabel": "Code de déblocage",
+    "submit": "Débloquer",
+    "released": "C'est fait ! {{minutes}} min débloquées, jusqu'à {{time}}.",
+    "invalid_one": "Code incorrect. Il reste {{count}} essai.",
+    "invalid_other": "Code incorrect. Il reste {{count}} essais.",
+    "locked": "Trop d'essais incorrects. Réessayez à {{time}}.",
+    "used": "Ce code a déjà été utilisé. Demandez-en un nouveau.",
+    "noKey": "Ce téléphone n'a pas encore reçu la clé. Connectez-vous à internet une fois et réessayez.",
+    "failed": "Déblocage impossible. Vérifiez que la protection WardYou est activée.",
+    "note": "Le code est valable environ 10 minutes. Votre responsable est prévenu quand vous l'utilisez."
   }
 }

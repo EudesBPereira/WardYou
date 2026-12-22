@@ -16,6 +16,7 @@ import {
 } from "@/components/ui";
 import { colors } from "@/theme";
 import { isLocationStale } from "@/lib/staleness";
+import { dateLocale } from "@/lib/dateLocale";
 import { useSession } from "@/stores/session";
 import { ApiError } from "@/services/api/client";
 import {
@@ -106,7 +107,7 @@ export default function FamilyMemberDetailScreen() {
   // Achado de QA 2026-09-11: `[]` usa o idioma do SISTEMA, nao o do app — ver
   // formatDateTime em src/lib/formatTime.ts para o caso mais grave encontrado.
   const presenceLastSeen = member?.lastSeen
-    ? new Date(member.lastSeen).toLocaleString(i18n.language, {
+    ? new Date(member.lastSeen).toLocaleString(dateLocale(i18n.language), {
         day: "2-digit",
         month: "2-digit",
         hour: "2-digit",
@@ -115,7 +116,7 @@ export default function FamilyMemberDetailScreen() {
       })
     : null;
   const locationSeenAt = member?.locationCapturedAt
-    ? new Date(member.locationCapturedAt).toLocaleString(i18n.language, {
+    ? new Date(member.locationCapturedAt).toLocaleString(dateLocale(i18n.language), {
         day: "2-digit",
         month: "2-digit",
         hour: "2-digit",

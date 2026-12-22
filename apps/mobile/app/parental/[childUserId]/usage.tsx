@@ -6,6 +6,7 @@ import { ScreenContainer, ScreenHeader, Card, Text } from "@/components/ui";
 import { useEmptyText } from "@/components/useEmptyText";
 import { colors } from "@/theme";
 import i18n from "@/i18n";
+import { dateLocale } from "@/lib/dateLocale";
 import { useUsageOverview } from "@/features/parental/queries";
 import { RequireCapability } from "@/components/RequireCapability";
 import { capabilities } from "@/lib/platformCapabilities";
@@ -19,7 +20,7 @@ function fmt(min: number) {
 /** "2026-12-15" -> "ter., 15" no idioma do app. Monta a data LOCAL: `new Date(iso)` seria meia-noite UTC, o dia anterior aqui. */
 function dayLabel(iso: string) {
   const [y, m, d] = iso.split("-").map(Number);
-  return new Date(y, m - 1, d).toLocaleDateString(i18n.language, { weekday: "short", day: "2-digit" });
+  return new Date(y, m - 1, d).toLocaleDateString(dateLocale(i18n.language), { weekday: "short", day: "2-digit" });
 }
 
 function UsageScreenImpl() {

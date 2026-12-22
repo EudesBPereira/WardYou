@@ -2,26 +2,21 @@ import { Alert, Linking, Pressable, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import { Ionicons } from "@expo/vector-icons";
 import { Text } from "@/components/ui";
+import { emergencyTelUrl } from "./emergencyNumbers";
+import { deviceEmergency, useEmergency } from "./useEmergency";
 
 /**
  * Aviso permanente e discreto: o WardYou avisa a familia, NAO chama a policia
- * nem o SAMU (CDC art. 6 III / 31). Os numeros 190/192/193 sao do Brasil, entao
- * so aparecem (e so discam) no idioma pt; nos demais o texto manda ligar para o
- * numero de emergencia local, sem inventar numero.
+ * nem o SAMU (CDC art. 6 III / 31). Os numeros vem do pais configurado no
+ * aparelho (ver emergencyNumbers.ts); pais fora da tabela cai em 112.
  */
-const BR_NUMBERS = [
-  { number: "190", labelKey: "sos.emergency.police" },
-  { number: "192", labelKey: "sos.emergency.samu" },
-  { number: "193", labelKey: "sos.emergency.fire" },
-] as const;
-
 export function EmergencyNotice({ className }: { className?: string }) {
-  const { t, i18n } = useTranslation();
-  const isBrazil = i18n.language?.startsWith("pt");
+  const { t } = useTranslation();
+  const emergency = useEmergency();
 
   async function dial(number: string) {
     try {
-      await Linking.openURL(`tel:${number}`);
+      await Linking.openURL(emergencyTelUrl(number));
     } catch {
       Alert.alert(t("sos.title"), t("common.genericError"));
     }
@@ -32,37 +27,35 @@ export function EmergencyNotice({ className }: { className?: string }) {
       <View className="flex-row items-start gap-2">
         <Ionicons name="information-circle-outline" size={16} color="#9FB3C8" />
         <Text variant="caption" color="inverse" className="flex-1 opacity-80">
-          {t("sos.emergencyNotice")}
+          {t("sos.emergencyNotice", { emergency: emergency.text })}
         </Text>
       </View>
-      {isBrazil ? (
-        <View className="mt-2 flex-row gap-2">
-          {BR_NUMBERS.map((n) => (
-            <Pressable
-              key={n.number}
-              accessibilityRole="button"
-              accessibilityLabel={t("sos.emergency.callLabel", { number: n.number, service: t(n.labelKey) })}
-              onPress={() => dial(n.number)}
-              className="min-h-[44px] flex-1 items-center justify-center rounded-lg border border-white/25 px-2 py-1.5 active:opacity-70"
-            >
-              <Text variant="body-strong" color="inverse">
-                {n.number}
-              </Text>
-              <Text variant="caption" color="inverse" className="opacity-80">
-                {t(n.labelKey)}
-              </Text>
-            </Pressable>
-          ))}
-        </View>
-      ) : null}
+      <View className="mt-2 flex-row flex-wrap gap-2">
+        {emergency.numbers.map((n) => (
+          <Pressable
+            key={n.number}
+            accessibilityRole="button"
+            accessibilityLabel={t("sos.emergency.callLabel", { number: n.number, service: emergency.label(n.service) })}
+            onPress={() => dial(n.number)}
+            className="min-h-[44px] min-w-[72px] flex-1 items-center justify-center rounded-lg border border-white/25 px-2 py-1.5 active:opacity-70"
+          >
+            <Text variant="body-strong" color="inverse">
+              {n.number}
+            </Text>
+            <Text variant="caption" color="inverse" className="opacity-80">
+              {emergency.label(n.service)}
+            </Text>
+          </Pressable>
+        ))}
+      </View>
     </View>
   );
 }
 
-/** Botao grande para discar 190 — usado quando NINGUEM da familia vai receber. */
-export async function dialEmergencyBr() {
+/** Disca o numero de emergencia principal do pais do aparelho (BR 190, EUA 911, UE 112...). */
+export async function dialEmergency() {
   try {
-    await Linking.openURL("tel:190");
+    await Linking.openURL(emergencyTelUrl(deviceEmergency().primary));
   } catch {
     /* sem app de telefone */
   }
