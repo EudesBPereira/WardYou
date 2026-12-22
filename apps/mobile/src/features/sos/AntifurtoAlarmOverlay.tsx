@@ -10,6 +10,7 @@ import { useAudioPlayer, setAudioModeAsync } from "expo-audio";
 import * as AppBlock from "@modules/app-block";
 import { Text, Button } from "@/components/ui";
 import { hasDeviceAuth, authenticateBiometric } from "@/services/auth/biometrics";
+import { useAppLock } from "@/stores/appLock";
 
 const SIREN_SOUND = require("../../../assets/sounds/siren.wav");
 const KEEP_AWAKE_TAG = "wardyou-antifurto";
@@ -41,6 +42,9 @@ export interface AntifurtoAlarmOverlayProps {
   /** Omit when the caller already triggered the SOS itself (manual hold
    *  button) — only rush-detection needs the overlay to fire it. */
   onTriggerSos?: () => void;
+  /** The SOS fired by this alarm was accepted by the server. Without it the
+   *  screen said "sending the alert..." forever, even after it went out. */
+  sosSent?: boolean;
   /** Rush-detection (theft) path: also lock the device like the power button —
    *  the thief can't reach banking apps without the owner's device auth.
    *  Never set for the manual SOS hold (the owner is holding the phone). */
@@ -85,6 +89,7 @@ export function AntifurtoAlarmOverlay({
   soundEnabled,
   onDismiss,
   onTriggerSos,
+  sosSent = false,
   lockOnActivate = false,
   nativeArmedAtMs = null,
 }: AntifurtoAlarmOverlayProps) {
@@ -120,8 +125,10 @@ export function AntifurtoAlarmOverlay({
 
   useEffect(() => {
     sirenScreen.alarmVisible = visible;
+    useAppLock.getState().setAlarmOpen(visible);
     return () => {
       sirenScreen.alarmVisible = false;
+      useAppLock.getState().setAlarmOpen(false);
     };
   }, [visible]);
 
@@ -355,7 +362,11 @@ export function AntifurtoAlarmOverlay({
       onDismiss(false);
       return;
     }
-    if (await authenticateBiometric(t("antifurto.biometricPrompt"))) onDismiss(false);
+    if (await authenticateBiometric(t("antifurto.biometricPrompt"))) {
+      // The same device authentication the app lock asks for: don't ask again.
+      useAppLock.getState().unlock();
+      onDismiss(false);
+    }
   }
 
   return (
@@ -378,7 +389,7 @@ export function AntifurtoAlarmOverlay({
           </>
         ) : (
           <Text variant="body" color="inverse" className="text-center opacity-90">
-            {t("antifurto.alarmBody")}
+            {sosSent ? t("antifurto.alarmBodySent") : t("antifurto.alarmBody")}
           </Text>
         )}
 

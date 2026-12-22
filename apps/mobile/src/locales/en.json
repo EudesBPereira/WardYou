@@ -593,6 +593,7 @@
     "limitsNote": "A theft without sudden movement may not be detected, and the phone can still be switched off. Anti-theft lowers the risk but doesn't prevent theft. <terms>Learn more in the Terms</terms>",
     "alarmTitle": "Alarm triggered",
     "alarmBody": "Sudden movement detected. Sending the alert to your family…",
+    "alarmBodySent": "Sudden movement detected. The alert was sent to your family.",
     "offlineTitle": "No connection",
     "offlineBody": "The device is offline — location may not arrive until connectivity returns. Keep mobile data on.",
     "openSettings": "Open network settings",

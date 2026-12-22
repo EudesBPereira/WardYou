@@ -593,6 +593,7 @@
     "limitsNote": "Un vol sans mouvement brusque peut ne pas être détecté, et le téléphone peut toujours être éteint. L’antivol réduit le risque mais n’empêche pas le vol. <terms>En savoir plus dans les Conditions</terms>",
     "alarmTitle": "Alarme déclenchée",
     "alarmBody": "Mouvement brusque détecté. Envoi de l'alerte à votre famille…",
+    "alarmBodySent": "Mouvement brusque détecté. L'alerte a été envoyée à votre famille.",
     "offlineTitle": "Pas de connexion",
     "offlineBody": "L'appareil est hors ligne — la position peut ne pas arriver avant le retour de la connexion. Garde les données mobiles activées.",
     "openSettings": "Ouvrir les réglages réseau",

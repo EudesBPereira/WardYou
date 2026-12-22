@@ -593,6 +593,7 @@
     "limitsNote": "Un robo sin movimiento brusco puede no detectarse, y el teléfono aún puede apagarse. El antirrobo reduce el riesgo, pero no impide el robo. <terms>Más información en los Términos</terms>",
     "alarmTitle": "Alarma activada",
     "alarmBody": "Se detectó un movimiento brusco. Enviando la alerta a tu familia…",
+    "alarmBodySent": "Se detectó un movimiento brusco. La alerta se envió a tu familia.",
     "offlineTitle": "Sin conexión",
     "offlineBody": "El dispositivo está sin conexión — la ubicación puede no llegar hasta que vuelva la conectividad. Mantén los datos móviles activados.",
     "openSettings": "Abrir configuración de red",

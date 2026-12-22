@@ -10,6 +10,11 @@ interface AppLockState {
   hydrated: boolean;
   /** Runtime: the app is currently locked and needs a biometric to proceed. */
   locked: boolean;
+  /** The antifurto alarm screen is open. It has its own authentication, so the
+   *  app lock must not prompt on top of it (it ate the 5 s cancel window and
+   *  made the owner authenticate up to three times in a row). */
+  alarmOpen: boolean;
+  setAlarmOpen: (open: boolean) => void;
   hydrate: () => Promise<void>;
   setEnabled: (enabled: boolean) => Promise<void>;
   lock: () => void;
@@ -67,6 +72,8 @@ export const useAppLock = create<AppLockState>((set) => ({
   // Start locked so a cold start with the lock enabled prompts immediately,
   // before any authenticated screen is painted.
   locked: true,
+  alarmOpen: false,
+  setAlarmOpen: (alarmOpen) => set({ alarmOpen }),
 
   hydrate: async () => {
     try {

@@ -19,7 +19,7 @@ import { authenticateBiometric, hasDeviceAuth } from "@/services/auth/biometrics
 export function AppLockGate({ children }: { children: React.ReactNode }) {
   const { t } = useTranslation();
   const authed = useSession((s) => s.status === "authenticated");
-  const { enabled, hydrated, locked, lock, unlock } = useAppLock();
+  const { enabled, hydrated, locked, lock, unlock, alarmOpen } = useAppLock();
   const [prompting, setPrompting] = useState(false);
   const appState = useRef(AppState.currentState);
 
@@ -99,7 +99,10 @@ export function AppLockGate({ children }: { children: React.ReactNode }) {
         // `promptUnlock` ja se protege sozinho quando o portao esta inativo;
         // `lock()` continua valendo em qualquer caso, pois so marca o estado --
         // quem decide mostrar algo e `active` no render.
-        if (useAppLock.getState().locked) void promptUnlockRef.current();
+        // The alarm screen asks for authentication itself; prompting here too
+        // stacked prompts on top of it. The effect below prompts once it closes.
+        if (useAppLock.getState().alarmOpen) lock();
+        else if (useAppLock.getState().locked) void promptUnlockRef.current();
         else lock();
       }
     });
@@ -159,14 +162,14 @@ export function AppLockGate({ children }: { children: React.ReactNode }) {
   // aparelhos (visto no POCO em 2026-09-11), entao pedir no mesmo tick e pedir
   // cedo demais.
   useEffect(() => {
-    if (!(active && locked)) return;
+    if (!(active && locked) || alarmOpen) return;
     // 600ms, nao 250: o BiometricPrompt do Android nao sobe enquanto a
     // activity nao estiver resumed, e no POCO 250ms ainda era cedo demais --
     // a primeira tentativa se perdia e so o toque manual resolvia.
     const id = setTimeout(() => void promptUnlockRef.current("auto"), 600);
     return () => clearTimeout(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [active, locked]);
+  }, [active, locked, alarmOpen]);
 
   if (decidingLock) {
     return (

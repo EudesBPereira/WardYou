@@ -80,6 +80,8 @@ export default function SosScreen() {
   // Id do SOS que o alarme do antifurto disparou, para poder fecha-lo se o
   // dono cancelar dentro da janela de arrependimento.
   const alarmSosIdRef = useRef<string | null>(null);
+  // The alarm's SOS reached the server: the alarm screen stops saying "sending".
+  const [alarmSosSent, setAlarmSosSent] = useState(false);
   // Epoch ms de uma deteccao NATIVA (AppBlockAntifurtoService, ver
   // app/antifurto-triggered.tsx) que ja travou a tela e armou a sirene antes
   // de qualquer JS rodar. Quando presente, o overlay NAO deve travar/armar de
@@ -176,6 +178,7 @@ export default function SosScreen() {
   async function fireSos() {
     const criado = await fire(families[0]?.id);
     alarmSosIdRef.current = criado?.id ?? null;
+    setAlarmSosSent(!!criado?.id);
   }
 
   // O SOS e SILENCIOSO, de proposito. Antes, acionar o SOS abria o overlay do
@@ -279,6 +282,7 @@ export default function SosScreen() {
   function handleAlarmDismiss(canceladoNaJanela: boolean) {
     setAlarmActive(false);
     setAlarmNativeArmedAt(null);
+    setAlarmSosSent(false);
     const id = alarmSosIdRef.current;
     alarmSosIdRef.current = null;
     if (canceladoNaJanela && id) close.mutate(id);
@@ -466,6 +470,7 @@ export default function SosScreen() {
         soundEnabled={soundEnabled}
         onDismiss={handleAlarmDismiss}
         onTriggerSos={alarmShouldFireSos ? fireSos : undefined}
+        sosSent={alarmSosSent}
         // Lock only on the theft path — never lock the owner out right after
         // they manually held the SOS button.
         lockOnActivate={alarmShouldFireSos}
