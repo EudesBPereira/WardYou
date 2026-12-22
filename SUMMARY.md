@@ -30,9 +30,10 @@
 - **Produto global** (decisão do fundador): fuso de cada pessoa em vez de `ELDER_TZ` fixo (`220c10e`;
   guardado em `devices.PushLanguage` como `lang|zona`, sem mudança de schema — `ELDER_TZ` virou só o
   padrão de quem ainda não informou); número de emergência por país, datas pela região do aparelho e mapa
-  no país (`6c271c6`). QA: crianças 91/91, modos 95/95, trajetos 21/21, lançamento 69/69, tempo real 9/9.
+  no país (`6c271c6`); pushes do servidor no idioma de cada aparelho (`4f84bed`, catálogo
+  `lib/pushMessages.ts`, 51 mensagens). QA: crianças 91/91, modos 95/95, trajetos 21/21, lançamento 69/69, tempo real 9/9.
 - **Fica para decisão do fundador**: textos legais por país (GDPR, DPO e representante na UE), idade de
-  consentimento por país, pt-PT, pushes do servidor ainda só em português, relógio 12h nos EUA, semana
+  consentimento por país, pt-PT, relógio 12h nos EUA, semana
   começando no domingo, infra de produção elástica (Front Door, Container Apps 2+ réplicas, Web PubSub para
   o Socket.IO, Redis, Postgres General Purpose com HA) e regiões (Europa).
 

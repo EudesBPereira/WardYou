@@ -18,7 +18,7 @@ na Play, DNS e e-mail.
 
 Baterias automáticas, todas passando no QA em 2026-12-22: crianças 91/91, lançamento 69/69, trajetos
 21/21, aprovação em tempo real 9/9, modos 95/95 (antifurto 37/37 em 2026-12-21). Testes unitários: app 285/285,
-servidor 250/250.
+servidor 261/261.
 
 ## Resumo
 
@@ -41,10 +41,10 @@ servidor 250/250.
 | Privacidade e LGPD | 8 | 0 | 5 | 3 | 0 |
 | Notificações, ajustes e idiomas | 8 | 2 | 6 | 0 | 0 |
 | Sem internet | 7 | 3 | 4 | 0 | 0 |
-| Uso fora do Brasil | 4 | 1 | 0 | 3 | 0 |
+| Uso fora do Brasil | 6 | 1 | 0 | 5 | 0 |
 | Diagnóstico de proteção | 6 | 3 | 3 | 0 | 0 |
 | Servidor e operação | 6 | 0 | 0 | 6 | 0 |
-| **Total** | **159** | **77** | **63** | **17** | **2** |
+| **Total** | **161** | **77** | **63** | **19** | **2** |
 
 ## Conta e acesso
 
@@ -282,6 +282,8 @@ servidor 250/250.
 | Número de emergência por país | Ver SOS | Aparelho real | Redmi e emulador |
 | Datas no formato do país | Idioma do app + região do aparelho (en-GB, pt-PT, es-MX) | Teste automático | Testes unitários |
 | Mapa no país do aparelho | Sem nenhuma posição, o mapa abre numa cidade do país em vez de São Paulo | Teste automático | Testes unitários |
+| Avisos no idioma do aparelho | Os 51 tipos de push do servidor saem em português, inglês, espanhol ou francês conforme o idioma do app de quem recebe | Teste automático | Catálogo testado nos 4 idiomas; textos em português idênticos aos de antes; cinco baterias no QA passando |
+| Notificação fixa da viagem | O texto de reserva segue o idioma do app | Teste automático | Typecheck e testes; o texto normal já era traduzido |
 
 ## Diagnóstico de proteção
 
