@@ -32,6 +32,14 @@
   padrão de quem ainda não informou); número de emergência por país, datas pela região do aparelho e mapa
   no país (`6c271c6`); pushes do servidor no idioma de cada aparelho (`4f84bed`, catálogo
   `lib/pushMessages.ts`, 51 mensagens). QA: crianças 91/91, modos 95/95, trajetos 21/21, lançamento 69/69, tempo real 9/9.
+- **Passada nova dos modos no emulador, depois das mudanças de fuso/idioma** (telefones desconectados):
+  idoso em Lisboa com app em inglês — remédio das 04:41 avisou às 04:41:49 em inglês, "Tomei" visto pela
+  cuidadora; dois adultos — sem aceite ninguém vê ninguém, outro membro não liga por ele (403), aceite
+  pela tela libera a visão, revogar pede autenticação, corta na hora e desliga a tarefa; viajante —
+  trajeto com companheiro de fora da família, "POST ok" a cada 30 s em movimento e o companheiro vê a
+  posição, "Encerrar" fecha para todos, esconde a posição e solta o GPS. Limite do emulador (não do app):
+  a presença usa precisão econômica e o emulador não tem provedor de rede, então a posição de presença
+  não sai lá — no telefone real saiu (2026-12-21).
 - **Fica para decisão do fundador**: textos legais por país (GDPR, DPO e representante na UE), idade de
   consentimento por país, pt-PT, relógio 12h nos EUA, semana
   começando no domingo, infra de produção elástica (Front Door, Container Apps 2+ réplicas, Web PubSub para
