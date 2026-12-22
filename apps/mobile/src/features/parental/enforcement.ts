@@ -250,7 +250,13 @@ export async function reportInstalledApps(onlyIfChanged = false): Promise<void> 
   // A lista de apps instalados SAI do aparelho (para o responsavel): so envia
   // depois de a divulgacao `usageAccess` (que cobre a lista e o tempo por app)
   // ter sido aceita na versao atual do texto -- Play, GP-22.
-  if (!(await isDisclosureAccepted("usageAccess"))) return;
+  // Loga o RESULTADO de cada envio: em 2026-12-22 o Redmi mandava o tempo de uso
+  // mas nunca a lista de apps, e nada no aparelho dizia por que -- o responsavel
+  // via so os 5 apps que tinha configurado.
+  if (!(await isDisclosureAccepted("usageAccess"))) {
+    AppBlock.nativeLog(PARENTAL_LOG, "lista de apps: NAO enviada (divulgacao usageAccess nao aceita)");
+    return;
+  }
   try {
     // `category` comes from ApplicationInfo.category (native); the server only
     // fills it in rules still "Other", so a guardian's choice is never overwritten.
@@ -259,13 +265,20 @@ export async function reportInstalledApps(onlyIfChanged = false): Promise<void> 
       label: a.label,
       category: a.category,
     }));
-    if (apps.length === 0) return;
+    if (apps.length === 0) {
+      AppBlock.nativeLog(PARENTAL_LOG, "lista de apps: NAO enviada (o aparelho devolveu 0 apps)");
+      return;
+    }
     const list = fingerprint(apps.map((a) => a.packageName));
     if (onlyIfChanged && (await storage.getItem(APPS_SENT_KEY)) === list) return;
-    await apiClient.post("/api/v1/parental/my-apps", { apps });
+    const res = await apiClient.post<{ added?: number; removed?: number }>("/api/v1/parental/my-apps", { apps });
     await storage.setItem(APPS_SENT_KEY, list);
-  } catch {
-    /* best-effort */
+    AppBlock.nativeLog(
+      PARENTAL_LOG,
+      `lista de apps enviada: ${apps.length} apps, +${res?.added ?? "?"} -${res?.removed ?? "?"}`,
+    );
+  } catch (e) {
+    AppBlock.nativeLog(PARENTAL_LOG, `lista de apps FALHOU (${errName(e)})`);
   }
 }
 
