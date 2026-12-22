@@ -29,7 +29,7 @@ Baterias automáticas, todas passando no QA em 2026-12-21: crianças 89/89, lan�
 | Zonas de segurança | 5 | 1 | 4 | 0 | 0 |
 | SOS | 8 | 4 | 4 | 0 | 0 |
 | Antifurto (Modo Guarda) | 10 | 5 | 3 | 1 | 1 |
-| Sinal Alto | 5 | 1 | 4 | 0 | 0 |
+| Sinal Alto | 5 | 2 | 3 | 0 | 0 |
 | Criança: configuração do aparelho | 8 | 4 | 4 | 0 | 0 |
 | Criança: regras e bloqueios | 16 | 15 | 1 | 0 | 0 |
 | Criança: pedidos, tempo extra e tarefas | 9 | 7 | 2 | 0 | 0 |
@@ -42,7 +42,7 @@ Baterias automáticas, todas passando no QA em 2026-12-21: crianças 89/89, lan�
 | Sem internet | 4 | 1 | 3 | 0 | 0 |
 | Diagnóstico de proteção | 6 | 3 | 3 | 0 | 0 |
 | Servidor e operação | 6 | 0 | 0 | 6 | 0 |
-| **Total** | **152** | **72** | **64** | **14** | **2** |
+| **Total** | **152** | **73** | **63** | **14** | **2** |
 
 ## Conta e acesso
 
@@ -117,7 +117,7 @@ Baterias automáticas, todas passando no QA em 2026-12-21: crianças 89/89, lan�
 | Sirene após 5 s | Volume de alarme no máximo, ignora "Não perturbe" | Aparelho real | 15/15 com som no telefone |
 | Desligar só com o dono | PIN ou digital do telefone; PIN errado não cala | Emulador | Testado, volume do dono restaurado |
 | Desarmar e sair pedem PIN | Ninguém desarma o Modo Guarda sem autenticar | Emulador | Testado |
-| Testar sirene | 3 s em volume baixo | Aparelho real | Redmi |
+| Testar sirene | 3 s em volume baixo | Aparelho real | Redmi; repetido em 21/12 com o APK final: tocou no volume 2 de 7 por 3 s e devolveu o volume do dono (7) |
 | Posição durante o furto | Envia a cada 20 s à família | Emulador | Recebida pelo companheiro |
 | SOS sem rede | Tenta por 30 min e envia quando a rede volta | Teste automático | Bateria do antifurto; a falha original foi medida no telefone em 2026-12-07 |
 | Cancelar nos 5 s ("Alarme falso") | O dono desbloqueia e cancela antes da sirene | Não testado | A tela trava 2 s após o arranque; sobram cerca de 2,5 s, curtos demais para o emulador. Sem PIN no telefone, o botão desliga direto (testado) |
@@ -126,10 +126,10 @@ Baterias automáticas, todas passando no QA em 2026-12-21: crianças 89/89, lan�
 
 | Recurso | O que faz | Marca | Evidência |
 | --- | --- | --- | --- |
-| Tocar o telefone | Toca 30 s em volume de alarme, mesmo no silencioso | Aparelho real | Redmi tocou 1,6 s após o pedido |
+| Tocar o telefone | Toca 30 s em volume de alarme, mesmo no silencioso | Aparelho real | Redmi tocou 1,6 s após o pedido; com o APK final, 0,9 s, parou sozinho aos 30 s e devolveu o volume do dono |
 | Consentimento | Só toca se a pessoa permitiu | Emulador | Recusado sem consentimento (403) |
 | Tela apagada | Toca e mostra aviso de tela cheia | Emulador | Menos de 1 s |
-| "Estou bem" | Pela notificação ou pela tela cheia; avisa quem chamou | Emulador | Chegou ao servidor |
+| "Estou bem" | Pela notificação ou pela tela cheia; quem chamou vê na tela de status do aparelho | Aparelho real | Redmi com o APK final: botão da notificação parou o som e o servidor registrou em 0,2 s |
 | Limite de uso | 60 s entre toques e no máximo 5 em 10 min | Emulador | Testado |
 
 ## Criança: configuração do aparelho
@@ -320,7 +320,6 @@ Não testado:
 - Antifurto com a tela apagada por 30 min, e o gasto de bateria disso.
 - Login com Google (escondido) e o e-mail de troca de senha (o QA não tem serviço de e-mail).
 - iPhone: nada foi testado; o plano é Android primeiro.
-- Sinal Alto e sirene repetidos nos telefones físicos com o APK final (passaram no emulador; tocam alto, aguardam o fundador). Tarefas já repetidas no Redmi em 21/12.
 - O pacote separado de compartilhar do Android 14 no celular da criança.
 - O gasto de bateria numa viagem real com dados móveis (o teste foi no Wi-Fi).
 
