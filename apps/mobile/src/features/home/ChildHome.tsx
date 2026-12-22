@@ -412,6 +412,21 @@ export function ChildHome() {
         </Pressable>
       </Modal>
 
+      {/* Liberacao sem internet: o responsavel dita um codigo de uso unico
+          (ligacao, SMS, pessoalmente) e o aparelho se libera por um tempo. */}
+      {Platform.OS === "android" && capabilities.childDeviceEnforcement ? (
+        <Pressable
+          accessibilityRole="link"
+          onPress={() => router.push("/offline-code" as never)}
+          className="mt-5 flex-row items-center justify-center gap-2 py-3 active:opacity-70"
+        >
+          <Ionicons name="key" size={16} color={colors.brand[500]} />
+          <Text variant="label" color="brand">
+            {t("offlineCode.link")}
+          </Text>
+        </Pressable>
+      ) : null}
+
       {/* E8 / ECA Digital art. 17 e 19: o aviso do que o responsavel ve fica
           sempre a um toque (alem de abrir sozinho no primeiro uso). */}
       <Pressable

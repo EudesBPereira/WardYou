@@ -519,6 +519,9 @@ class AppBlockAccessibilityService : AccessibilityService() {
     // Redmi, 2026-12-20). For the ~60s after WARDYOU opened such a page it
     // passes; the Settings guard above still refuses the dangerous dialogs.
     if (isAppInfoTrusted() && settingsPackages.contains(packageName)) return false
+    // The guardian freed the phone with an offline code: above every app rule,
+    // limit and schedule, the same way a temp allow pierces a hard block.
+    if (AppBlockTimeRules.isOfflineReleaseActive(applicationContext)) return false
     val hardBlockNow = AppBlockTimeRules.isHardBlockActive(applicationContext) ||
       AppBlockTimeRules.isPauseActive(applicationContext)
     val tempAllowed = AppBlockTimeRules.activeTempAllows(applicationContext)

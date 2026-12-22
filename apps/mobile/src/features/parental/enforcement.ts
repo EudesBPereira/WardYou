@@ -5,6 +5,7 @@ import { useSession } from "@/stores/session";
 import * as AppBlock from "@modules/app-block";
 import { isDisclosureAccepted } from "@/features/disclosure/disclosureStore";
 import { sendBlockRequests } from "./blockRequests";
+import { syncOfflineRelease } from "./offlineUnlock";
 import type { PolicyDto, AppRuleDto, SleepDto, BlockDto } from "./queries";
 import {
   computeEnforcementState,
@@ -289,6 +290,7 @@ export async function fullParentalSync(childUserId: string): Promise<void> {
       return;
     }
     await syncEnforcement(childUserId, status, startedAt);
+    await syncOfflineRelease(childUserId);
   } catch (e) {
     /* best-effort — the 60s loop is the fallback */
     AppBlock.nativeLog(PARENTAL_LOG, `fullParentalSync FALHOU (${errName(e)})`);

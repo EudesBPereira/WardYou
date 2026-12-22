@@ -40,6 +40,7 @@ import { confirmSensitive } from "@/services/auth/confirmSensitive";
 import { capabilities } from "@/lib/platformCapabilities";
 import { useMemberPlatforms } from "@/features/devices/queries";
 import { IosChildNotice, IosGuardianNotice } from "@/features/devices/IosNotices";
+import { refreshOfflineKey } from "@/features/parental/offlineUnlock";
 
 const STEP = 15;
 
@@ -185,6 +186,11 @@ export default function ChildDetailScreen() {
   }
 
   const cid = childUserId as string;
+  // Keeps the offline-release key cached while online, so the code screen
+  // still works later when this phone (or the whole infra) has no internet.
+  useEffect(() => {
+    if (capabilities.guardianEnforcementControls && cid) void refreshOfflineKey(cid);
+  }, [cid]);
   const childName = child?.fullName ?? "";
 
   // Duas barreiras antes de apagar tudo: o aviso com o que se perde e o
@@ -241,6 +247,7 @@ export default function ChildDetailScreen() {
     { key: "schedules", icon: "time", href: `/parental/${cid}/schedules` },
     { key: "usage", icon: "stats-chart", href: `/parental/${cid}/usage` },
     { key: "websites", icon: "globe", href: `/parental/${cid}/websites` },
+    { key: "offlineCode", icon: "key", href: `/parental/${cid}/offline-code` },
   ];
 
   return (

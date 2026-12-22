@@ -103,6 +103,8 @@ interface AppBlockNativeModule {
   startSirenDelayed?(delayMs: number): boolean;
   stopSiren?(): void;
   isSirenPlaying?(): boolean;
+  setOfflineReleaseUntil?(untilMillis: number): boolean;
+  getOfflineReleaseUntil?(): number;
   testSiren?(durationMs: number, volumeFraction: number): SirenTestResult;
   /** Added 2026-12-19 ("Sinal Alto"). Ausentes num APK anterior. */
   startRing?(
@@ -478,6 +480,24 @@ export function stopSiren(): void {
     nativeModule?.stopSiren?.();
   } catch {
     /* best-effort */
+  }
+}
+
+/** Offline release code: every app free until `untilMillis` (0 clears). False
+ *  when the native side did not store it (old APK, no context). */
+export function setOfflineReleaseUntil(untilMillis: number): boolean {
+  try {
+    return nativeModule?.setOfflineReleaseUntil?.(untilMillis) ?? false;
+  } catch {
+    return false;
+  }
+}
+
+export function getOfflineReleaseUntil(): number {
+  try {
+    return nativeModule?.getOfflineReleaseUntil?.() ?? 0;
+  } catch {
+    return 0;
   }
 }
 

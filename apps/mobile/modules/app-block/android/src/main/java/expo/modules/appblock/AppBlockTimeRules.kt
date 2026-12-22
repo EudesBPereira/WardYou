@@ -60,6 +60,13 @@ object AppBlockTimeRules {
    * flag from the last JS sync) would keep hard-blocking forever once its
    * deadline passed, on a child phone that never reopens the app.
    */
+  /** An offline release code is in force: every app is free until its deadline
+   *  (website and adult filters stay on). Self-expires by the device clock. */
+  fun isOfflineReleaseActive(context: Context, nowMillis: Long = System.currentTimeMillis()): Boolean {
+    val until = AppBlockPrefs.offlineReleaseUntilMillis(context)
+    return until > 0L && nowMillis < until
+  }
+
   fun isPauseActive(context: Context, nowMillis: Long = System.currentTimeMillis()): Boolean {
     val until = AppBlockPrefs.pauseUntilMillis(context)
     return until > 0L && nowMillis < until

@@ -767,6 +767,29 @@ class AppBlockModule : Module() {
       AppBlockSirenPlayer.startTest(context, durationMs.toLong(), volumeFraction.toFloat())
     }
 
+    // Offline release code (see src/features/parental/offlineCode.ts): the JS
+    // side checked the code; this only stores the deadline and drops a panel
+    // that is no longer justified. 0 clears it.
+    Function("setOfflineReleaseUntil") { untilMillis: Double ->
+      val context = context() ?: return@Function false
+      AppBlockPrefs.setOfflineReleaseUntil(context, untilMillis.toLong())
+      android.util.Log.i(
+        AppBlockAccessibilityService.PARENTAL_LOG,
+        "liberacao offline gravada ate=${untilMillis.toLong()} ativa=${AppBlockTimeRules.isOfflineReleaseActive(context)}",
+      )
+      try {
+        AppBlockAccessibilityService.instance?.reevaluateOverlay("liberacaoOffline")
+      } catch (e: Exception) {
+        android.util.Log.w(AppBlockAccessibilityService.PARENTAL_LOG, "reavaliacao do overlay falhou: " + e.javaClass.simpleName)
+      }
+      true
+    }
+
+    Function("getOfflineReleaseUntil") {
+      val context = context() ?: return@Function 0.0
+      AppBlockPrefs.offlineReleaseUntilMillis(context).toDouble()
+    }
+
     Function("isSirenPlaying") {
       AppBlockSirenPlayer.isPlaying()
     }

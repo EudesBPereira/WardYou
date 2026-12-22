@@ -141,6 +141,15 @@ export function isSirenPlaying(): boolean {
   return false;
 }
 
+/** No native enforcement on this platform: nothing to release. */
+export function setOfflineReleaseUntil(_untilMillis: number): boolean {
+  return false;
+}
+
+export function getOfflineReleaseUntil(): number {
+  return 0;
+}
+
 /** No native antifurto detector on this platform — see index.android.ts. */
 export function setAntifurtoArmed(_armed: boolean): void {
   // no-op

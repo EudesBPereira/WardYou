@@ -55,6 +55,9 @@ export function routeForPush(data: Record<string, unknown> | undefined): string 
     // Pedido de um app: a tela da crianca tem o "liberar / recusar".
     case "app-access":
       return childUserId ? `/parental/${childUserId}` : "/(tabs)";
+    // A crianca usou um codigo de liberacao sem internet: a tela dela mostra o estado.
+    case "offline-release":
+      return childUserId ? `/parental/${childUserId}` : "/(tabs)";
     case "elder-check-in":
     case "elder-inactivity":
       return elderUserId ? `/elder/${elderUserId}` : "/elder";
