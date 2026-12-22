@@ -1726,6 +1726,15 @@ Arquivos: `apps/mobile/modules/app-block/` (nativo: Accessibility + UsageStats +
 - **Antifurto Fase 2** (nativo) — Device Admin `lockNow()` + foreground service p/ monitorar em background. Não iniciado.
 - **Deep links** — falta hospedar `apple-app-site-association` + `assetlinks.json` em `app.wityu.com`.
 - **`family_elder_settings`** — toggles nunca expostos na UI (não gatilham nada ainda; evitar UI morta).
+- **FILA (pedido do fundador, 2026-12-21) — desbloqueio da criança sem internet / com o WardYou fora do ar.**
+  Hoje toda liberação (pedido de tempo extra, app liberado, regra trocada) passa pelo servidor: se o aparelho
+  da criança está sem rede, ou se a infra cai, o responsável não tem como destravar nada. Ideia dele: canal
+  **local**, por exemplo **Bluetooth** (BLE) entre o telefone do responsável e o da criança, para liberar
+  app/tempo/recursos na hora. A decidir antes de construir: autenticação offline (chave do par
+  responsável-criança gerada no vínculo, comando assinado e com validade curta, contra replay), o que pode
+  ser liberado offline (só afrouxar, nunca apertar?), como sincroniza com o servidor quando a rede volta, e
+  alternativa sem rádio (código de uso único gerado no app do responsável, digitado na criança — funciona
+  até por telefone). **Não iniciado — decisão de produto.**
 - **Manutenção do banco** — trajetos vencidos + extra-time já fecham lazy-on-read; `remote_commands` (que o
   worker .NET expirava) **não é usado no stack Node** → não há o que manter. Item efetivamente fechado.
 

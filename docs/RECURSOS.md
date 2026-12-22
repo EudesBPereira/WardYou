@@ -149,7 +149,7 @@ Baterias automáticas, todas passando no QA em 2026-12-21: crianças 87/87, lan�
 
 | Recurso | O que faz | Marca | Evidência |
 | --- | --- | --- | --- |
-| Bloqueio por padrão | App não liberado abre o painel de bloqueio | Aparelho real | Redmi |
+| Bloqueio por padrão | App não liberado abre o painel de bloqueio | Aparelho real | Redmi; reconferido em 21/12 no APK atual (calculadora bloqueada, painel apareceu, acessibilidade intacta) |
 | Liberar e bloquear app | O pai decide app por app | Aparelho real | Redmi, efeito em cerca de 1 s |
 | Liberar por 1 hora | Libera por tempo; ao cancelar, o app fecha | Aparelho real | Fechou em 4 s |
 | Limite diário total | Ao acabar, painel "Tempo de hoje acabou" | Emulador | Testado com pedido de 30 min |
