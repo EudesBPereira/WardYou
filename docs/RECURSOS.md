@@ -34,7 +34,7 @@ servidor 261/261.
 | Criança: configuração do aparelho | 8 | 4 | 4 | 0 | 0 |
 | Criança: regras e bloqueios | 16 | 15 | 1 | 0 | 0 |
 | Criança: pedidos, tempo extra e tarefas | 9 | 7 | 2 | 0 | 0 |
-| Painel do responsável | 7 | 3 | 3 | 1 | 0 |
+| Painel do responsável | 7 | 4 | 3 | 0 | 0 |
 | Modo idoso | 9 | 8 | 1 | 0 | 0 |
 | Modo viajante | 13 | 9 | 4 | 0 | 0 |
 | Dois adultos e consentimento | 5 | 2 | 2 | 1 | 0 |
@@ -44,7 +44,7 @@ servidor 261/261.
 | Uso fora do Brasil | 6 | 1 | 4 | 1 | 0 |
 | Diagnóstico de proteção | 6 | 3 | 3 | 0 | 0 |
 | Servidor e operação | 6 | 0 | 0 | 6 | 0 |
-| **Total** | **161** | **77** | **71** | **11** | **2** |
+| **Total** | **161** | **78** | **71** | **10** | **2** |
 
 ## Conta e acesso
 
@@ -190,7 +190,7 @@ servidor 261/261.
 | Gráfico da semana | Total por dia e apps mais usados | Emulador | Tela "Uso" |
 | Contagem certa | Tela inicial, Ajustes e o próprio WardYou não contam; o mesmo celular não conta em dobro | Aparelho real | Corrigido em 2026-12-20 e hoje |
 | Aviso de app novo | Push quando a criança instala um app | Emulador | Chegou no ciclo seguinte de 12 min |
-| App desinstalado sai da lista | Se não tem regra do pai | Teste automático | Bateria de lançamento; no Redmi só por simulação |
+| App desinstalado sai da lista | Se não tem regra do pai | Aparelho real | Redmi com a tela travada: Bússola removida, o telefone mandou sozinho "45 apps, -1" e ela saiu da lista do responsável; reinstalada, voltou ("46 apps, +1") |
 | Proteção desligada | Push quando a proteção da criança cai | Aparelho real | Recebido |
 | Tela da criança | Limite, pausa, apps, horários, uso, sites, tarefas | Emulador | Todas abertas com dados reais do Redmi |
 
