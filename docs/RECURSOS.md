@@ -307,6 +307,9 @@ Baterias automáticas, todas passando no QA em 2026-12-21: crianças 89/89, lan�
 | Link de convite do idoso e da criança | Levava à aba Família de adulto | `ef1d25c` |
 | Limpeza do QA falhava | Deixava todas as contas de teste no banco | `fa4ff6e` |
 | SOS sem rede nunca saía | Disparado sem rede, ficava em "Enviando o alerta…" para sempre e não chegava nem com a rede de volta | `700d966` |
+| Alarme preso em "Enviando o alerta…" | A tela do antifurto não mostrava que o SOS já tinha saído | `9facdc4` |
+| PIN pedido até três vezes no alarme | A trava do app pedia digital por cima do alarme, comendo a janela de 5 s; agora a autenticação que cala a sirene vale para o app | `9facdc4` |
+| Zona não mudava ao arrastar | Arrastar o alfinete só movia o mapa; agora muda o centro da zona | `5ff706b` |
 | Cartão de pedido velho no outro responsável | Com dois responsáveis, quem não decidiu ficava com "Aprovar/Recusar" na home para sempre (visto no celular real); agora some em segundos | `e17bf4c` |
 | Tarefa recorrente paga duas vezes | Entre 21h e meia-noite a criança recebia a recompensa da mesma tarefa duas vezes no dia | `9df41e3` |
 | Cadastro bloqueável por um script | Um teto global de 600 cadastros por hora: 600 cadastros falsos de um endereço barravam todos os reais | `7689e72` |
@@ -334,12 +337,9 @@ Limites conhecidos:
 - Links de convite usam `wardyou://` até existirem o DNS e o `assetlinks.json` de `app.wardyou.com`.
 - O filtro adulto começa desligado para uma criança nova.
 - Aba anônima e navegadores dentro de outros apps não passam pelo bloqueio de sites; o Chrome mostra só o domínio na barra.
-- A tela do alarme diz "Enviando o alerta…" mesmo depois de enviado.
-- Com a trava do app ligada, calar a sirene pede o PIN mais de uma vez.
 - Telas de zonas e convites usam só a primeira família da pessoa.
 - A criança não apaga a própria conta; só o responsável.
 - Um celular de criança já deslogado quando ela é removida só é liberado no próximo login.
-- Arrastar sobre o mapa da zona move o mapa.
 - A lista de remédios do idoso não fica guardada para uso sem internet, de propósito: sem saber o que já foi tomado, o app poderia mandar repetir uma dose.
 
 ## O que falta fora do código
