@@ -307,9 +307,9 @@ Baterias automáticas, todas passando no QA em 2026-12-21: crianças 89/89, lan�
 | Link de convite do idoso e da criança | Levava à aba Família de adulto | `ef1d25c` |
 | Limpeza do QA falhava | Deixava todas as contas de teste no banco | `fa4ff6e` |
 | SOS sem rede nunca saía | Disparado sem rede, ficava em "Enviando o alerta…" para sempre e não chegava nem com a rede de volta | `700d966` |
-| Alarme preso em "Enviando o alerta…" | A tela do antifurto não mostrava que o SOS já tinha saído | `9facdc4` |
-| PIN pedido até três vezes no alarme | A trava do app pedia digital por cima do alarme, comendo a janela de 5 s; agora a autenticação que cala a sirene vale para o app | `9facdc4` |
-| Zona não mudava ao arrastar | Arrastar o alfinete só movia o mapa; agora muda o centro da zona | `5ff706b` |
+| Alarme preso em "Enviando o alerta…" | A tela do antifurto não mostrava que o SOS já tinha saído; conferido no emulador: "The alert was sent to your family" | `9facdc4` |
+| PIN pedido até três vezes no alarme | A trava do app pedia digital por cima do alarme, comendo a janela de 5 s; agora a autenticação que cala a sirene vale para o app. No emulador: destravar o aparelho + um PIN para calar, e o app abriu direto | `9facdc4` |
+| Zona não mudava ao arrastar | Arrastar o alfinete só movia o mapa; agora muda o centro da zona. No emulador a zona andou cerca de 400 m e foi salva | `5ff706b` |
 | Cartão de pedido velho no outro responsável | Com dois responsáveis, quem não decidiu ficava com "Aprovar/Recusar" na home para sempre (visto no celular real); agora some em segundos | `e17bf4c` |
 | Tarefa recorrente paga duas vezes | Entre 21h e meia-noite a criança recebia a recompensa da mesma tarefa duas vezes no dia | `9df41e3` |
 | Cadastro bloqueável por um script | Um teto global de 600 cadastros por hora: 600 cadastros falsos de um endereço barravam todos os reais | `7689e72` |
