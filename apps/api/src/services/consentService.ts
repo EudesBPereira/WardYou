@@ -592,6 +592,79 @@ export async function canShareForRole(familyId: string, userId: string, role: nu
   return decideShareWithFamily({ targetRole: role, userConsent, familyConsent, targetBirthYear });
 }
 
+/**
+ * canShareForRole para varios alvos de uma vez: no maximo DUAS consultas, em vez
+ * de uma a tres por membro. O mapa da familia e lido a cada 20 s por app aberto;
+ * com a consulta por membro, uma familia de 6 custava 6 a 18 idas ao banco.
+ * Mesma decisao (decideConsent / decideShareWithFamily), mesmas linhas, mesma
+ * ordem. Chave do resultado: `${familyId}:${userId}`.
+ */
+export async function canShareForRoles(
+  targets: { familyId: string; userId: string; role: number | null }[],
+  type: ConsentTypeName,
+): Promise<Map<string, boolean>> {
+  const out = new Map<string, boolean>();
+  const live = targets.filter((t) => t.role !== null);
+  for (const t of targets) if (t.role === null) out.set(`${t.familyId}:${t.userId}`, false);
+  if (live.length === 0) return out;
+
+  const domainType = CONSENT_TYPE[type];
+  const userIds = [...new Set(live.map((t) => t.userId))];
+  const rows = await prisma.user_consents.findMany({
+    where: { UserId: { in: userIds }, Type: { in: [domainType, CONSENT_TYPE.AgeDeclaration] } },
+    orderBy: { GrantedAt: "desc" },
+    select: { UserId: true, Type: true, IsActive: true, AllowedFromHour: true, AllowedToHour: true, Version: true },
+  });
+  const now = new Date();
+  const userConsent = new Map<string, boolean>();
+  const birthYear = new Map<string, number | null>();
+  for (const id of userIds) {
+    const mine = rows.filter((r) => r.UserId === id);
+    userConsent.set(id, decideConsent(mine.filter((r) => r.Type === domainType), domainType, now));
+    // Igual a getDeclaredBirthYear: a declaracao mais recente, se for um ano valido.
+    const decl = mine.find((r) => r.Type === CONSENT_TYPE.AgeDeclaration);
+    const year = decl ? Number(decl.Version) : NaN;
+    birthYear.set(id, Number.isInteger(year) ? year : null);
+  }
+
+  // Consentimento familiar so importa para crianca sem consentimento proprio.
+  const needFamily = live.filter((t) => !userConsent.get(t.userId) && CONSENT_BY_GUARDIAN_ROLES.has(t.role!));
+  const familyConsent = new Map<string, boolean>();
+  if (needFamily.length > 0) {
+    const fRows = await prisma.family_consents.findMany({
+      where: {
+        FamilyId: { in: [...new Set(needFamily.map((t) => t.familyId))] },
+        UserId: { in: [...new Set(needFamily.map((t) => t.userId))] },
+        Type: domainType,
+        IsActive: true,
+      },
+      orderBy: { GrantedAt: "desc" },
+      select: { FamilyId: true, UserId: true, AllowedFromHour: true, AllowedToHour: true },
+    });
+    for (const r of fRows) {
+      const key = `${r.FamilyId}:${r.UserId}`;
+      // A mais recente decide, como em hasActiveFamilyConsent.
+      if (!familyConsent.has(key)) familyConsent.set(key, isAllowedNow(r.AllowedFromHour, r.AllowedToHour, now));
+    }
+  }
+
+  for (const t of live) {
+    const key = `${t.familyId}:${t.userId}`;
+    const own = userConsent.get(t.userId) ?? false;
+    const asChild = !own && CONSENT_BY_GUARDIAN_ROLES.has(t.role!);
+    out.set(
+      key,
+      decideShareWithFamily({
+        targetRole: t.role,
+        userConsent: own,
+        familyConsent: asChild ? (familyConsent.get(key) ?? false) : false,
+        targetBirthYear: asChild ? (birthYear.get(t.userId) ?? null) : null,
+      }),
+    );
+  }
+  return out;
+}
+
 /** Igual a canShareForRole, descobrindo o papel do alvo na familia (so membro ATIVO conta). */
 export async function canShareWithFamily(familyId: string, userId: string, type: ConsentTypeName) {
   const m = await prisma.family_members.findFirst({

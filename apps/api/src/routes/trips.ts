@@ -229,7 +229,16 @@ function mapTrip(g: TripRow) {
  * expired extra-time requests in parentalService.ts. Cheap: both `EndsAt` and
  * `IsActive` are indexed.
  */
+let lastOverdueCloseAt = 0;
+const OVERDUE_CLOSE_EVERY_MS = 30_000;
+
 async function closeOverdueTravelGroups(): Promise<void> {
+  // Uma escrita na tabela inteira a cada leitura da lista custava um UPDATE por
+  // pedido; uma vez a cada 30 s basta (um trajeto vencido aparece aberto por no
+  // maximo 30 s a mais).
+  const now = Date.now();
+  if (now - lastOverdueCloseAt < OVERDUE_CLOSE_EVERY_MS) return;
+  lastOverdueCloseAt = now;
   await prisma.travel_groups.updateMany({
     where: { IsActive: true, EndsAt: { lte: new Date() } },
     data: { IsActive: false, ClosedAt: new Date() },

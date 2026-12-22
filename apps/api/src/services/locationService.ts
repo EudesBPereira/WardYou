@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { prisma } from "../db.js";
 import { AppError } from "../lib/errors.js";
 import { STATUS, ROLE, mapMember, presence } from "./familyService.js";
-import { canShareForRole } from "./consentService.js";
+import { canShareForRole, canShareForRoles } from "./consentService.js";
 import { evaluateLocation } from "./zoneService.js";
 import { emitToFamily } from "../realtime.js";
 import { fillSosWithoutPosition } from "../routes/sos.js";
@@ -198,10 +198,17 @@ export async function getFamilyMap(userId: string) {
   });
 
   const userIds = [...new Set(members.map((m) => m.UserId).filter((id): id is string => !!id))];
-  const latestByUser = await latestLocationsByUser(userIds);
+  const [latestByUser, shareable] = await Promise.all([
+    latestLocationsByUser(userIds),
+    canShareForRoles(
+      members
+        .filter((m) => m.UserId && m.UserId !== userId && m.Status === STATUS.active)
+        .map((m) => ({ familyId: m.FamilyId, userId: m.UserId!, role: m.Role })),
+      "LocationSharing",
+    ),
+  ]);
 
-  return Promise.all(
-    members.map(async (m) => {
+  return members.map((m) => {
       const base = mapMember(m);
       const loc = m.UserId ? latestByUser.get(m.UserId) : undefined;
       // Membro ainda PENDENTE nao consentiu com nada: nao tem posicao exposta
@@ -209,7 +216,7 @@ export async function getFamilyMap(userId: string) {
       const canViewLocation =
         !!m.UserId &&
         (m.UserId === userId ||
-          (m.Status === STATUS.active && (await canShareForRole(m.FamilyId, m.UserId, m.Role, "LocationSharing"))));
+          (m.Status === STATUS.active && shareable.get(`${m.FamilyId}:${m.UserId}`) === true));
       const show = canViewLocation && loc;
       return {
         ...base,
@@ -225,8 +232,7 @@ export async function getFamilyMap(userId: string) {
         locationCapturedAt: show ? loc!.CapturedAt.toISOString() : null,
         canViewLocation,
       };
-    }),
-  );
+    });
 }
 
 /**
@@ -249,20 +255,21 @@ export async function redactLocationLabels<
   viewerId: string,
   members: T[],
 ): Promise<T[]> {
-  const cache = new Map<string, boolean>();
+  const hidden = (m: T) => (!m.lastLocationLabel && m.batteryLevel == null) || !m.userId || m.userId === viewerId;
+  const shareable = await canShareForRoles(
+    members
+      .filter((m) => !hidden(m))
+      .map((m) => ({ familyId: m.familyId, userId: m.userId!, role: ROLE[m.role as keyof typeof ROLE] ?? null })),
+    "LocationSharing",
+  );
   const out: T[] = [];
   for (const m of members) {
     // Nada de localizacao nem bateria a esconder, ou e o proprio: passa.
-    if ((!m.lastLocationLabel && m.batteryLevel == null) || !m.userId || m.userId === viewerId) {
+    if (hidden(m)) {
       out.push(m);
       continue;
     }
-    const key = `${m.familyId}:${m.userId}`;
-    let can = cache.get(key);
-    if (can === undefined) {
-      can = await canShareForRole(m.familyId, m.userId, ROLE[m.role as keyof typeof ROLE] ?? null, "LocationSharing");
-      cache.set(key, can);
-    }
+    const can = shareable.get(`${m.familyId}:${m.userId}`) === true;
     // Bateria segue o portao da localizacao (2026-12-06): havia um consentimento
     // "Nivel de bateria" na tela que NAO controlava nada -- a bateria saia para a
     // familia com ele desligado. Sem posicao, sem bateria; e o status "alert"
