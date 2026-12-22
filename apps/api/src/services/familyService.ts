@@ -383,8 +383,8 @@ export async function joinFamily(userId: string, inviteCode: string, role?: stri
   emitToUsers(managerIds, "FamilyJoinRequested", { familyId, memberId: member.Id, displayName: user.FullName });
   // OS push (works with the app closed) in addition to the in-app realtime.
   pushToUsers(managerIds, {
-    title: "Novo pedido de entrada",
-    body: `${user.FullName} pediu para entrar na sua família.`,
+    key: "family.joinRequest",
+    params: { name: user.FullName },
     data: { type: "family-join", familyId },
   });
 
@@ -479,8 +479,7 @@ export async function approveMember(
     joinUserToFamilyRoom(updated.UserId, familyId);
     emitToUser(updated.UserId, "MembershipApproved", { familyId });
     pushToUser(updated.UserId, {
-      title: "Entrada aprovada",
-      body: "Você já faz parte da família no WardYou.",
+      key: "family.approved",
       data: { type: "membership-approved", familyId },
     });
   }

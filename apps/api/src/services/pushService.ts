@@ -1,7 +1,11 @@
 import { prisma } from "../db.js";
-import { isPushConfigured, sendPush, type PushMessage } from "../lib/fcm.js";
+import { isPushConfigured, sendPush } from "../lib/fcm.js";
 import { isApnsConfigured, sendApns, warnApnsDisabledOnce } from "../lib/apns.js";
 import { dispatchToDevices, dispatchToDevicesReport } from "../lib/pushRouter.js";
+import { messagesPerLanguage, type PushInput } from "../lib/pushMessages.js";
+
+/** What the sender needs about a phone: where to send, and which language to write in. */
+const DEVICE_SELECT = { Id: true, UserId: true, Platform: true, PushToken: true, PushLanguage: true, LastSeenAt: true } as const;
 
 /**
  * High-level push: resolve the active devices' push tokens for a set of users
@@ -11,8 +15,12 @@ import { dispatchToDevices, dispatchToDevicesReport } from "../lib/pushRouter.js
  * (mirrors the realtime `emitToUsers` pattern). Tokens the provider reports as
  * invalid/unregistered are cleared so we stop trying them; transport errors
  * and 5xx never clear a token.
+ *
+ * Pass a catalog key (`{ key, params, data }`) so the text goes out in the
+ * recipient's language; a literal `{ title, body }` is for silent (dataOnly)
+ * pushes, where the phone builds the notification itself.
  */
-export async function pushToUsers(userIds: string[], message: PushMessage): Promise<void> {
+export async function pushToUsers(userIds: string[], message: PushInput): Promise<void> {
   const fcmOn = isPushConfigured();
   const apnsOn = isApnsConfigured();
   if (!fcmOn && !apnsOn) return;
@@ -31,28 +39,31 @@ export async function pushToUsers(userIds: string[], message: PushMessage): Prom
 export const pushDevicesOf = (userIds: string[]) =>
   prisma.devices.findMany({
     where: { UserId: { in: userIds }, IsActive: true, PushToken: { not: null } },
-    select: { Id: true, Platform: true, PushToken: true },
+    select: DEVICE_SELECT,
   });
 
 /** Same delivery as pushToUsers, for a list taken earlier. Never throws. */
-export async function pushToDevices(devices: Awaited<ReturnType<typeof pushDevicesOf>>, message: PushMessage): Promise<void> {
+export async function pushToDevices(devices: Awaited<ReturnType<typeof pushDevicesOf>>, message: PushInput): Promise<void> {
   const fcmOn = isPushConfigured();
   const apnsOn = isApnsConfigured();
   if ((!fcmOn && !apnsOn) || devices.length === 0) return;
   try {
-    const invalid = await dispatchToDevices(devices, message, {
+    const senders = {
       fcm: { configured: fcmOn, send: sendPush },
       apns: { configured: apnsOn, send: sendApns, onSkipped: warnApnsDisabledOnce },
-    });
+    };
+    const invalidPerGroup = await Promise.all(
+      messagesPerLanguage(devices, message).map((g) => dispatchToDevices(g.devices, g.message, senders)),
+    );
     await Promise.all(
-      invalid.map((id) => prisma.devices.update({ where: { Id: id }, data: { PushToken: null } }).catch(() => {})),
+      invalidPerGroup.flat().map((id) => prisma.devices.update({ where: { Id: id }, data: { PushToken: null } }).catch(() => {})),
     );
   } catch {
     /* best-effort */
   }
 }
 
-export const pushToUser = (userId: string, message: PushMessage) => pushToUsers([userId], message);
+export const pushToUser = (userId: string, message: PushInput) => pushToUsers([userId], message);
 
 export interface PushReport {
   /** Active devices of the users that had a push token. */
@@ -75,7 +86,7 @@ export interface PushReport {
  */
 export async function pushToUsersWithReport(
   userIds: string[],
-  message: PushMessage,
+  message: PushInput,
   opts: { platforms?: string[] } = {},
 ): Promise<PushReport> {
   const empty: PushReport = { devices: 0, accepted: 0, failed: 0, skipped: 0, invalidated: 0 };
@@ -83,24 +94,25 @@ export async function pushToUsersWithReport(
   if (ids.length === 0) return empty;
   try {
     const wanted = opts.platforms?.map((p) => p.toLowerCase());
-    const all = await prisma.devices.findMany({
-      where: { UserId: { in: ids }, IsActive: true, PushToken: { not: null } },
-      select: { Id: true, Platform: true, PushToken: true },
-    });
+    const all = await pushDevicesOf(ids);
     const devices = wanted ? all.filter((d) => wanted.includes(d.Platform.trim().toLowerCase())) : all;
-    const report = await dispatchToDevicesReport(devices, message, {
+    const senders = {
       fcm: { configured: isPushConfigured(), send: sendPush },
       apns: { configured: isApnsConfigured(), send: sendApns, onSkipped: warnApnsDisabledOnce },
-    });
+    };
+    const reports = await Promise.all(
+      messagesPerLanguage(devices, message).map((g) => dispatchToDevicesReport(g.devices, g.message, senders)),
+    );
+    const invalid = reports.flatMap((r) => r.invalid);
     await Promise.all(
-      report.invalid.map((id) => prisma.devices.update({ where: { Id: id }, data: { PushToken: null } }).catch(() => {})),
+      invalid.map((id) => prisma.devices.update({ where: { Id: id }, data: { PushToken: null } }).catch(() => {})),
     );
     return {
       devices: devices.length,
-      accepted: report.accepted,
-      failed: report.failed,
-      skipped: report.skipped,
-      invalidated: report.invalid.length,
+      accepted: reports.reduce((n, r) => n + r.accepted, 0),
+      failed: reports.reduce((n, r) => n + r.failed, 0),
+      skipped: reports.reduce((n, r) => n + r.skipped, 0),
+      invalidated: invalid.length,
     };
   } catch {
     return empty;

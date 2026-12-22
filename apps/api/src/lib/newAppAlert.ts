@@ -11,26 +11,24 @@
  *  - Nao afirma "ficou bloqueado": isso depende do modo de controle ativo
  *    no aparelho, que o servidor nao sabe neste ponto.
  */
+import type { PushKey, PushParam, PushParams } from "./pushMessages.js";
+
 export interface NewAppAlert {
-  title: string;
-  body: string;
+  /** Chave do catalogo de push (lib/pushMessages.ts): o texto sai no idioma de quem recebe. */
+  key: PushKey;
+  params: PushParams;
 }
 
 const MAX_NAMES = 3;
 
-export function buildNewAppAlert(childName: string, labels: string[]): NewAppAlert | null {
+export function buildNewAppAlert(childName: string | PushParam, labels: string[]): NewAppAlert | null {
   const names = [...new Set(labels.map((l) => l.trim()).filter(Boolean))];
   if (names.length === 0) return null;
-  if (names.length === 1) {
-    return {
-      title: `📲 ${childName} instalou um app`,
-      body: `${names[0]}. Toque para ver e decidir se libera.`,
-    };
-  }
-  const shown = names.slice(0, MAX_NAMES).join(", ");
+  if (names.length === 1) return { key: "newApp.one", params: { name: childName, apps: names[0] } };
+  const apps = names.slice(0, MAX_NAMES).join(", ");
   const rest = names.length - MAX_NAMES;
   return {
-    title: `📲 ${childName} instalou ${names.length} apps`,
-    body: `${shown}${rest > 0 ? ` e mais ${rest}` : ""}. Toque para ver e decidir se libera.`,
+    key: rest > 0 ? "newApp.manyMore" : "newApp.many",
+    params: { name: childName, count: names.length, apps, rest },
   };
 }

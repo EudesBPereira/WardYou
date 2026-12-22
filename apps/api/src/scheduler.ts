@@ -6,6 +6,7 @@ import { alertDeadBatteryTravelers, announceStartedTrips } from "./routes/trips.
 import { dueDoses, isWithinCatchUp, localMinutesBetween } from "./lib/dueTimes.js";
 import { AUDIT_ACTION } from "./services/auditService.js";
 import { pushToUser, pushToUsers } from "./services/pushService.js";
+import { word } from "./lib/pushMessages.js";
 import { emitToUsers } from "./realtime.js";
 import { localParts, localDayStartUtc, resolveTimeZone, DEFAULT_TZ } from "./lib/localTime.js";
 import { allUserTimeZones } from "./services/timeZoneService.js";
@@ -101,8 +102,8 @@ async function tickMedications(since: Date, now: Date, zones: Map<string, string
       );
       if (taken || !(await claimOnce(`med:${med.Id}:${date}:${hhmm}`, med.ElderUserId, "Elder"))) continue;
       void pushToUser(med.ElderUserId, {
-        title: "💊 Hora do remédio",
-        body: med.Dosage ? `${med.Name} — ${med.Dosage}` : med.Name,
+        key: med.Dosage ? "elder.medicationDose" : "elder.medication",
+        params: { med: med.Name, dosage: med.Dosage ?? "" },
         data: { type: "elder-medication", medicationId: med.Id, time: hhmm },
         highPriority: true,
       });
@@ -148,8 +149,7 @@ async function tickCheckIns(now: Date, zones: Map<string, string>): Promise<void
 
       if (!isAlert) {
         void pushToUser(elderId, {
-          title: "💚 Como você está hoje?",
-          body: "Toque para avisar sua família de que está tudo bem.",
+          key: "elder.checkInReminder",
           data: { type: "elder-check-in-reminder" },
         });
         continue;
@@ -160,8 +160,8 @@ async function tickCheckIns(now: Date, zones: Map<string, string>): Promise<void
       const elder = await prisma.users.findFirst({ where: { Id: elderId }, select: { FullName: true } });
       emitToUsers(managers, "ElderInactivityAlert", { elderUserId: elderId });
       void pushToUsers(managers, {
-        title: "⚠️ Sem sinal hoje",
-        body: `${elder?.FullName ?? "Seu familiar"} ainda não confirmou que está bem hoje. Que tal ligar?`,
+        key: "elder.inactivity",
+        params: { name: elder?.FullName ?? word("yourRelative") },
         data: { type: "elder-inactivity", elderUserId: elderId },
         highPriority: true,
       });

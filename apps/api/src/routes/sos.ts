@@ -6,6 +6,7 @@ import { AppError } from "../lib/errors.js";
 import { emitToFamily, emitToUser, emitToUsers } from "../realtime.js";
 import { AUDIT_ACTION, writeAudit } from "../services/auditService.js";
 import { pushToUsers } from "../services/pushService.js";
+import { word } from "../lib/pushMessages.js";
 import { MANAGEMENT_ROLES, DEPENDENT_ROLES, whoReceivesFamilySos } from "../services/consentService.js";
 import { withKeyedLock } from "../lib/keyedLock.js";
 import { env } from "../env.js";
@@ -153,8 +154,7 @@ export async function expireOverdueSos(opts: { throttle?: boolean } = {}): Promi
       emitToUser(sos.TriggeredByUserId, "SosUpdated", { id: sos.Id, status: "expired" });
       if (sos.FamilyId) emitToFamily(sos.FamilyId, "SosUpdated", { id: sos.Id, status: "expired" });
       pushToUsers([sos.TriggeredByUserId], {
-        title: "SOS encerrado por falta de resposta",
-        body: "Ninguém confirmou que viu seu SOS a tempo, então ele foi encerrado automaticamente. Se ainda precisar de ajuda, acione o SOS de novo.",
+        key: "sos.expired",
         data: { type: "sos", sosId: sos.Id, status: "expired" },
       });
       await writeAudit({
@@ -170,8 +170,7 @@ export async function expireOverdueSos(opts: { throttle?: boolean } = {}): Promi
     // action === "remind" — at most once per SOS.
     if (await hasReminderBeenSent(sos.Id, sos.TriggeredByUserId, sos.TriggeredAt)) continue;
     pushToUsers([sos.TriggeredByUserId], {
-      title: "Seu SOS ainda está ativo",
-      body: "Ainda não recebemos confirmação de que alguém viu seu SOS. Está tudo bem? Se já resolveu, encerre o alerta no app.",
+      key: "sos.reminder",
       data: { type: "sos", sosId: sos.Id, status: "active" },
       highPriority: true,
     });
@@ -496,8 +495,8 @@ export async function triggerSosForUser(
     // relied on the old family-room broadcast for this); push never did.
     emitToUsers([userId, ...recipientIds], "SosTriggered", buildSosRealtimePayload(received));
     pushToUsers(recipientIds, {
-      title: "🆘 SOS acionado",
-      body: `${received.triggeredByName} precisa de ajuda.`,
+      key: "sos.triggered",
+      params: { name: quem?.FullName ?? word("aRelative") },
       data: buildSosPushData(received),
       highPriority: true,
     });
@@ -529,8 +528,8 @@ export async function triggerSosForUser(
           // Sem telefone: quem so divide um trajeto recebeu localizacao, nao contato.
           emitToUsers(companionIds, "SosTriggered", buildSosRealtimePayload({ ...received, triggeredByPhone: null }));
           pushToUsers(companionIds, {
-            title: "🆘 SOS no trajeto",
-            body: `${received.triggeredByName} precisa de ajuda (${tripName}).`,
+            key: "sos.triggeredTrip",
+            params: { name: quem?.FullName ?? word("aRelative"), trip: tripName },
             data: buildSosPushData({ ...received, familyId: null }),
             highPriority: true,
           });
@@ -927,8 +926,8 @@ export async function registerSosRoutes(app: FastifyInstance) {
     // fechado, e saber que alguem esta vindo e justamente o que o recurso
     // entrega. Sem isto o "estou indo" morreria no servidor.
     pushToUsers([updated.TriggeredByUserId], {
-      title: "Alguém viu seu SOS",
-      body: `${byName} confirmou que viu seu alerta e está a caminho.`,
+      key: "sos.acknowledged",
+      params: { name: quemRespondeu?.FullName ?? word("aRelative") },
       data: { type: "sos_acknowledged", sosId: updated.Id, byUserId: request.user.sub, byName },
       highPriority: true,
     });
@@ -964,8 +963,8 @@ export async function registerSosRoutes(app: FastifyInstance) {
     if (request.user.sub !== updated.TriggeredByUserId) {
       const quem = await prisma.users.findUnique({ where: { Id: request.user.sub }, select: { FullName: true } });
       pushToUsers([updated.TriggeredByUserId], {
-        title: "Seu SOS foi encerrado",
-        body: `${quem?.FullName ?? "Alguém da família"} encerrou o seu alerta. Se ainda precisar de ajuda, acione o SOS de novo.`,
+        key: "sos.closed",
+        params: { name: quem?.FullName ?? word("someoneInFamily") },
         data: { type: "sos", sosId: updated.Id, status: "closed" },
       });
     }

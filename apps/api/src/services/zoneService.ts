@@ -5,7 +5,8 @@ import { ROLE } from "./familyService.js";
 import { emitToFamily } from "../realtime.js";
 import { canShareWithFamily } from "./consentService.js";
 import { pushToUsers } from "./pushService.js";
-import { nextInside, zoneAlertText } from "../lib/zoneRules.js";
+import { nextInside, zoneAlertSpec } from "../lib/zoneRules.js";
+import { word } from "../lib/pushMessages.js";
 
 const MANAGEMENT_ROLES = new Set<number>([ROLE.admin, ROLE.guardian]);
 const STATUS_ACTIVE = 1;
@@ -297,9 +298,9 @@ async function pushZoneTransition(familyId: string, zoneId: string, zoneName: st
       where: { FamilyId: familyId, UserId: userId },
       select: { DisplayName: true, users: { select: { FullName: true } } },
     });
-    const name = subject?.DisplayName?.trim() || subject?.users?.FullName?.trim() || "Alguém da família";
+    const name = subject?.DisplayName?.trim() || subject?.users?.FullName?.trim() || word("someoneInFamily");
     pushToUsers(recipients, {
-      ...zoneAlertText(name, zoneName, entered),
+      ...zoneAlertSpec(name, zoneName, entered),
       data: { type: "zone", familyId, zoneId, userId, entered: entered ? "1" : "0" },
     });
   } catch (err) {

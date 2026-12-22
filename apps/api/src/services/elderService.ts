@@ -7,6 +7,7 @@ import { ROLE, STATUS } from "./familyService.js";
 import { writeAudit, AUDIT_ACTION } from "./auditService.js";
 import { emitToUsers } from "../realtime.js";
 import { pushToUsers } from "./pushService.js";
+import { word } from "../lib/pushMessages.js";
 import { localDayStartUtc } from "../lib/localTime.js";
 import { userTimeZone } from "./timeZoneService.js";
 import { hasHealthConsent, canShareForRole } from "./consentService.js";
@@ -221,8 +222,8 @@ export async function checkIn(elderUserId: string, note?: string) {
   emitToUsers(managerIds, "ElderCheckedIn", { elderUserId });
   const elder = await prisma.users.findFirst({ where: { Id: elderUserId }, select: { FullName: true } });
   void pushToUsers(managerIds, {
-    title: "💚 Check-in recebido",
-    body: `${elder?.FullName ?? "Seu familiar"} confirmou que está bem hoje.`,
+    key: "elder.checkedIn",
+    params: { name: elder?.FullName ?? word("yourRelative") },
     data: { type: "elder-check-in", elderUserId },
   });
   return checkInStatusFor(elderUserId);

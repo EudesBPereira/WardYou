@@ -7,6 +7,8 @@
  * com push, viraria uma rajada de "saiu/chegou". Entrar continua exigindo
  * estar dentro do raio; sair exige passar do raio MAIS uma folga.
  */
+import type { PushKey, PushParam, PushParams } from "./pushMessages.js";
+
 export const EXIT_MARGIN_MIN_M = 50;
 export const EXIT_MARGIN_RATIO = 0.2;
 
@@ -20,9 +22,7 @@ export function nextInside(wasInside: boolean | null, distanceM: number, radiusM
   return distanceM <= radiusM;
 }
 
-/** Push de chegada/saida para os adultos da familia. */
-export function zoneAlertText(personName: string, zoneName: string, entered: boolean): { title: string; body: string } {
-  return entered
-    ? { title: `📍 ${personName} chegou em ${zoneName}`, body: "Toque para ver no mapa." }
-    : { title: `📍 ${personName} saiu de ${zoneName}`, body: "Toque para ver no mapa." };
+/** Push de chegada/saida para os adultos da familia (texto no catalogo, por idioma). */
+export function zoneAlertSpec(personName: string | PushParam, zoneName: string, entered: boolean): { key: PushKey; params: PushParams } {
+  return { key: entered ? "zone.entered" : "zone.left", params: { name: personName, zone: zoneName } };
 }

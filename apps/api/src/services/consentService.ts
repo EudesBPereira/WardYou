@@ -8,6 +8,7 @@ import { localParts } from "../lib/localTime.js";
 import { userTimeZone, userTimeZones } from "./timeZoneService.js";
 import { getDeclaredBirthYear, isMinorByBirthYear } from "../lib/declaredAge.js";
 import { pushToUsers } from "./pushService.js";
+import { word } from "../lib/pushMessages.js";
 
 // ConsentType (legacy domain enum + tipos de 2026-12). Names are what the mobile
 // client speaks. Definido em lib/consentTypes.ts (ver o motivo la).
@@ -154,13 +155,9 @@ async function notifyLocationSharingChange(userId: string, enabled: boolean): Pr
     if (recipients.length === 0) return;
 
     const user = await prisma.users.findFirst({ where: { Id: userId }, select: { FullName: true } });
-    const name = user?.FullName ?? "Um familiar";
-
     await pushToUsers(recipients, {
-      title: enabled ? "Localização reativada" : "Localização desativada",
-      body: enabled
-        ? `${name} voltou a compartilhar a localização.`
-        : `A localização de ${name} foi desativada.`,
+      key: enabled ? "location.resumed" : "location.disabled",
+      params: { name: user?.FullName ?? word("aRelative") },
       data: { type: "location-sharing", userId, enabled: String(enabled) },
     });
   } catch {

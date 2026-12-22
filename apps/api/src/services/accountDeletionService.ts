@@ -306,8 +306,8 @@ async function afterErasure(userId: string, n: ErasureNotifications, by: { kind:
   if (n.isChild && toWarn.length > 0) {
     emitToUsers(toWarn, "ChildProtectionChanged", { childUserId: userId, active: false, reason: "account_deleted" });
     void pushToUsers(toWarn, {
-      title: "Conta excluída",
-      body: `${n.userName} teve a conta excluída${by.kind === "self" ? " no próprio aparelho" : ""}. A proteção deste aparelho foi encerrada.`,
+      key: by.kind === "self" ? "account.deletedChildSelf" : "account.deletedChild",
+      params: { name: n.userName },
       data: { type: "member-account-deleted", memberName: n.userName, familyId: n.familyIdForGuardians ?? "" },
       highPriority: true,
     });
@@ -315,15 +315,13 @@ async function afterErasure(userId: string, n: ErasureNotifications, by: { kind:
   for (const p of n.promoted) {
     emitToUsers([p.userId], "MemberRoleChanged", { familyId: p.familyId });
     void pushToUsers([p.userId], {
-      title: "Você agora administra a família",
-      body: "O administrador anterior excluiu a conta, então você passou a administrar esta família.",
+      key: "family.promotedDeleted",
       data: { type: "member-role-changed", familyId: p.familyId, role: "admin" },
     });
   }
   for (const d of n.dissolved) {
     void pushToUsers([d.userId], {
-      title: "Família encerrada",
-      body: "O responsável excluiu a conta e a família foi encerrada.",
+      key: "family.dissolved",
       data: { type: "family-dissolved", familyId: d.familyId },
     });
   }

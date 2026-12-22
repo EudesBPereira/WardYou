@@ -7,6 +7,7 @@ import { writeAudit } from "./auditService.js";
 import { ROLE, STATUS } from "./familyRoles.js";
 import { notifyChildPolicyChanged } from "./parentalService.js";
 import { pushToUser, pushToUsers } from "./pushService.js";
+import { word } from "../lib/pushMessages.js";
 
 /**
  * Leaving a family, or being taken out of it. Access to someone's location,
@@ -102,7 +103,7 @@ async function endMembership(member: Member, actorUserId: string): Promise<void>
   });
 
   const leftAlone = member.UserId === actorUserId;
-  const name = member.DisplayName?.trim() || member.users?.FullName || "Um membro";
+  const name = member.DisplayName?.trim() || member.users?.FullName || word("aMember");
   const familyName = member.families?.Name ?? "";
   await writeAudit({
     actorUserId,
@@ -120,8 +121,8 @@ async function endMembership(member: Member, actorUserId: string): Promise<void>
     if (isChildRole(member.Role)) notifyChildPolicyChanged(member.UserId);
     if (!leftAlone) {
       void pushToUser(member.UserId, {
-        title: "Você saiu da família",
-        body: `Um administrador tirou você de “${familyName}”. Essa família não vê mais seus dados.`,
+        key: "family.removed",
+        params: { family: familyName },
         data: { type: "family-removed", familyId },
       });
     }
@@ -137,15 +138,14 @@ async function endMembership(member: Member, actorUserId: string): Promise<void>
     .filter((m) => (m.Role === ROLE.admin || m.Role === ROLE.guardian) && m.UserId !== actorUserId)
     .map((m) => m.UserId!);
   void pushToUsers(managers, {
-    title: leftAlone ? "Alguém saiu da família" : "Alguém foi removido da família",
-    body: leftAlone ? `${name} saiu de “${familyName}”.` : `${name} não faz mais parte de “${familyName}”.`,
+    key: leftAlone ? "family.memberLeft" : "family.memberRemoved",
+    params: { name, family: familyName },
     data: { type: "family-left", familyId },
   });
   if (promoted) {
     emitToUser(promoted, "MemberRoleChanged", { familyId });
     void pushToUser(promoted, {
-      title: "Você agora administra a família",
-      body: "O administrador anterior saiu, então você passou a administrar esta família.",
+      key: "family.promotedLeft",
       data: { type: "member-role-changed", familyId, role: "admin" },
     });
   }

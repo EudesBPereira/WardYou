@@ -7,6 +7,7 @@ import { AppError } from "../lib/errors.js";
 import { withAdvisoryLock } from "../lib/dbLock.js";
 import { emitToUsers } from "../realtime.js";
 import { pushToUsers } from "../services/pushService.js";
+import { word, type PushKey, type PushParams } from "../lib/pushMessages.js";
 import { writeAudit } from "../services/auditService.js";
 import { canViewTripLocation, isTripLive } from "../lib/tripVisibility.js";
 import { claimOnce } from "../services/claimService.js";
@@ -71,7 +72,7 @@ const NUDGE_SCAN_INTERVAL_MS = 60_000;
 async function notifyTripMembers(
   tripId: string,
   event: string,
-  opts: { excludePush?: string; push?: { title: string; body: string } },
+  opts: { excludePush?: string; push?: { key: PushKey; params?: PushParams } },
 ): Promise<void> {
   try {
     const members = await activeTripMembers(tripId);
@@ -103,8 +104,8 @@ async function warnLowBattery(trip: { Id: string }, userId: string, level: numbe
   const others = members.map((m) => m.UserId).filter((id) => id !== userId);
   if (!who || others.length === 0) return;
   await pushToUsers(others, {
-    title: "Bateria baixa no trajeto",
-    body: `${firstName(who.users.FullName)} está com ${level}% de bateria (às ${localParts(at, await userTimeZone(userId)).hhmm}). O WardYou passou a economizar para durar mais.`,
+    key: "trip.lowBattery",
+    params: { name: firstName(who.users.FullName), level, time: localParts(at, await userTimeZone(userId)).hhmm },
     data: { type: "trip", travelGroupId: trip.Id },
   });
 }
@@ -138,8 +139,12 @@ export async function alertDeadBatteryTravelers(now: Date): Promise<void> {
       const others = all.map((m) => m.UserId).filter((id) => id !== last.UserId);
       if (!who || others.length === 0) continue;
       await pushToUsers(others, {
-        title: "Possível falta de bateria",
-        body: `O celular de ${firstName(who.users.FullName)} parou de enviar com ${last.BatteryLevel}% de bateria. Última posição às ${localParts(last.CapturedAt, await userTimeZone(last.UserId)).hhmm}: toque para ver no mapa.`,
+        key: "trip.deadBattery",
+        params: {
+          name: firstName(who.users.FullName),
+          level: last.BatteryLevel ?? "",
+          time: localParts(last.CapturedAt, await userTimeZone(last.UserId)).hhmm,
+        },
         data: { type: "trip", travelGroupId: trip.Id },
       });
     }
@@ -176,12 +181,12 @@ export async function announceStartedTrips(now: Date): Promise<void> {
         data: { type: "trip-resume", travelGroupId: trip.Id },
       });
       void pushToUsers(sharing, {
-        title: trip.Name,
-        body: "O trajeto começou. Sua localização está sendo compartilhada até o fim dele.",
+        key: "trip.startedSharing",
+        params: { trip: trip.Name },
         data,
       });
     }
-    if (watching.length > 0) void pushToUsers(watching, { title: trip.Name, body: "O trajeto começou.", data });
+    if (watching.length > 0) void pushToUsers(watching, { key: "trip.started", params: { trip: trip.Name }, data });
   }
 }
 
@@ -736,7 +741,7 @@ export async function registerTripsRoutes(app: FastifyInstance) {
     // discovering the closure on their next 410, and get a visible heads-up.
     void notifyTripMembers(trip.Id, "TravelClosed", {
       excludePush: userId,
-      push: { title: trip.Name, body: "Trajeto encerrado." },
+      push: { key: "trip.closed", params: { trip: trip.Name } },
     });
     return mapTrip(trip);
   });
@@ -778,7 +783,7 @@ export async function registerTripsRoutes(app: FastifyInstance) {
       });
       void notifyTripMembers(trip.Id, "TravelClosed", {
         excludePush: userId,
-        push: { title: trip.Name, body: "Trajeto encerrado." },
+        push: { key: "trip.closed", params: { trip: trip.Name } },
       });
     } else {
       // Remaining members refresh their member list/map live.
@@ -905,7 +910,7 @@ export async function registerTripsRoutes(app: FastifyInstance) {
       const joiner = await prisma.users.findFirst({ where: { Id: userId }, select: { FullName: true } });
       void notifyTripMembers(trip.Id, "TravelMembersChanged", {
         excludePush: userId,
-        push: { title: trip.Name, body: `${joiner?.FullName ?? "Um membro"} entrou no trajeto.` },
+        push: { key: "trip.joined", params: { trip: trip.Name, name: joiner?.FullName ?? word("aMember") } },
       });
       const updated = await prisma.travel_groups.findUniqueOrThrow({ where: { Id: trip.Id }, include: tripInclude(userId) });
       return mapTrip(updated);

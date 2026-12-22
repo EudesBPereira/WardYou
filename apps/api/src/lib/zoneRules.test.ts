@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { exitMargin, nextInside, zoneAlertText } from "./zoneRules.js";
+import { exitMargin, nextInside, zoneAlertSpec } from "./zoneRules.js";
+import { renderPush } from "./pushMessages.js";
 
 test("entrar exige estar dentro do raio", () => {
   assert.equal(nextInside(false, 199, 200), true);
@@ -19,6 +20,11 @@ test("sair exige passar do raio + folga (sem oscilar na borda)", () => {
 });
 
 test("texto do aviso", () => {
-  assert.equal(zoneAlertText("Ana", "Escola", true).title, "📍 Ana chegou em Escola");
-  assert.equal(zoneAlertText("Ana", "Escola", false).title, "📍 Ana saiu de Escola");
+  const text = (entered: boolean) => {
+    const a = zoneAlertSpec("Ana", "Escola", entered);
+    return renderPush(a.key, a.params, "pt");
+  };
+  assert.equal(text(true).title, "📍 Ana chegou em Escola");
+  assert.equal(text(false).title, "📍 Ana saiu de Escola");
+  assert.equal(text(true).body, "Toque para ver no mapa.");
 });

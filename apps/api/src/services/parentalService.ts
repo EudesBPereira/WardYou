@@ -7,6 +7,7 @@ import { withAdvisoryLock } from "../lib/dbLock.js";
 import { ROLE, STATUS } from "./familyService.js";
 import { emitToUser, emitToUsers } from "../realtime.js";
 import { pushToUser, pushToUsers } from "./pushService.js";
+import { word, type PushParam } from "../lib/pushMessages.js";
 import { writeAudit, AUDIT_ACTION } from "./auditService.js";
 import { localDayStartUtc, localParts } from "../lib/localTime.js";
 import { userTimeZone, userTimeZones } from "./timeZoneService.js";
@@ -37,9 +38,10 @@ import {
 } from "./protectionStatus.js";
 
 /** Short display name for a user (for push copy). */
-async function displayName(userId: string): Promise<string> {
+/** Name for a push text; a localized word ("Seu filho(a)") when there is none. */
+async function displayName(userId: string): Promise<PushParam> {
   const u = await prisma.users.findFirst({ where: { Id: userId }, select: { FullName: true } });
-  return u?.FullName ?? "Seu filho(a)";
+  return u?.FullName ?? word("yourChild");
 }
 
 const MANAGEMENT_ROLES = new Set<number>([ROLE.admin, ROLE.guardian]);
@@ -183,8 +185,8 @@ async function avisarOutrosResponsaveis(atorUserId: string, childUserId: string,
     await pushToUsers(
       destinos,
       {
-        title: "Proteção desligada",
-        body: `${ator?.FullName ?? "Alguém"} desligou a proteção de ${crianca?.FullName ?? "uma criança"}.`,
+        key: "parental.disabledBy",
+        params: { actor: ator?.FullName ?? word("someone"), child: crianca?.FullName ?? word("aChild") },
         highPriority: true,
         data: { type: "parental-disabled", childUserId },
       },
@@ -600,8 +602,8 @@ async function alertUninstallProtectionDisabled(childUserId: string) {
     const childName = await displayName(childUserId);
     emitToUsers(tutors, "ChildProtectionChanged", { childUserId, active: false, reason: "adminDisabled" });
     pushToUsers(tutors, {
-      title: "⚠️ Proteção contra desinstalação removida",
-      body: `${childName} desativou a proteção do WardYou. O app pode ser desinstalado — verifique o aparelho.`,
+      key: "parental.uninstallOff",
+      params: { name: childName },
       data: { type: "protection-off", childUserId, reason: "device_admin" },
       highPriority: true,
     });
@@ -631,11 +633,8 @@ async function alertProtectionDisabled(childUserId: string, reason: "accessibili
     const childName = await displayName(childUserId);
     emitToUsers(tutors, "ChildProtectionChanged", { childUserId, active: false, reason });
     pushToUsers(tutors, {
-      title: "⚠️ Proteção desativada",
-      body:
-        reason === "accessibility_stopped"
-          ? `O serviço de proteção parou no aparelho de ${childName}. Toque para verificar.`
-          : `A proteção do aparelho de ${childName} foi desativada. Toque para verificar.`,
+      key: reason === "accessibility_stopped" ? "parental.protectionStopped" : "parental.protectionOff",
+      params: { name: childName },
       data: { type: "protection-off", childUserId, reason },
       highPriority: true,
     });
@@ -735,8 +734,8 @@ export async function notifyChildLoggedOut(userId: string): Promise<void> {
     const childName = await displayName(userId);
     emitToUsers(tutors, "ChildProtectionChanged", { childUserId: userId, active: false, reason: "logout" });
     pushToUsers(tutors, {
-      title: "⚠️ Proteção desligada",
-      body: `${childName} saiu da conta neste aparelho; a proteção foi desligada.`,
+      key: "parental.loggedOut",
+      params: { name: childName },
       data: { type: "protection-off", childUserId: userId, reason: "logout" },
       highPriority: true,
     });
@@ -795,8 +794,8 @@ export async function sweepSilentChildren(now: Date = new Date()): Promise<{ che
       const hours = Math.floor((now.getTime() - seenAt.getTime()) / 3_600_000);
       emitToUsers(tutors, "ChildProtectionChanged", { childUserId, active: false, reason: "silent" });
       pushToUsers(tutors, {
-        title: "Aparelho sem sinal",
-        body: `O aparelho de ${childName} não reporta há ${hours} h. Pode estar desligado, sem internet ou sem a proteção ativa.`,
+        key: "parental.silent",
+        params: { name: childName, hours },
         data: { type: "child-silent", childUserId, lastSeenAt: seenAt.toISOString() },
       });
       await writeAudit({
@@ -1299,8 +1298,8 @@ export async function requestExtraTime(userId: string, childUserId: string, requ
   const created = row;
   emitToUsers(tutors, "ExtraTimeRequested", { id: created.Id, childUserId, requestedMinutes });
   pushToUsers(tutors, {
-    title: "Pedido de mais tempo",
-    body: `${await displayName(childUserId)} pediu +${requestedMinutes} min de tela.`,
+    key: "extra.requested",
+    params: { name: await displayName(childUserId), minutes: requestedMinutes },
     data: { type: "extra-time", childUserId },
   });
   return mapExtraTime(created);
@@ -1327,8 +1326,8 @@ export async function requestAppAccess(userId: string, packageName: string, labe
   const childName = await displayName(userId);
   emitToUsers(tutors, "AppAccessRequested", { childUserId: userId, packageName, label: appName });
   pushToUsers(tutors, {
-    title: "Pedido de liberação de app",
-    body: `${childName} pediu para usar ${appName}.`,
+    key: "app.requested",
+    params: { name: childName, app: appName },
     data: { type: "app-access", childUserId: userId, packageName },
   });
   await writeAudit({
@@ -1501,10 +1500,8 @@ export async function decideAppAccess(
 
   await emitDecision(childUserId, "AppAccessDecided", { packageName: pkg, approved: input.approve, childUserId });
   pushToUser(childUserId, {
-    title: input.approve ? "App liberado" : "Pedido não aprovado",
-    body: input.approve
-      ? `Seus responsáveis liberaram ${label}.`
-      : `Seus responsáveis não liberaram ${label} agora.`,
+    key: input.approve ? "app.allowed" : "app.denied",
+    params: { app: label },
     data: { type: "app-access-decided", packageName: pkg },
   });
   return { ok: true };
@@ -1568,11 +1565,8 @@ async function decideExtraTime(userId: string, requestId: string, status: number
   const updated = await prisma.extra_time_requests.findUniqueOrThrow({ where: { Id: requestId } });
   await emitDecision(request.ChildUserId, "ExtraTimeDecided", { id: requestId, status: EXTRA_STATUS_NAMES[status], childUserId: request.ChildUserId });
   pushToUser(request.ChildUserId, {
-    title: status === EXTRA_STATUS.Approved ? "Tempo extra aprovado" : "Pedido recusado",
-    body:
-      status === EXTRA_STATUS.Approved
-        ? `Você ganhou +${request.RequestedMinutes} min de tela.`
-        : "Seu pedido de mais tempo foi recusado.",
+    key: status === EXTRA_STATUS.Approved ? "extra.approved" : "extra.rejected",
+    params: { minutes: request.RequestedMinutes },
     data: { type: "extra-time-decided", status: EXTRA_STATUS_NAMES[status] },
   });
   await writeAudit({ actorUserId: userId, action: status === EXTRA_STATUS.Approved ? "ExtraTimeApproved" : "ExtraTimeRejected", sourceType: "Parental", targetUserId: request.ChildUserId, metadata: { requestId, minutes: request.RequestedMinutes } });
@@ -2034,8 +2028,8 @@ export async function createTask(userId: string, childUserId: string, input: Cre
   // tarefa ao abrir a lista manualmente (bug de campo #2).
   emitToUser(childUserId, "TaskCreated", { id: task.Id, title: task.Title, rewardMinutes: task.RewardMinutes });
   pushToUser(childUserId, {
-    title: "Nova tarefa 🎯",
-    body: `"${task.Title}" — conclua e ganhe +${task.RewardMinutes} min.`,
+    key: "task.created",
+    params: { task: task.Title, minutes: task.RewardMinutes },
     data: { type: "task-created", taskId: task.Id },
   });
   return mapTask(task);
@@ -2231,8 +2225,8 @@ export async function submitCompletion(userId: string, taskId: string, childNote
   const tutorsForTask = await getTutorsForChild(userId);
   emitToUsers(tutorsForTask, "TaskCompletionPending", { id: completion.Id, childUserId: userId, title: task.Title });
   pushToUsers(tutorsForTask, {
-    title: "Tarefa concluída",
-    body: `${await displayName(userId)} concluiu "${task.Title}" e aguarda aprovação.`,
+    key: "task.completed",
+    params: { name: await displayName(userId), task: task.Title },
     data: { type: "task-completion", childUserId: userId },
   });
   return mapCompletion(completion, task);
@@ -2313,8 +2307,8 @@ export async function approveCompletion(userId: string, completionId: string, pa
   });
   await emitDecision(completion.ChildUserId, "TaskReviewed", { id: completionId, status: "Approved", rewardMinutes: task.RewardMinutes, childUserId: completion.ChildUserId });
   pushToUser(completion.ChildUserId, {
-    title: "Tarefa aprovada",
-    body: `"${task.Title}" aprovada — você ganhou +${task.RewardMinutes} min.`,
+    key: "task.approved",
+    params: { task: task.Title, minutes: task.RewardMinutes },
     data: { type: "task-reviewed", status: "Approved" },
   });
   return mapCompletion(updated, task);
@@ -2339,8 +2333,8 @@ export async function rejectCompletion(userId: string, completionId: string, par
   const updated = await prisma.task_completions.findUniqueOrThrow({ where: { Id: completionId } });
   await emitDecision(completion.ChildUserId, "TaskReviewed", { id: completionId, status: "Rejected", childUserId: completion.ChildUserId });
   pushToUser(completion.ChildUserId, {
-    title: "Tarefa não aprovada",
-    body: `"${task.Title}" foi recusada. Veja o retorno do responsável.`,
+    key: "task.rejected",
+    params: { task: task.Title },
     data: { type: "task-reviewed", status: "Rejected" },
   });
   return mapCompletion(updated, task);
@@ -2402,8 +2396,12 @@ export async function recordOfflineRelease(
     metadata: { minutes: input.minutes, redeemedAt: at.toISOString() },
   });
   pushToUsers(tutors, {
-    title: "Código de liberação usado",
-    body: `${await displayName(childUserId)} usou um código: ${input.minutes} min liberados às ${localParts(at, await userTimeZone(childUserId)).hhmm} (horário do aparelho).`,
+    key: "offline.used",
+    params: {
+      name: await displayName(childUserId),
+      minutes: input.minutes,
+      time: localParts(at, await userTimeZone(childUserId)).hhmm,
+    },
     data: { type: "offline-release", childUserId },
   });
   return { recorded: true };
