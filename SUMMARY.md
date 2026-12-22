@@ -15,6 +15,15 @@
 > **Todo o código acionável foi entregue** — o que resta é validação em aparelho (usuário) + ações externas
 > (Google OAuth público, LGPD, pagamentos, Play Store) — ver seções abaixo.
 
+## 🆕 2026-12-21 (7ª parte) — avaliação de escala e segurança
+
+Pedido do fundador: arquitetura para milhões de clientes, picos, ataques e camadas de segurança.
+Avaliação completa em [docs/launch/08-escala-e-seguranca.md](docs/launch/08-escala-e-seguranca.md).
+Em resumo: serve para o teste fechado, mas não para milhões (processo único com estado na memória,
+`location_events` sem partição, agendador que relê tudo por minuto, teto GLOBAL de 600 cadastros/h).
+Corrigido já (`715b242`): a última posição (mapa, aparelhos, trajeto) usava o `distinct` do Prisma,
+que lê todas as linhas e filtra no Node; agora é `DISTINCT ON` no banco.
+
 ## 🆕 2026-12-21 (6ª parte) — SOS disparado sem rede agora sai quando a rede volta
 
 **Defeito crítico achado no emulador** (`700d966`): SOS segurado em modo avião ficava em "Enviando o
