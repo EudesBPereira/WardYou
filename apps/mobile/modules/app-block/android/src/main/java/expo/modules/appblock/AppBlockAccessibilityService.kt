@@ -402,7 +402,21 @@ class AppBlockAccessibilityService : AccessibilityService() {
     if (instance !== this) instance = this
 
     val packageName = event?.packageName?.toString() ?: return
-    if (packageName == applicationContext.packageName) return
+    if (packageName == applicationContext.packageName) {
+      // The child opened WardYou itself over the panel (to ask for time or type
+      // an offline release code). WardYou is always allowed, but this early
+      // return used to skip dismissStaleOverlay, so the panel covered the app
+      // until its 30s timer (Redmi, 2026-12-22). Only the activity counts: the
+      // panel is our own window too, and its events must not dismiss it.
+      if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
+        event.className?.toString() == "$packageName.MainActivity" &&
+        AppBlockOverlay.currentPackage() != null &&
+        AppBlockOverlay.currentAgeMs() >= OVERLAY_HOME_GRACE_MS
+      ) {
+        AppBlockOverlay.hide(this, "crianca abriu o WardYou")
+      }
+      return
+    }
 
     // Housekeeping for a panel that is already up -- BEFORE the enabled check
     // and BEFORE every essentials/allow early-return below: the launcher (HOME)
