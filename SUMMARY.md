@@ -15,6 +15,23 @@
 > **Todo o código acionável foi entregue** — o que resta é validação em aparelho (usuário) + ações externas
 > (Google OAuth público, LGPD, pagamentos, Play Store) — ver seções abaixo.
 
+## 🆕 2026-12-21 (8ª parte) — teste de carga e correções de escala
+
+Pedido do fundador: "use o quanto for necessário para garantir os testes e qualidade, pode ser usado por
+milhões". Medições e conclusões em [docs/launch/08-escala-e-seguranca.md](docs/launch/08-escala-e-seguranca.md)
+(seção "Medido no QA").
+- **Uma réplica do QA (0,25 vCPU) satura em ~25 pedidos/s**: CPU da API em 100%, banco em 10%.
+  ~9 ms de núcleo por pedido; login ~75 ms (PBKDF2). Prisma sem motor Rust foi testado e é pior (descartado).
+- `7689e72` cadastro limitado por rede (60/h por IPv4 ou /64; `REGISTRATIONS_PER_NETWORK_HOUR`, QA = 2000
+  por causa das baterias e2e). Conferido que `request.ip` no QA é o IP público do cliente.
+- `9df41e3` **defeito**: tarefa recorrente pagava duas vezes entre 21h e 24h (comparava instante com rótulo
+  de data). Achado pelo e2e-kids às 21h40; 87/87 depois da correção, no mesmo horário.
+- `a72f3cb` consentimento do mapa em lote (zero diferenças contra a função antiga no QA); lista de trajetos
+  sem UPDATE por leitura.
+- `2c2478a` app: com tempo real conectado, mapa a cada 120 s e SOS a cada 60 s (antes 20/20/30 s); ao
+  reconectar, refaz SOS e mapa. Emulador: marcador do mapa mudou ~4 s após posição nova.
+- e2e no QA após tudo: trips 21/21, modes 95/95, kids 87/87, launch 69/69, approval 9/9.
+
 ## 🆕 2026-12-21 (7ª parte) — avaliação de escala e segurança
 
 Pedido do fundador: arquitetura para milhões de clientes, picos, ataques e camadas de segurança.

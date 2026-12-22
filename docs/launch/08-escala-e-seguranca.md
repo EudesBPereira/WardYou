@@ -8,8 +8,14 @@ milhões, não.** A API foi desenhada como um processo único, com estado na mem
 Os dados de posição moram numa tabela que só cresce, e o agendador relê tabelas inteiras a cada minuto.
 Nada disso é reescrita: são cinco mudanças de infraestrutura, e a ordem delas está no fim.
 
-Já corrigido hoje: o mapa da família lia o histórico inteiro de cada membro a cada 20 s (commit
-`715b242`, detalhes no item 3).
+Já corrigido em 2026-12-21, cada correção com teste e e2e no QA:
+
+| Correção | Commit |
+| --- | --- |
+| A última posição (mapa, aparelhos, trajeto) lia o histórico inteiro e filtrava no Node | `715b242` |
+| Cadastro limitado por rede de origem, não por um teto global de 600/h | `7689e72` |
+| Consentimento do mapa decidido em lote; lista de trajetos sem escrita por leitura | `a72f3cb` |
+| Telas consultam o servidor só de reserva enquanto o tempo real está conectado | `2c2478a` |
 
 ## 1. Carga esperada com 1 milhão de usuários (estimativa)
 
@@ -27,9 +33,35 @@ envia a posição a cada 12 min. 5% estão com o app aberto ao mesmo tempo, e 1%
 Volume de dados: ~120 milhões de linhas de posição por dia. Com retenção de 30 dias, a tabela teria
 ~3,6 bilhões de linhas.
 
-**O maior custo é a consulta periódica (polling) das telas, não o GPS.** O tempo real (Socket.IO) já
-existe. Se ele virar o canal principal, com polling só de reserva a cada 2 min, o regime normal cai
-para ~2.500 pedidos/s.
+**O maior custo é a consulta periódica (polling) das telas, não o GPS.** Desde `2c2478a`, com o tempo
+real conectado, o mapa consulta a cada 120 s e o SOS a cada 60 s. As telas abertas caem de ~6.700 para
+~2.100 pedidos/s (50.000 × (1/120 + 1/60 + 1/60)), e o regime normal fica em **~3.800 pedidos/s**.
+
+## Medido no QA (teste de carga, 2026-12-21)
+
+40 usuários em 10 famílias, mistura de mapa, SOS ativo, SOS recebidos e envio de posição.
+
+| Medida | Resultado |
+| --- | --- |
+| Vazão de uma réplica do QA (0,25 vCPU) | **~25 pedidos/s**, com 10 ou 160 conexões; acima disso só cresce a espera (p50 de 0,4 s para 6,6 s) |
+| Quem satura | A CPU da API: 0,254 de 0,25 núcleo. O banco fica em 10% de CPU e 14 conexões |
+| CPU por pedido | ~9 ms de núcleo no Azure; 5 ms numa máquina de desenvolvimento |
+| Login | ~75 ms de núcleo cada (hash de senha com 100 mil iterações): 40 logins juntos levaram 7 a 12 s |
+| Consultas ao banco por pedido | Mapa 7, posição 7, membros 6, perfil 5, SOS recebidos 4, trajetos 4, SOS ativo 2 |
+| Prisma sem o motor Rust (adaptador `pg`) | **Pior**: 7,9 ms por pedido contra 5,0 ms e metade da vazão. Descartado |
+
+O que isso significa:
+- **Uma réplica não passa de ~100 pedidos/s por vCPU**, e o Node usa um núcleo só. Para ~3.800
+  pedidos/s são **~40 vCPU, ou seja, ~40 réplicas de 1 vCPU**. Escalar na horizontal (item 2 abaixo) é
+  obrigatório, não opcional. Reduzir consultas por pedido baixa esse número.
+- **O login é o pedido mais caro.** Nunca invalidar todas as sessões de uma vez (trocar o segredo JWT
+  sem o esquema de dois segredos): todos os usuários fariam login ao mesmo tempo. A renovação de sessão
+  usa SHA-256 e é barata.
+- **Produção:** o QA usa 0,25 vCPU. O `05` prevê 0,5 vCPU; medir de novo com o tamanho final.
+
+Roteiro para repetir: script de carga com etapas de concorrência (scratchpad da sessão; vale guardá-lo em
+`apps/api/scripts/` quando a produção existir) e métricas `UsageNanoCores` do Container App e
+`cpu_percent` do PostgreSQL no mesmo intervalo.
 
 ## 2. O que impede escalar hoje
 
@@ -37,7 +69,7 @@ Ordem: do que quebra primeiro ao que quebra depois.
 
 | # | Problema | Onde | O que acontece com escala | Correção |
 | --- | --- | --- | --- | --- |
-| 1 | **Teto GLOBAL de 600 cadastros por hora** | `routes/auth.ts` (`registrations`, chave `"global"`) | No dia de um anúncio, o cadastro 601 da hora é recusado. Um script com 600 cadastros falsos também bloqueia todos os cadastros reais: é um ataque barato. | Limite por IP e por aparelho (atrás do WAF) + verificação do app (Play Integrity). Depois disso o teto global cai. |
+| 1 | **Teto GLOBAL de 600 cadastros por hora** (corrigido em parte, `7689e72`) | `routes/auth.ts` | Era: no dia de um anúncio, o cadastro 601 da hora era recusado, e 600 cadastros falsos de um endereço bloqueavam todos os reais. Agora são 60/h por rede (IPv4 ou /64), com teto global de 20.000. | Falta a borda: WAF e Play Integrity, contra muitos endereços ao mesmo tempo. |
 | 2 | **Processo único, estado na memória** | `realtime.ts`, `lib/rateLimit.ts`, `lib/revokedUsers.ts`, `scheduler.ts`, `passwordReset.ts`, cutucadas do trajeto | Não dá para ter 2 réplicas. Com duas, o tempo real perde eventos, o agendador manda push em dobro e os limites de tentativa dobram. Uma réplica de 0,5 vCPU atende algumas centenas de pedidos/s. | Redis gerenciado para limites, revogação e códigos. Socket.IO com adaptador Redis, ou o Azure Web PubSub for Socket.IO, que segura milhões de conexões. Agendador fora da API (item 4). |
 | 3 | **Posições numa tabela única que só cresce** | `location_events` | Cada gravação de posição faz cerca de 6 consultas (aparelho, evento, SOS sem posição, membros, último sinal, cercas). O mapa lê a última posição de cada membro. Com bilhões de linhas, o índice e o expurgo diário viram o gargalo. | (a) **Feito hoje:** a última posição sai do banco com `DISTINCT ON`. O `distinct` do Prisma lia tudo e filtrava no Node (3 posições pedidas, 1.943 linhas lidas). (b) Tabela `last_locations`, uma linha por pessoa, atualizada a cada posição, para o mapa ler uma linha por membro. (c) `location_events` particionada por dia: o expurgo apaga a partição inteira, sem DELETE. (d) Índice `(UserId, CapturedAt DESC)`. (e) "Último sinal" e cercas saem do caminho do pedido, por fila. |
 | 4 | **Agendador relê tudo a cada minuto** | `scheduler.ts` | A cada 60 s, lê todos os remédios ativos e percorre cada idoso com consultas em série. Com 100 mil idosos, uma volta passa de 1 min. Também usa um fuso único (`ELDER_TZ`). | Guardar a próxima dose (`next_due_at`) e buscar só as vencidas, em lotes (`FOR UPDATE SKIP LOCKED`). Rodar num worker separado (Container Apps Job). Fuso por família. |

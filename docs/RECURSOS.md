@@ -307,6 +307,9 @@ Baterias automáticas, todas passando no QA em 2026-12-21: crianças 87/87, lan�
 | Link de convite do idoso e da criança | Levava à aba Família de adulto | `ef1d25c` |
 | Limpeza do QA falhava | Deixava todas as contas de teste no banco | `fa4ff6e` |
 | SOS sem rede nunca saía | Disparado sem rede, ficava em "Enviando o alerta…" para sempre e não chegava nem com a rede de volta | `700d966` |
+| Tarefa recorrente paga duas vezes | Entre 21h e meia-noite a criança recebia a recompensa da mesma tarefa duas vezes no dia | `9df41e3` |
+| Cadastro bloqueável por um script | Um teto global de 600 cadastros por hora: 600 cadastros falsos de um endereço barravam todos os reais | `7689e72` |
+| Mapa lia o histórico inteiro | A cada 20 s, a última posição de cada membro trazia todas as posições guardadas dele | `715b242` |
 
 ## Não testado e limites conhecidos
 
