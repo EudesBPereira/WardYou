@@ -10,7 +10,7 @@ function regionFor(latitude: number, longitude: number, radiusMeters: number) {
   return { latitude, longitude, latitudeDelta: delta, longitudeDelta: delta };
 }
 
-/** Where the zone is and how far it reaches. Tapping the map picks a new center. */
+/** Where the zone is and how far it reaches. Tapping the map, or dragging the pin, picks a new center. */
 export function ZoneMap({ latitude, longitude, radiusMeters, onPick }: ZoneMapProps) {
   const mapRef = useRef<MapView>(null);
 
@@ -37,7 +37,14 @@ export function ZoneMap({ latitude, longitude, radiusMeters, onPick }: ZoneMapPr
           strokeColor={colors.brand[500]}
           fillColor={`${colors.brand[500]}33`}
         />
-        <Marker coordinate={{ latitude, longitude }} pinColor={colors.brand[500]} />
+        {/* Dragging the pin moves the zone: before, a drag over the zone only panned
+            the map and the center stayed where it was. */}
+        <Marker
+          coordinate={{ latitude, longitude }}
+          pinColor={colors.brand[500]}
+          draggable
+          onDragEnd={(e) => onPick(e.nativeEvent.coordinate)}
+        />
       </MapView>
     </View>
   );
