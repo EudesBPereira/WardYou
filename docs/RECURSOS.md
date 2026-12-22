@@ -16,7 +16,7 @@ na Play, DNS e e-mail.
 | Teste automático | Coberto pelos testes de ponta a ponta contra o servidor de QA ou por testes unitários, sem tela |
 | Não testado | Existe no código e não foi exercitado |
 
-Baterias automáticas, todas passando no QA em 2026-12-21: crianças 87/87, lançamento 69/69, trajetos
+Baterias automáticas, todas passando no QA em 2026-12-21: crianças 89/89, lançamento 69/69, trajetos
 21/21, antifurto 37/37, aprovação em tempo real 9/9, modos 95/95. Testes unitários: app 260/260, servidor 230/230.
 
 ## Resumo
@@ -36,13 +36,13 @@ Baterias automáticas, todas passando no QA em 2026-12-21: crianças 87/87, lan�
 | Painel do responsável | 7 | 3 | 3 | 1 | 0 |
 | Modo idoso | 9 | 8 | 1 | 0 | 0 |
 | Modo viajante | 13 | 7 | 5 | 1 | 0 |
-| Dois adultos e consentimento | 5 | 0 | 4 | 1 | 0 |
+| Dois adultos e consentimento | 5 | 2 | 2 | 1 | 0 |
 | Privacidade e LGPD | 8 | 0 | 5 | 3 | 0 |
 | Notificações, ajustes e idiomas | 8 | 2 | 6 | 0 | 0 |
 | Sem internet | 4 | 1 | 3 | 0 | 0 |
 | Diagnóstico de proteção | 6 | 3 | 3 | 0 | 0 |
 | Servidor e operação | 6 | 0 | 0 | 6 | 0 |
-| **Total** | **152** | **68** | **68** | **14** | **2** |
+| **Total** | **152** | **70** | **66** | **14** | **2** |
 
 ## Conta e acesso
 
@@ -228,9 +228,9 @@ Baterias automáticas, todas passando no QA em 2026-12-21: crianças 87/87, lan�
 
 | Recurso | O que faz | Marca | Evidência |
 | --- | --- | --- | --- |
-| Adulto decide a própria localização | Cada adulto liga e desliga o que compartilha | Emulador | Ligar mostra em segundos; desligar esconde na hora |
-| Pedido e aceite mútuo | Um adulto pede, o outro aceita | Emulador | Testado com duas contas |
-| Ninguém decide por outro adulto | Responsável não concede por outro adulto | Teste automático | 403 `ADULT_OWN_CONSENT_REQUIRED` |
+| Adulto decide a própria localização | Cada adulto liga e desliga o que compartilha | Aparelho real | Celular do responsável (Android 14): ligado, a posição real dele (bateria 83%) chegou ao segundo adulto; desligado, sumiu na hora e o celular parou de coletar (tarefa de segundo plano encerrada, notificação fixa removida) |
+| Pedido e aceite mútuo | Um adulto pede, o outro aceita | Aparelho real | Emulador com duas contas; no celular do responsável, o segundo adulto apareceu no mapa da família assim que ligou o compartilhamento |
+| Ninguém decide por outro adulto | Responsável não concede por outro adulto | Teste automático | 403 `ADULT_OWN_CONSENT_REQUIRED`, conferido também com a conta real do responsável |
 | Texto honesto | "Fulano não está compartilhando a localização com você" | Emulador | Visto |
 | Aprovação como responsável | Segundo adulto aprovado pela tela | Emulador | Testado |
 
@@ -307,6 +307,7 @@ Baterias automáticas, todas passando no QA em 2026-12-21: crianças 87/87, lan�
 | Link de convite do idoso e da criança | Levava à aba Família de adulto | `ef1d25c` |
 | Limpeza do QA falhava | Deixava todas as contas de teste no banco | `fa4ff6e` |
 | SOS sem rede nunca saía | Disparado sem rede, ficava em "Enviando o alerta…" para sempre e não chegava nem com a rede de volta | `700d966` |
+| Cartão de pedido velho no outro responsável | Com dois responsáveis, quem não decidiu ficava com "Aprovar/Recusar" na home para sempre (visto no celular real); agora some em segundos | `e17bf4c` |
 | Tarefa recorrente paga duas vezes | Entre 21h e meia-noite a criança recebia a recompensa da mesma tarefa duas vezes no dia | `9df41e3` |
 | Cadastro bloqueável por um script | Um teto global de 600 cadastros por hora: 600 cadastros falsos de um endereço barravam todos os reais | `7689e72` |
 | Mapa lia o histórico inteiro | A cada 20 s, a última posição de cada membro trazia todas as posições guardadas dele | `715b242` |
