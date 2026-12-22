@@ -15,6 +15,26 @@
 > **Todo o código acionável foi entregue** — o que resta é validação em aparelho (usuário) + ações externas
 > (Google OAuth público, LGPD, pagamentos, Play Store) — ver seções abaixo.
 
+## 🆕 2026-12-22 (2ª parte) — itens "só automático" exercitados no emulador; 5 defeitos
+
+Seis recursos que só tinham teste automático foram feitos pela tela (emulador Android 14, en-GB):
+aceite de Termos, SOS sem rede, retomar viagem após reiniciar, revogar tudo, datas no formato do país,
+mapa no país do aparelho. `docs/RECURSOS.md`: 77 aparelho real, 71 emulador, 11 só automático, 2 não testados.
+
+Defeitos achados e corrigidos:
+- **"Revogar tudo" furava a regra da criança** (`5b51939`): a criança derrubava o LocationSharing e o
+  ParentalConsent concedidos pelo responsável. Também apagava o aceite dos Termos (provas não são
+  permissões) e o app não invalidava o cache. e2e-launch 74/74, kids 91/91.
+- **PIN ao tocar num aviso com o app aberto** (`9ad72bc`): pause/resume de milissegundos re-trancava.
+  Ausência < 2 s não tranca.
+- **PIN no meio do SOS** (`569f4c2`): a janela de permissão do Android trancava o app. `withoutRelock()`.
+- **Viagem não retomava após reiniciar** (`f790cc5`): patch no `LocationTaskConsumer` do expo-location
+  (mesma trava sha256). Ressalva: no emulador a liberação veio pela permissão de sobreposição.
+- Texto do SOS para quem tem família só com ele mesmo (4 idiomas).
+
+Redmi (criança) com o APK novo: acessibilidade seguiu ligada, home "Proteção completa", YouTube
+bloqueado pela regra cobriu na hora; regra devolvida a "permitido".
+
 ## 🆕 2026-12-22 — código de liberação sem internet + preparação global
 
 - **Código de liberação sem internet** (`baed630`, `b783b9d`): o responsável abre "Liberar sem internet"

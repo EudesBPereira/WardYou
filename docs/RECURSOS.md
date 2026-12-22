@@ -16,7 +16,7 @@ na Play, DNS e e-mail.
 | Teste automático | Coberto pelos testes de ponta a ponta contra o servidor de QA ou por testes unitários, sem tela |
 | Não testado | Existe no código e não foi exercitado |
 
-Baterias automáticas, todas passando no QA em 2026-12-22: crianças 91/91, lançamento 69/69, trajetos
+Baterias automáticas, todas passando no QA em 2026-12-22: crianças 91/91, lançamento 74/74, trajetos
 21/21, aprovação em tempo real 9/9, modos 95/95 (antifurto 37/37 em 2026-12-21). Testes unitários: app 285/285,
 servidor 261/261.
 
@@ -24,27 +24,27 @@ servidor 261/261.
 
 | Área | Recursos | Aparelho real | Emulador | Só automático | Não testado |
 | --- | --- | --- | --- | --- | --- |
-| Conta e acesso | 9 | 2 | 5 | 1 | 1 |
+| Conta e acesso | 9 | 2 | 6 | 0 | 1 |
 | Família | 10 | 2 | 8 | 0 | 0 |
 | Mapa e localização | 6 | 3 | 3 | 0 | 0 |
 | Zonas de segurança | 5 | 1 | 4 | 0 | 0 |
 | SOS | 8 | 5 | 3 | 0 | 0 |
-| Antifurto (Modo Guarda) | 10 | 5 | 3 | 1 | 1 |
+| Antifurto (Modo Guarda) | 10 | 5 | 4 | 0 | 1 |
 | Sinal Alto | 5 | 2 | 3 | 0 | 0 |
 | Criança: configuração do aparelho | 8 | 4 | 4 | 0 | 0 |
 | Criança: regras e bloqueios | 16 | 15 | 1 | 0 | 0 |
 | Criança: pedidos, tempo extra e tarefas | 9 | 7 | 2 | 0 | 0 |
 | Painel do responsável | 7 | 3 | 3 | 1 | 0 |
 | Modo idoso | 9 | 8 | 1 | 0 | 0 |
-| Modo viajante | 13 | 9 | 3 | 1 | 0 |
+| Modo viajante | 13 | 9 | 4 | 0 | 0 |
 | Dois adultos e consentimento | 5 | 2 | 2 | 1 | 0 |
-| Privacidade e LGPD | 8 | 0 | 5 | 3 | 0 |
+| Privacidade e LGPD | 8 | 0 | 6 | 2 | 0 |
 | Notificações, ajustes e idiomas | 8 | 2 | 6 | 0 | 0 |
 | Sem internet | 7 | 3 | 4 | 0 | 0 |
-| Uso fora do Brasil | 6 | 1 | 2 | 3 | 0 |
+| Uso fora do Brasil | 6 | 1 | 4 | 1 | 0 |
 | Diagnóstico de proteção | 6 | 3 | 3 | 0 | 0 |
 | Servidor e operação | 6 | 0 | 0 | 6 | 0 |
-| **Total** | **161** | **77** | **65** | **17** | **2** |
+| **Total** | **161** | **77** | **71** | **11** | **2** |
 
 ## Conta e acesso
 
@@ -55,7 +55,7 @@ servidor 261/261.
 | Escolha do tipo de aparelho | "Este aparelho é de uma criança", "de um idoso" ou "Sou viajante" leva à tela certa | Emulador | Os três caminhos percorridos |
 | Esqueci a senha | Pede o e-mail; sem internet mostra erro em vez de dizer que enviou | Emulador | Tela e erro sem rede. O e-mail não sai: o QA não tem serviço de e-mail |
 | Trava do app | Pede digital, rosto ou PIN do telefone ao abrir; ligada por padrão; aparece também em telefone só com PIN | Emulador | Abre com PIN; desligar pede o PIN |
-| Aceite de Termos registrado no servidor | Guarda a versão aceita e a divulgação de permissões | Teste automático | Bateria de lançamento |
+| Aceite de Termos registrado no servidor | Guarda a versão aceita e a divulgação de permissões | Emulador | Cadastro pela tela: sem marcar a caixa o botão fica desligado; marcada, o servidor grava a versão 2026-12-06. A tela de reaceite ("One last step") também foi usada |
 | Login com Google | Botão escondido até o consentimento do Google ser publicado | Não testado | Decisão de lançamento (D14) |
 | Renovação de sessão | Token vence e renova sozinho; tempo real reconecta com o token novo | Aparelho real | Uso contínuo de horas nos telefones |
 | Exclusão de conta | O próprio adulto ou o responsável pela criança apaga a conta e os dados | Emulador | Criança apagada pelo responsável: aparelho liberado por push com o app em segundo plano |
@@ -121,7 +121,7 @@ servidor 261/261.
 | Desarmar e sair pedem PIN | Ninguém desarma o Modo Guarda sem autenticar | Emulador | Testado |
 | Testar sirene | 3 s em volume baixo | Aparelho real | Redmi; repetido em 21/12 com o APK final: tocou no volume 2 de 7 por 3 s e devolveu o volume do dono (7) |
 | Posição durante o furto | Envia a cada 20 s à família | Emulador | Recebida pelo companheiro |
-| SOS sem rede | Tenta por 30 min e envia quando a rede volta | Teste automático | Bateria do antifurto; a falha original foi medida no telefone em 2026-12-07 |
+| SOS sem rede | Tenta por 30 min e envia quando a rede volta | Emulador | Modo avião, SOS segurado: "Enviando o alerta… sai sozinho quando a rede voltar"; rede de volta, chegou ao companheiro em 19 s e a tela mudou para "Enviado para 1 pessoa" |
 | Cancelar nos 5 s ("Alarme falso") | O dono desbloqueia e cancela antes da sirene | Não testado | A tela trava 2 s após o arranque; sobram cerca de 2,5 s, curtos demais para o emulador. Sem PIN no telefone, o botão desliga direto (testado) |
 
 ## Sinal Alto (tocar o telefone)
@@ -221,7 +221,7 @@ servidor 261/261.
 | SOS no trajeto | Chega aos companheiros, que podem dizer "Estou indo" | Aparelho real | Android 14: chegou à companheira com posição; "Estou indo" só no emulador |
 | Sair do trajeto | Para de compartilhar na hora | Emulador | Testado |
 | Encerrar trajeto | O organizador encerra para todos | Aparelho real | Android 14 com o APK final: encerrado pelo servidor, o celular desligou o envio e tirou a notificação fixa 1 s depois, sem toque na tela |
-| Retomar após reiniciar | Push silencioso religa o envio de posição | Teste automático | Bateria de trajetos |
+| Retomar após reiniciar | Push silencioso religa o envio de posição | Emulador | Estava quebrado (o serviço de GPS não subia); corrigido. Reinício sem abrir o app, o companheiro abre o mapa e as posições voltam a cada 30 s. No emulador a liberação veio pela permissão de sobreposição; num aparelho sem ela, ainda não visto |
 | Economia de bateria no trajeto | Andando: GPS a cada 15 s e envio a cada 30 s. Parado há 3 min: GPS desligado, posição por Wi-Fi/rede a cada 2 min e envio a cada 5 a 6 min. Com 15% de bateria ou menos: modo economia | Aparelho real | Android 14 do responsável: GPS desligado ao parar (`dumpsys location`), entregas mantidas com Doze forçado; com deslocamento simulado de 300 m, voltou a "andando" em 47 s, religou o GPS e o mapa mostrou a posição nova; o Android estimou 12,3 mAh de GPS em 16 min ligado e zero no modo parado |
 | Aviso de bateria baixa | Com 15% ou menos, os companheiros recebem "Bateria baixa no trajeto", uma vez por trajeto | Aparelho real | Android 14 recebeu "Paula está com 12% de bateria (às 20:20)" |
 | Aviso de celular sem bateria | O celular parou de enviar com 10% ou menos: os companheiros recebem a última posição e o horário | Aparelho real | Android 14 recebeu "parou de enviar com 8% de bateria. Última posição às 20:21" cerca de 10 min depois |
@@ -242,7 +242,7 @@ servidor 261/261.
 | --- | --- | --- | --- |
 | Tela de consentimentos | Liga e desliga cada tipo | Emulador | Aberta e usada |
 | Exportar meus dados | Arquivo com tudo o que o servidor guarda | Emulador | Arquivo gerado |
-| Revogar tudo | Um botão revoga todos os consentimentos | Teste automático | Bateria de lançamento |
+| Revogar tudo | Um botão revoga todas as permissões | Emulador | Estava quebrado de dois jeitos; corrigido. Pela tela: 1 revogada, a chave de localização apaga na hora e o aceite dos Termos fica. A criança não derruba mais o que o responsável concedeu (bateria de lançamento 74/74) |
 | Apagar conta | Apaga de verdade, inclusive no servidor | Emulador | Criança apagada pelo responsável |
 | Retenção | Localização 30 dias, uso 90 dias, auditoria 12 meses | Teste automático | 7/7 em 2026-12-11, local; não repetido hoje |
 | Auditoria | Ações sensíveis gravadas | Teste automático | Lembretes e SOS conferidos na tabela |
@@ -280,8 +280,8 @@ servidor 261/261.
 | --- | --- | --- | --- |
 | Fuso de cada pessoa | Limite diário, tempo extra, tarefas, remédios, check-in e horários dos avisos no fuso de quem a regra trata | Emulador | Idoso no emulador em Lisboa: remédio das 04:41 (01:41 em São Paulo) avisou às 04:41:49, em inglês; "Tomei" apareceu para a cuidadora. Testes Lisboa x São Paulo, horário de verão europeu e Índia; o Redmi gravou `America/Sao_Paulo` |
 | Número de emergência por país | Ver SOS | Aparelho real | Redmi e emulador |
-| Datas no formato do país | Idioma do app + região do aparelho (en-GB, pt-PT, es-MX) | Teste automático | Testes unitários |
-| Mapa no país do aparelho | Sem nenhuma posição, o mapa abre numa cidade do país em vez de São Paulo | Teste automático | Testes unitários |
+| Datas no formato do país | Idioma do app + região do aparelho (en-GB, pt-PT, es-MX) | Emulador | Em en-GB a viagem mostra "Ends 22/12, 06:32" (dia/mês, 24 h) |
+| Mapa no país do aparelho | Sem nenhuma posição, o mapa abre numa cidade do país em vez de São Paulo | Emulador | Em en-GB, viagem sem ninguém com posição: o mapa abriu em Londres. Na home o mapa só aparece com alguém posicionado |
 | Avisos no idioma do aparelho | Os 51 tipos de push do servidor saem em português, inglês, espanhol ou francês conforme o idioma do app de quem recebe | Emulador | Emulador em inglês e no fuso de Lisboa: o servidor gravou `en\|Europe/Lisbon` e o push chegou como "Release code used". Catálogo testado nos 4 idiomas |
 | Notificação fixa da viagem | O texto de reserva segue o idioma do app | Teste automático | Typecheck e testes; o texto normal já era traduzido |
 
@@ -334,6 +334,11 @@ servidor 261/261.
 | Código offline esperava a rede | Sem internet, a tela do responsável ficava carregando; agora usa a chave guardada na hora | `6c271c6` |
 | Tudo no fuso de São Paulo | Fora do Brasil o limite diário zerava na hora errada (3h em Lisboa) e o remédio do idoso tocava horas fora | `220c10e` |
 | Emergência só do Brasil | O SOS mandava ligar 190 em qualquer país | `6c271c6` |
+| Criança desligava o que o responsável concedeu | "Revogar tudo" pulava a regra que impede a criança de desligar a própria localização: o responsável parava de vê-la | `5b51939` |
+| "Revogar tudo" apagava o aceite dos Termos | O adulto caía na tela de aceite; e o app não atualizava, a localização seguia aparecendo como concedida | `5b51939` |
+| PIN ao tocar num aviso com o app aberto | Tocar numa notificação do WardYou (um SOS, por exemplo) pedia a senha de novo sem a pessoa ter saído do app | `9ad72bc` |
+| PIN no meio do SOS | A janela de permissão de localização, aberta pelo próprio SOS, trancava o app: quem estava em perigo via "Desbloquear" em vez do alerta e do botão de ligar | `569f4c2` |
+| Viagem não retomava depois de reiniciar | O push acordava o app mas o serviço de GPS não subia; o companheiro via a posição de antes do reinício | `f790cc5` |
 
 ## Não testado e limites conhecidos
 
@@ -348,8 +353,6 @@ Não testado:
 
 Limites conhecidos:
 
-- Os textos dos pushes enviados pelo servidor e a notificação de trajeto em segundo plano saem só em português.
-- Um único fuso horário para "hoje" (limites, tarefas, remédios).
 - Dois celulares de criança com o mesmo nome contam como um.
 - O organizador não remove um participante do trajeto.
 - O pai vê nomes de pacote em alguns apps sem rótulo.
