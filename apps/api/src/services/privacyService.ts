@@ -1,6 +1,8 @@
 import { prisma } from "../db.js";
 import { AppError } from "../lib/errors.js";
 import { writeAudit } from "./auditService.js";
+import { isChildAnywhere } from "./consentService.js";
+import { CONSENT_TYPE } from "../lib/consentTypes.js";
 
 const STATUS_DISABLED = 2;
 
@@ -214,11 +216,41 @@ export async function exportData(userId: string) {
 }
 
 /** Revoke every active consent where the user is the subject (user + family level). */
+/**
+ * Registros que NAO sao permissoes: provam um fato (aceitou os Termos, declarou
+ * o ano, viu a divulgacao antes da permissao, o responsavel consentiu pela
+ * crianca). "Revogar todos os consentimentos" desliga permissoes; apagar a prova
+ * nao revoga nada e tira do controlador a evidencia que a LGPD exige dele.
+ * Sair dos Termos e excluir a conta, que tem fluxo proprio.
+ */
+export const NOT_REVOCABLE_IN_BULK = [
+  CONSENT_TYPE.TermsAndPrivacy,
+  CONSENT_TYPE.AgeDeclaration,
+  CONSENT_TYPE.PermissionDisclosure,
+  CONSENT_TYPE.ParentalConsent,
+];
+
+// FIXED 2026-12-22 (achado no QA): este botao apagava TUDO, sem as regras que o
+// revoke de um tipo so aplica. Medido no QA: a crianca recebia 403
+// CHILD_CANNOT_REVOKE ao revogar a localizacao, mas "Revogar tudo" passava e
+// derrubava o LocationSharing e o ParentalConsent que o RESPONSAVEL concedeu --
+// o responsavel parava de ver onde a crianca estava. Para crianca, o que o
+// responsavel concedeu (family_consents) e a propria localizacao ficam (D11).
 export async function revokeAllConsents(userId: string) {
   const now = new Date();
+  const child = await isChildAnywhere(userId);
+  const keepUser = child ? [...NOT_REVOCABLE_IN_BULK, CONSENT_TYPE.LocationSharing] : NOT_REVOCABLE_IN_BULK;
   const [u, f] = await Promise.all([
-    prisma.user_consents.updateMany({ where: { UserId: userId, IsActive: true }, data: { IsActive: false, RevokedAt: now } }),
-    prisma.family_consents.updateMany({ where: { UserId: userId, IsActive: true }, data: { IsActive: false, RevokedAt: now } }),
+    prisma.user_consents.updateMany({
+      where: { UserId: userId, IsActive: true, Type: { notIn: keepUser } },
+      data: { IsActive: false, RevokedAt: now },
+    }),
+    child
+      ? Promise.resolve({ count: 0 })
+      : prisma.family_consents.updateMany({
+          where: { UserId: userId, IsActive: true, Type: { notIn: NOT_REVOCABLE_IN_BULK } },
+          data: { IsActive: false, RevokedAt: now },
+        }),
   ]);
   await writeAudit({ actorUserId: userId, action: "AllConsentsRevoked", sourceType: "Privacy", targetUserId: userId, metadata: { userConsents: u.count, familyConsents: f.count } });
   return { revokedUserConsents: u.count, revokedFamilyConsents: f.count };

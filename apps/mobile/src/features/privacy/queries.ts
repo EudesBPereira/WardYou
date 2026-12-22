@@ -1,4 +1,4 @@
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMocks } from "@/lib/env";
 import { apiClient } from "@/services/api/client";
 
@@ -52,8 +52,18 @@ export function useExportData() {
 }
 
 export function useRevokeAllConsents() {
+  const qc = useQueryClient();
   return useMutation({
     mutationFn: () => apiClient.post<{ revokedUserConsents: number; revokedFamilyConsents: number }>("/api/v1/privacy/revoke-all-consents", {}),
+    // FIXED 2026-12-22: sem isto a tela de consentimentos seguia "concedido" e o
+    // envio de posicao em segundo plano (que olha ["consents"]) seguia ligado
+    // depois de "Revogar tudo" -- o servidor tinha revogado, o app nao sabia.
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["consents"] });
+      qc.invalidateQueries({ queryKey: ["family-consents"] });
+      qc.invalidateQueries({ queryKey: ["family", "map"] });
+      qc.invalidateQueries({ queryKey: ["privacy"] });
+    },
   });
 }
 

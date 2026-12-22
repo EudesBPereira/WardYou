@@ -162,6 +162,20 @@ check("GET /consents da crianca reflete o consentimento parental de localizacao"
 const adultConsentsNow = (await api("/api/v1/consents", { token: adult.token })).json ?? [];
 check("...e o adulto (que revogou) NAO tem LocationSharing ativo", !adultConsentsNow.some((c) => c.type === "LocationSharing" && c.isActive));
 
+// "Revogar tudo" (Privacidade) nao pode furar o D11: antes de 2026-12-22 a crianca
+// recebia 403 acima, mas este botao derrubava o que o RESPONSAVEL concedeu.
+const childAll = await api("/api/v1/privacy/revoke-all-consents", { method: "POST", token: child.token, body: {} });
+check("crianca em 'Revogar tudo': nada do que o responsavel concedeu cai", childAll.status === 200 && childAll.json?.revokedFamilyConsents === 0, JSON.stringify(childAll.json));
+const childAfterAll = (await mapOf()).find((m) => m.userId === child.userId);
+check("...e o responsavel continua vendo onde ela esta", childAfterAll?.latitude != null, String(childAfterAll?.latitude));
+check("...nem a localizacao dela, nem o aceite dos Termos", (await profileOf(child))?.termsAccepted === true && ((await api("/api/v1/consents", { token: child.token })).json ?? []).some((c) => c.type === "LocationSharing" && c.isActive));
+// Adulto: desliga as permissoes, mas nao o aceite dos Termos (isso seria sair da conta).
+await api("/api/v1/consents/LocationSharing/accept", { method: "POST", token: adult.token, body: { version: "e2e" } });
+const adultAll = await api("/api/v1/privacy/revoke-all-consents", { method: "POST", token: adult.token, body: {} });
+const adultAfterAll = (await api("/api/v1/consents", { token: adult.token })).json ?? [];
+check("adulto em 'Revogar tudo': a localizacao cai", adultAll.status === 200 && !adultAfterAll.some((c) => c.type === "LocationSharing" && c.isActive), JSON.stringify(adultAll.json));
+check("...mas o aceite dos Termos fica (nao cai na tela de aceite)", (await profileOf(adult))?.termsAccepted === true);
+
 // --- 5. SOS reconhecido ("Estou indo") -- K5
 const sos = await api("/api/v1/sos", {
   method: "POST", token: child.token,

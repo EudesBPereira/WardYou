@@ -525,7 +525,7 @@ export async function acceptTermsAfterSignup(
 }
 
 /** True when the user holds an active child membership in any family. */
-async function isChildAnywhere(userId: string): Promise<boolean> {
+export async function isChildAnywhere(userId: string): Promise<boolean> {
   const m = await prisma.family_members.findFirst({
     where: { UserId: userId, Role: ROLE.child, Status: STATUS.active },
     select: { Id: true },
