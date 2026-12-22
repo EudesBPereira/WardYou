@@ -57,16 +57,24 @@ async function elderUserIds(): Promise<string[]> {
   return [...new Set(rows.map((r) => r.UserId!).filter(Boolean))];
 }
 
-async function hasCheckedInToday(elderUserId: string): Promise<boolean> {
-  const last = await prisma.audit_logs.findFirst({
-    where: {
-      ActorUserId: elderUserId,
-      Action: AUDIT_ACTION.ElderCheckIn,
-      CreatedAt: { gte: localDayStartUtc() },
-    },
-    select: { Id: true },
-  });
-  return !!last;
+/** Quem ja fez check-in hoje, entre estes idosos: UMA consulta para todos. Antes
+ *  era uma por idoso, em serie: com 100 mil idosos a passada nao cabia no minuto. */
+async function checkedInToday(elderUserIds: string[]): Promise<Set<string>> {
+  const done = new Set<string>();
+  const since = localDayStartUtc();
+  // Lotes: o PostgreSQL aceita no maximo 32.767 parametros por consulta.
+  for (let i = 0; i < elderUserIds.length; i += 5_000) {
+    const rows = await prisma.audit_logs.findMany({
+      where: {
+        ActorUserId: { in: elderUserIds.slice(i, i + 5_000) },
+        Action: AUDIT_ACTION.ElderCheckIn,
+        CreatedAt: { gte: since },
+      },
+      select: { ActorUserId: true },
+    });
+    for (const r of rows) done.add(r.ActorUserId);
+  }
+  return done;
 }
 
 async function tickMedications(minutes: LocalMinute[]): Promise<void> {
@@ -91,10 +99,12 @@ async function tickCheckIns(hhmm: string, date: string): Promise<void> {
   const isReminder = !isAlert && isWithinCatchUp(hhmm, REMINDER_HHMM, CHECK_IN_CATCH_UP_MIN);
   if (!isReminder && !isAlert) return;
 
-  for (const elderId of await elderUserIds()) {
-    const key = `${isAlert ? "inactivity-alert" : "checkin-reminder"}:${elderId}:${date}`;
-    if (settledToday.has(key)) continue;
-    if (await hasCheckedInToday(elderId)) continue;
+  const keyOf = (elderId: string) => `${isAlert ? "inactivity-alert" : "checkin-reminder"}:${elderId}:${date}`;
+  const pending = (await elderUserIds()).filter((id) => !settledToday.has(keyOf(id)));
+  const done = await checkedInToday(pending);
+  for (const elderId of pending) {
+    const key = keyOf(elderId);
+    if (done.has(elderId)) continue;
     const mine = await claimOnce(key, elderId, "Elder");
     settledToday.add(key);
     if (!mine) continue;
