@@ -339,6 +339,7 @@ servidor 261/261.
 | PIN ao tocar num aviso com o app aberto | Tocar numa notificação do WardYou (um SOS, por exemplo) pedia a senha de novo sem a pessoa ter saído do app | `9ad72bc` |
 | PIN no meio do SOS | A janela de permissão de localização, aberta pelo próprio SOS, trancava o app: quem estava em perigo via "Desbloquear" em vez do alerta e do botão de ligar | `569f4c2` |
 | Viagem não retomava depois de reiniciar | O push acordava o app mas o serviço de GPS não subia; o companheiro via a posição de antes do reinício | `f790cc5` |
+| Lista de apps da criança parou de chegar | O telefone só reenviava a lista quando ela mudava; depois que o banco do QA foi recriado, o responsável via 5 apps em vez de 46. Agora reenvia ao menos uma vez por dia (Redmi: 46 apps com os nomes certos) | `a383316` |
 
 ## Não testado e limites conhecidos
 

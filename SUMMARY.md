@@ -32,6 +32,8 @@ Defeitos achados e corrigidos:
   (mesma trava sha256). Conferido também sem sobreposição e sem isenção de bateria: o serviço sobe no
   BOOT_COMPLETED (liberação de 20 s que o Android dá a todo app) e as posições voltam a cada 30 s.
 - Texto do SOS para quem tem família só com ele mesmo (4 idiomas).
+- **Lista de apps da criança parou de chegar** (`a383316`): o telefone só reenviava quando a lista mudava;
+  com o banco do QA recriado vazio, o responsável via 5 apps em vez de 46. Reenvio diário + log do resultado.
 
 Redmi (criança) com o APK novo: acessibilidade seguiu ligada, home "Proteção completa", YouTube
 bloqueado pela regra cobriu na hora; regra devolvida a "permitido".
