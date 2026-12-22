@@ -24,6 +24,7 @@ export function connectRealtime(
   getToken: () => string | undefined,
   handlers: RealtimeHandlers,
   onAuthExpired: () => void,
+  onReconnect?: () => void,
 ): Socket {
   disconnectRealtime();
   socket = io(baseUrl, {
@@ -34,6 +35,13 @@ export function connectRealtime(
     reconnectionAttempts: 10,
   });
   for (const [event, fn] of Object.entries(handlers)) socket.on(event, fn);
+  // Eventos emitidos enquanto o socket estava caido se perderam; quem chama
+  // refaz o que importa. A primeira conexao nao conta: as telas acabaram de buscar.
+  let connectedOnce = false;
+  socket.on("connect", () => {
+    if (connectedOnce) onReconnect?.();
+    connectedOnce = true;
+  });
   socket.on("disconnect", (reason) => {
     if (reason === "io server disconnect") onAuthExpired();
   });

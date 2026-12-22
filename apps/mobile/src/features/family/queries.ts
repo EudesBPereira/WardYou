@@ -1,4 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { isRealtimeConnected } from "@/services/realtime/realtimeService";
+import { LIVE_POLL, pollInterval } from "@/services/realtime/livePolling";
 import { useMocks } from "@/lib/env";
 import { apiClient } from "@/services/api/client";
 import type {
@@ -121,7 +123,12 @@ export function useFamilyMap() {
   // ever re-fetched it after the initial mount. Cheap fix until a proper
   // "LocationUpdated" realtime event exists: poll while the screen is mounted
   // (paused in background — refetchIntervalInBackground defaults to false).
-  return useQuery({ queryKey: ["family", "map"], queryFn: fetchFamilyMap, refetchInterval: 20_000 });
+  // That event now exists: with the socket up the poll is only a fallback.
+  return useQuery({
+    queryKey: ["family", "map"],
+    queryFn: fetchFamilyMap,
+    refetchInterval: () => pollInterval(LIVE_POLL.familyMap, isRealtimeConnected()),
+  });
 }
 
 /** Report the device's current position to the backend (presence + map).

@@ -3,6 +3,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMocks } from "@/lib/env";
 import { ApiError, apiClient } from "@/services/api/client";
 import { SOS_ATTEMPT_TIMEOUT_MS, shouldRetrySos, sosRetryDelay } from "./sosRetry";
+import { isRealtimeConnected } from "@/services/realtime/realtimeService";
+import { LIVE_POLL, pollInterval } from "@/services/realtime/livePolling";
 import type { SosEventDto, IncomingSosDto, TriggerSosRequest } from "@/services/api/types";
 
 /** The user's currently active SOS events (for showing an "active" banner). */
@@ -12,8 +14,9 @@ export function useActiveSos() {
     enabled: !useMocks,
     queryFn: () => apiClient.get<SosEventDto[]>("/api/v1/sos/active"),
     // Quem aciona precisa ver "Pedro viu e esta indo" mesmo que o evento
-    // realtime/push se perca (app em segundo plano, socket caido).
-    refetchInterval: 20_000,
+    // realtime/push se perca (app em segundo plano, socket caido). Com o socket
+    // de pe, o SosUpdated ja chega na hora: a consulta vira reserva.
+    refetchInterval: () => pollInterval(LIVE_POLL.sosActive, isRealtimeConnected()),
   });
 }
 
@@ -64,8 +67,8 @@ export function useIncomingSos() {
     enabled: !useMocks,
     queryFn: () => apiClient.get<IncomingSosDto[]>("/api/v1/sos/incoming"),
     // Um alerta de emergência não pode depender de o usuário puxar para
-    // atualizar. O realtime também invalida esta chave.
-    refetchInterval: 30_000,
+    // atualizar. O realtime também invalida esta chave (e o push avisa).
+    refetchInterval: () => pollInterval(LIVE_POLL.sosIncoming, isRealtimeConnected()),
   });
 }
 

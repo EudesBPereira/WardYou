@@ -129,7 +129,10 @@ export function useRealtimeSync() {
     const onAuthExpired = () => {
       void refreshSession();
     };
-    connectRealtime(env.apiBaseUrl, getToken, handlers, onAuthExpired);
+    // Reconexao com o app aberto (rede caiu e voltou): a consulta periodica estava
+    // no ritmo lento, entao busca ja o que pode ter mudado nesse intervalo.
+    const onReconnect = () => invalidate([["sos"], ["family", "map"], ["family"]]);
+    connectRealtime(env.apiBaseUrl, getToken, handlers, onAuthExpired, onReconnect);
 
     // RECONEXAO AO VOLTAR DO SEGUNDO PLANO.
     //
@@ -147,7 +150,7 @@ export function useRealtimeSync() {
     const sub = AppState.addEventListener("change", (estado) => {
       if (estado !== "active") return;
       if (!isRealtimeConnected()) {
-        connectRealtime(env.apiBaseUrl, getToken, handlers, onAuthExpired);
+        connectRealtime(env.apiBaseUrl, getToken, handlers, onAuthExpired, onReconnect);
       }
       qc.invalidateQueries();
     });
