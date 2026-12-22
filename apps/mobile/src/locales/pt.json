@@ -574,9 +574,9 @@
     "sentAckedUnknown": "Alguém da família viu e está indo",
     "callEmergency": "Ligar para a emergência ({{number}})",
     "noFamilyTitle": "Ninguém da família vai receber este alerta",
-    "noFamilyBody": "Você ainda não está em uma família no WardYou. Em perigo, ligue {{emergency}}.",
+    "noFamilyBody": "Ainda não há mais ninguém na sua família no WardYou. Em perigo, ligue {{emergency}}.",
     "onlyTripTitle": "Só quem está no seu trajeto vai receber este alerta",
-    "onlyTripBody": "Você ainda não está em uma família no WardYou. Em perigo, ligue também {{emergency}}.",
+    "onlyTripBody": "Ainda não há mais ninguém na sua família no WardYou. Em perigo, ligue também {{emergency}}.",
     "incomingBodyTrip": "Quem está no trajeto com você pediu ajuda. Confirme que você viu para avisar que está a caminho.",
     "emergencyNotice": "O WardYou avisa sua família. Em emergência, ligue {{emergency}}.",
     "emergency": {

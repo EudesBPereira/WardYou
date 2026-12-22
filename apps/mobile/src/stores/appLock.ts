@@ -59,6 +59,28 @@ export function suppressNextRelock(windowMs: number = SUPPRESS_WINDOW_MS): void 
   suppressUntil = Date.now() + windowMs;
 }
 
+/**
+ * Roda um pedido de permissao do sistema sem re-trancar o app na volta.
+ *
+ * FIXED 2026-12-22 (emulador): a janela de permissao do Android e uma activity
+ * propria; o app vai a "background" enquanto ela esta aberta e, ao responder
+ * (mais de 2 s depois), o bloqueio pedia PIN. Visto no SOS: segurar o botao
+ * pede a localizacao, a pessoa responde e da de cara com "Desbloquear WardYou"
+ * em vez do estado do alerta e dos botoes de ligar para a emergencia. Quem pediu
+ * a janela foi o proprio app, num gesto da pessoa -- nao e "sair do app".
+ *
+ * Depois que o pedido responde, sobra uma janela curta para absorver o
+ * "active" que o RN entrega um pouco depois da promessa.
+ */
+export async function withoutRelock<T>(request: () => Promise<T>): Promise<T> {
+  suppressNextRelock(2 * 60_000);
+  try {
+    return await request();
+  } finally {
+    suppressNextRelock(1_500);
+  }
+}
+
 /** Consumes (clears) the suppression and reports whether it was active. */
 export function consumeRelockSuppression(): boolean {
   const active = Date.now() < suppressUntil;

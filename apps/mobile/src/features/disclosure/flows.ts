@@ -1,3 +1,4 @@
+import { withoutRelock } from "@/stores/appLock";
 import { Platform } from "react-native";
 import * as Location from "expo-location";
 import * as AppBlock from "@modules/app-block";
@@ -132,7 +133,7 @@ export async function requestLocationWithPriming(): Promise<boolean> {
       return false;
     }
     const res = await askSystemThenSettings(
-      () => Location.requestForegroundPermissionsAsync(),
+      () => withoutRelock(() => Location.requestForegroundPermissionsAsync()),
       () => AppBlock.openAppSettings(),
     );
     return res.status === "granted";

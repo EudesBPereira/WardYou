@@ -574,9 +574,9 @@
     "sentAckedUnknown": "Someone in the family saw it and is on the way",
     "callEmergency": "Call emergency services ({{number}})",
     "noFamilyTitle": "Nobody in a family will receive this alert",
-    "noFamilyBody": "You're not in a WardYou family yet. In danger, call your local emergency number.",
+    "noFamilyBody": "Nobody else is in your WardYou family yet. In danger, call your local emergency number.",
     "onlyTripTitle": "Only the people on your trip will receive this alert",
-    "onlyTripBody": "You are not in a WardYou family yet. In danger, also call your local emergency number.",
+    "onlyTripBody": "Nobody else is in your WardYou family yet. In danger, also call your local emergency number.",
     "incomingBodyTrip": "Someone on your trip asked for help. Confirm you saw it to let them know you are on your way.",
     "emergencyNotice": "WardYou alerts your family. In an emergency, call your local emergency number.",
     "emergency": {

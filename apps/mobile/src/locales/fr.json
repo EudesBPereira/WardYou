@@ -574,9 +574,9 @@
     "sentAckedUnknown": "Quelqu'un de la famille l'a vue et arrive",
     "callEmergency": "Appeler les urgences ({{number}})",
     "noFamilyTitle": "Personne de la famille ne recevra cette alerte",
-    "noFamilyBody": "Vous n'êtes pas encore dans une famille WardYou. En danger, appelez votre numéro d'urgence local.",
+    "noFamilyBody": "Il n'y a encore personne d'autre dans votre famille WardYou. En danger, appelez votre numéro d'urgence local.",
     "onlyTripTitle": "Seules les personnes de votre trajet recevront cette alerte",
-    "onlyTripBody": "Vous n'êtes pas encore dans une famille WardYou. En danger, appelez aussi le numéro d'urgence local.",
+    "onlyTripBody": "Il n'y a encore personne d'autre dans votre famille WardYou. En danger, appelez aussi le numéro d'urgence local.",
     "incomingBodyTrip": "Une personne de votre trajet a demandé de l'aide. Confirmez que vous l'avez vu pour la prévenir que vous arrivez.",
     "emergencyNotice": "WardYou prévient votre famille. En cas d'urgence, appelez votre numéro d'urgence local.",
     "emergency": {

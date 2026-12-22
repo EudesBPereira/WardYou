@@ -1,3 +1,4 @@
+import { withoutRelock } from "@/stores/appLock";
 import { Platform } from "react-native";
 import * as AppBlock from "@modules/app-block";
 import { create } from "zustand";
@@ -40,7 +41,7 @@ async function ensureNativePermission(prompt = true): Promise<boolean> {
   // sem resposta (lib/permissionAsk). Se o sistema nao puder mais perguntar, o
   // pedido volta negado na hora, sem efeito colateral.
   if (!prompt) return false;
-  const asked = await Location.requestForegroundPermissionsAsync();
+  const asked = await withoutRelock<{ status: string }>(() => Location.requestForegroundPermissionsAsync());
   useLocationGrantNonce.getState().bump();
   return asked.status === "granted";
 }
@@ -251,7 +252,7 @@ async function requestLocationAlwaysInner(): Promise<LocationAlwaysResult> {
   if (!fgGranted) {
     // Gesto do usuario: se o sistema nao mostrar o dialogo, os Ajustes do app.
     const res = await askSystemThenSettings(
-      () => Location.requestForegroundPermissionsAsync(),
+      () => withoutRelock<{ status: string }>(() => Location.requestForegroundPermissionsAsync()),
       () => AppBlock.openAppSettings(),
     );
     fgGranted = res.status === "granted";
@@ -266,7 +267,7 @@ async function requestLocationAlwaysInner(): Promise<LocationAlwaysResult> {
   }
   let bgGranted = false;
   if (bg.canAskAgain) {
-    bgGranted = (await Location.requestBackgroundPermissionsAsync()).status === "granted";
+    bgGranted = (await withoutRelock<{ status: string }>(() => Location.requestBackgroundPermissionsAsync())).status === "granted";
   } else {
     // Negativa permanente: o sistema nao mostra mais o pedido, so os Ajustes do
     // app resolvem. Depois da divulgacao aceita, leva a pessoa para la.

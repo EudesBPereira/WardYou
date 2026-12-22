@@ -1,3 +1,4 @@
+import { withoutRelock } from "@/stores/appLock";
 import { Platform } from "react-native";
 import { create } from "zustand";
 
@@ -37,7 +38,7 @@ export async function registerForPush({ prompt = true }: { prompt?: boolean } = 
     const { status: existing } = await Notifications.getPermissionsAsync();
     let status = existing;
     if (status !== "granted" && prompt) {
-      status = (await Notifications.requestPermissionsAsync()).status;
+      status = (await withoutRelock<{ status: string }>(() => Notifications.requestPermissionsAsync())).status;
     }
     if (status !== "granted") return null;
 
