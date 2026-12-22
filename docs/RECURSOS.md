@@ -41,10 +41,10 @@ servidor 261/261.
 | Privacidade e LGPD | 8 | 0 | 5 | 3 | 0 |
 | Notificações, ajustes e idiomas | 8 | 2 | 6 | 0 | 0 |
 | Sem internet | 7 | 3 | 4 | 0 | 0 |
-| Uso fora do Brasil | 6 | 1 | 1 | 4 | 0 |
+| Uso fora do Brasil | 6 | 1 | 2 | 3 | 0 |
 | Diagnóstico de proteção | 6 | 3 | 3 | 0 | 0 |
 | Servidor e operação | 6 | 0 | 0 | 6 | 0 |
-| **Total** | **161** | **77** | **64** | **18** | **2** |
+| **Total** | **161** | **77** | **65** | **17** | **2** |
 
 ## Conta e acesso
 
@@ -278,7 +278,7 @@ servidor 261/261.
 
 | Recurso | O que faz | Marca | Evidência |
 | --- | --- | --- | --- |
-| Fuso de cada pessoa | Limite diário, tempo extra, tarefas, remédios, check-in e horários dos avisos no fuso de quem a regra trata | Teste automático | Testes Lisboa x São Paulo, horário de verão europeu e Índia; o Redmi gravou `America/Sao_Paulo` no servidor |
+| Fuso de cada pessoa | Limite diário, tempo extra, tarefas, remédios, check-in e horários dos avisos no fuso de quem a regra trata | Emulador | Idoso no emulador em Lisboa: remédio das 04:41 (01:41 em São Paulo) avisou às 04:41:49, em inglês; "Tomei" apareceu para a cuidadora. Testes Lisboa x São Paulo, horário de verão europeu e Índia; o Redmi gravou `America/Sao_Paulo` |
 | Número de emergência por país | Ver SOS | Aparelho real | Redmi e emulador |
 | Datas no formato do país | Idioma do app + região do aparelho (en-GB, pt-PT, es-MX) | Teste automático | Testes unitários |
 | Mapa no país do aparelho | Sem nenhuma posição, o mapa abre numa cidade do país em vez de São Paulo | Teste automático | Testes unitários |
