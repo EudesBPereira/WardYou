@@ -15,6 +15,21 @@
 > **Todo o código acionável foi entregue** — o que resta é validação em aparelho (usuário) + ações externas
 > (Google OAuth público, LGPD, pagamentos, Play Store) — ver seções abaixo.
 
+## 🆕 2026-12-23 — painel do responsável mentia com o app da criança fechado
+
+- **Visto no Redmi:** o sistema mata o WardYou por falta de memória a cada ~6 h. Às 03:04 o MIUI
+  **recusou religar** o serviço de acessibilidade (`AutoStartManagerService: Reject RestartService`):
+  o início automático (`MIUIOP(10008)`) e a sobreposição tinham voltado a `ignore`. Eles tinham sido
+  concedidos por `adb appops set`, que o MIUI não guarda na Central de Segurança. **Concessão por adb
+  no Xiaomi não é durável**; o usuário real concede pela tela, aberta por `openAutostartSettings`.
+- O app agiu certo: 5 min depois, o relato que vai junto com a localização disse `granted_not_running`
+  e o servidor registrou a queda (e avisa o responsável).
+- **Defeito (`b61cf8b`):** esse relato não atualizava `child_device_statuses`, a ficha que o painel do
+  responsável lê. Com o app fechado, o responsável via a criança "desconectada desde ontem" e a
+  acessibilidade LIGADA. Agora a ficha segue o relato (`deviceStatusPatch`, com teste). Conferido no
+  QA: `isConnected: true, hasAccessibility: false`. API 263/263, e2e kids 91/91.
+- A acessibilidade do Redmi está **parada** ("Crashed services"); só o fundador religa.
+
 ## 🆕 2026-12-22 (2ª parte) — itens "só automático" exercitados no emulador; 5 defeitos
 
 Seis recursos que só tinham teste automático foram feitos pela tela (emulador Android 14, en-GB):

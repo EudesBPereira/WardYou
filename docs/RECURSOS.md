@@ -307,7 +307,7 @@ servidor 261/261.
 | Corridas e duplicidade | Pedidos simultâneos não criam crédito em dobro | Teste automático | Bateria de crianças |
 | Limpeza das contas de teste | Script apaga contas de teste e tudo ligado a elas | Teste automático | 367 contas removidas hoje |
 
-## Defeitos achados e corrigidos em 2026-12-21 e 2026-12-22
+## Defeitos achados e corrigidos de 2026-12-21 a 2026-12-23
 
 | Defeito | Efeito para o usuário | Commit |
 | --- | --- | --- |
@@ -340,6 +340,7 @@ servidor 261/261.
 | PIN no meio do SOS | A janela de permissão de localização, aberta pelo próprio SOS, trancava o app: quem estava em perigo via "Desbloquear" em vez do alerta e do botão de ligar | `569f4c2` |
 | Viagem não retomava depois de reiniciar | O push acordava o app mas o serviço de GPS não subia; o companheiro via a posição de antes do reinício | `f790cc5` |
 | Lista de apps da criança parou de chegar | O telefone só reenviava a lista quando ela mudava; depois que o banco do QA foi recriado, o responsável via 5 apps em vez de 46. Agora reenvia ao menos uma vez por dia (Redmi: 46 apps com os nomes certos) | `a383316` |
+| Painel do responsável mentia com o app da criança fechado | Mostrava a criança "desconectada desde ontem" e a acessibilidade LIGADA, enquanto o mapa a via online e a proteção estava parada (Redmi, 23/12: o MIUI matou o serviço e recusou religar). Agora a ficha segue o relato que chega com a localização; conferido no QA | `b61cf8b` |
 
 ## Não testado e limites conhecidos
 
