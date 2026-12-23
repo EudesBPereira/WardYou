@@ -26,6 +26,7 @@ import {
 import { DEVICE_IN_USE_DAYS, hasReportedBefore, pickStaleRules } from "../lib/installedApps.js";
 import {
   detectProtectionDrops,
+  deviceStatusPatch,
   isQuietHour,
   isSilentNow,
   mergeProtection,
@@ -700,6 +701,12 @@ export async function reportProtectionStatus(
     const prev = lastProtection.get(key) ?? (await loadStoredProtection(userId, deviceId));
     const merged = mergeProtection(prev, report);
     lastProtection.set(key, merged);
+    // A ficha que o painel do responsavel le. `updateMany` so toca quem ja tem
+    // ficha (criancas, criada no primeiro heartbeat): adulto nao ganha linha.
+    await prisma.child_device_statuses.updateMany({
+      where: { ChildUserId: userId },
+      data: deviceStatusPatch(merged, new Date()),
+    });
     if (sameProtection(prev, merged)) return { changed: false, drops: [] };
 
     // So criancas tem quem avisar; para o resto nao vale gravar auditoria a cada mudanca.

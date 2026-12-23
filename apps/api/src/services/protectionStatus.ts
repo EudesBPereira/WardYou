@@ -46,6 +46,30 @@ export function detectProtectionDrops(prev: ProtectionStatus | null, merged: Pro
   return drops;
 }
 
+/**
+ * O que o relato de protecao que chega junto com a LOCALIZACAO grava na ficha
+ * do aparelho da crianca (`child_device_statuses`), a mesma que o painel do
+ * responsavel le para "conectado" e "acessibilidade ligada".
+ *
+ * Antes so o heartbeat (app ABERTO) atualizava a ficha. Com o app fechado, a
+ * localizacao seguia chegando, mas o painel mostrava a crianca "desconectada
+ * desde ontem" e a acessibilidade LIGADA enquanto ela estava parada (visto no
+ * Redmi em 2026-12-23: o MIUI matou o servico e recusou religar).
+ *
+ * `unknown` nao toca em HasAccessibility: nao medido nao e desligado.
+ */
+export function deviceStatusPatch(p: ProtectionStatus, now: Date): {
+  LastSeenAt: Date;
+  HasUsageAccess: boolean;
+  HasAccessibility?: boolean;
+} {
+  return {
+    LastSeenAt: now,
+    HasUsageAccess: p.usageAccess,
+    ...(p.a11y === "unknown" ? {} : { HasAccessibility: p.a11y === "running" }),
+  };
+}
+
 export function sameProtection(a: ProtectionStatus | null, b: ProtectionStatus): boolean {
   return !!a && a.a11y === b.a11y && a.deviceAdmin === b.deviceAdmin && a.usageAccess === b.usageAccess;
 }

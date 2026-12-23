@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   detectProtectionDrops,
+  deviceStatusPatch,
   isQuietHour,
   isSilentNow,
   mergeProtection,
@@ -76,4 +77,21 @@ test("silencio: janela de 6 h a 7 dias; abandonada nao alerta", () => {
 test("madrugada (22:00-07:00) nao manda aviso de silencio", () => {
   for (const h of ["22:00", "23:59", "00:00", "03:30", "06:59"]) assert.equal(isQuietHour(h), true, h);
   for (const h of ["07:00", "12:00", "21:59"]) assert.equal(isQuietHour(h), false, h);
+});
+
+test("ficha do aparelho: servico parado grava acessibilidade DESLIGADA e renova o visto", () => {
+  const now = new Date("2026-12-23T06:09:34Z");
+  assert.deepEqual(deviceStatusPatch({ ...on, a11y: "granted_not_running" }, now), {
+    LastSeenAt: now,
+    HasUsageAccess: true,
+    HasAccessibility: false,
+  });
+  assert.equal(deviceStatusPatch({ ...on, a11y: "not_granted" }, now).HasAccessibility, false);
+  assert.equal(deviceStatusPatch(on, now).HasAccessibility, true);
+});
+
+test("ficha do aparelho: a11y 'unknown' nao mexe em HasAccessibility", () => {
+  const patch = deviceStatusPatch({ ...on, a11y: "unknown", usageAccess: false }, new Date(0));
+  assert.equal("HasAccessibility" in patch, false);
+  assert.equal(patch.HasUsageAccess, false);
 });
