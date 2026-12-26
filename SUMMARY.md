@@ -15,6 +15,26 @@
 > **Todo o código acionável foi entregue** — o que resta é validação em aparelho (usuário) + ações externas
 > (Google OAuth público, LGPD, pagamentos, Play Store) — ver seções abaixo.
 
+## 🆕 2026-12-26 — padrão global (nenhuma tela, texto ou regra supõe o Brasil)
+
+O fundador viu números brasileiros na tela de SOS: "o aplicativo será global (…) não vamos colocar
+números". Um agente fez a auditoria (22 itens). O padrão está em [docs/PADRAO-GLOBAL.md](docs/PADRAO-GLOBAL.md).
+
+- **SOS sem números de telefone** em nenhuma tela, nem os do país do aparelho.
+- **Fuso e idioma sem push**: antes só iam junto com o token de notificação; quem recusava avisos tinha o
+  "hoje" calculado em São Paulo. Agora há `PUT /devices/locale`, e o padrão do servidor é UTC e inglês.
+- **Erros**: login, cadastro e tarefas mostravam a mensagem interna em português. Agora `code` → `errors.*`.
+  Junto apareceu um defeito: o cadastro aceitava senha de 6 letras e o servidor exige 8.
+- **Servidor em 4 idiomas**: e-mail de senha, página de senha e página do convite.
+- **Região do telefone**: 12 h/24 h, pés/metros, início da semana, ordem do endereço, mapa.
+- **Android**: o padrão nativo passou a ser inglês (`values/`); português foi para `values-pt/`.
+- **Guarda das Configurações em qualquer idioma**: `AppBlockSystemLabels.kt` lê do próprio telefone como ele
+  escreve "Forçar parada" etc. Dois furos em português saíram daí: o Android 12 escreve "Forçar
+  fechamento", e o desinstalador `com.miui.global.packageinstaller` não era vigiado.
+- **Horário de verão**: "ontem" era "24 horas a menos"; agora é pelo calendário.
+- **Site**: en/es/fr sem LGPD/ANPD como lei do leitor e sem 190/192.
+- **Aberto**: textos legais, idade de consentimento por país, fala da sirene, novos idiomas (ver o fim do padrão).
+
 ## 🆕 2026-12-26 — antifurto sem alarme falso no sofá; aviso fixo da criança diz a verdade
 
 - **Antifurto (`5fa0c18`)**: o fundador largou o telefone no sofá e a sirene tocou. A regra antiga (3

@@ -28,7 +28,7 @@ servidor 261/261.
 | Família | 10 | 2 | 8 | 0 | 0 |
 | Mapa e localização | 6 | 3 | 3 | 0 | 0 |
 | Zonas de segurança | 5 | 1 | 4 | 0 | 0 |
-| SOS | 8 | 5 | 3 | 0 | 0 |
+| SOS | 8 | 4 | 4 | 0 | 0 |
 | Antifurto (Modo Guarda) | 10 | 4 | 5 | 0 | 1 |
 | Sinal Alto | 5 | 2 | 3 | 0 | 0 |
 | Criança: configuração do aparelho | 8 | 4 | 4 | 0 | 0 |
@@ -41,10 +41,10 @@ servidor 261/261.
 | Privacidade e LGPD | 8 | 0 | 6 | 2 | 0 |
 | Notificações, ajustes e idiomas | 8 | 2 | 6 | 0 | 0 |
 | Sem internet | 7 | 3 | 4 | 0 | 0 |
-| Uso fora do Brasil | 6 | 2 | 3 | 1 | 0 |
+| Uso fora do Brasil | 10 | 1 | 3 | 6 | 0 |
 | Diagnóstico de proteção | 6 | 3 | 3 | 0 | 0 |
 | Servidor e operação | 6 | 0 | 0 | 6 | 0 |
-| **Total** | **161** | **78** | **71** | **10** | **2** |
+| **Total** | **165** | **76** | **72** | **15** | **2** |
 
 ## Conta e acesso
 
@@ -104,8 +104,8 @@ servidor 261/261.
 | SOS sem GPS | Envia sem posição e completa quando a posição chega | Emulador | Posição anexada cerca de 50 s depois |
 | "Estou indo" | Quem recebe avisa que viu; quem pediu recebe push | Aparelho real | Push "Alguém viu seu SOS" |
 | Encerrar alerta | Quem pediu encerra; a família encerra um alerta já atendido, com confirmação | Aparelho real | Criança encerrou; cuidador encerrou o do idoso |
-| Números de emergência | Os do país do aparelho: 190, 192 e 193 no Brasil, 112 na Europa, 911 nos EUA e boa parte da América Latina; 112 onde não se sabe | Aparelho real | Redmi (Brasil): 190/192/193; emulador como Portugal: 112. Visíveis também sem internet |
-| SOS sem internet | Avisa que está sem conexão e envia sozinho quando a rede volta (insiste por 30 min); os números de emergência continuam na tela | Aparelho real | Xiaomi (Android 14), ~1,5 min em modo avião: o alerta chegou 9 s depois da rede voltar, com posição, e a tela passou a "Enviado para 1 pessoa". No emulador, 12 s |
+| Orientação de emergência | O app avisa a família e orienta a procurar o serviço de emergência local, sem mostrar números (decisão de 26/12: o app é global) | Emulador | Texto em 4 idiomas; falta ver no APK novo |
+| SOS sem internet | Avisa que está sem conexão e envia sozinho quando a rede volta (insiste por 30 min) | Aparelho real | Xiaomi (Android 14), ~1,5 min em modo avião: o alerta chegou 9 s depois da rede voltar, com posição, e a tela passou a "Enviado para 1 pessoa". No emulador, 12 s |
 | SOS do companheiro de viagem | Quem não é da família, mas está no trajeto, recebe e atende | Emulador | Push, cartão e "Estou indo" |
 | Card do SOS recebido | Endereço, tempo e ações na home de quem recebe | Emulador | Visto pelo cuidador |
 
@@ -279,11 +279,15 @@ servidor 261/261.
 | Recurso | O que faz | Marca | Evidência |
 | --- | --- | --- | --- |
 | Fuso de cada pessoa | Limite diário, tempo extra, tarefas, remédios, check-in e horários dos avisos no fuso de quem a regra trata | Emulador | Idoso no emulador em Lisboa: remédio das 04:41 (01:41 em São Paulo) avisou às 04:41:49, em inglês; "Tomei" apareceu para a cuidadora. Testes Lisboa x São Paulo, horário de verão europeu e Índia; o Redmi gravou `America/Sao_Paulo` |
-| Número de emergência por país | Ver SOS | Aparelho real | Redmi e emulador |
 | Datas no formato do país | Idioma do app + região do aparelho (en-GB, pt-PT, es-MX) | Emulador | Em en-GB a viagem mostra "Ends 22/12, 06:32" (dia/mês, 24 h) |
 | Mapa no país do aparelho | Sem nenhuma posição, o mapa abre numa cidade do país em vez de São Paulo | Emulador | Em en-GB, viagem sem ninguém com posição: o mapa abriu em Londres. Na home o mapa só aparece com alguém posicionado |
 | Avisos no idioma do aparelho | Os 51 tipos de push do servidor saem em português, inglês, espanhol ou francês conforme o idioma do app de quem recebe | Aparelho real | 26/12: Redmi em português recebeu "Pedido recusado"; Android 14 em inglês recebeu "Request for more time" com o app fechado, em cerca de 1 s. Emulador em inglês e no fuso de Lisboa: o servidor gravou `en\|Europe/Lisbon` e o push chegou como "Release code used". Catálogo testado nos 4 idiomas |
 | Notificação fixa da viagem | O texto de reserva segue o idioma do app | Teste automático | Typecheck e testes; o texto normal já era traduzido |
+| Hora, distância e semana da região | 24 h ou AM/PM, metros ou pés, semana começando no domingo ou na segunda, conforme o telefone | Teste automático | `regional.test.ts`; falta ver na tela |
+| Fuso e idioma sem aceitar notificações | Quem recusa avisos também tem limites, tarefas e remédios no próprio fuso | Teste automático | Bateria de crianças |
+| Erros no idioma do app | Login, cadastro e tarefas mostram o erro traduzido, nunca o texto interno do servidor | Teste automático | `errorText.test.ts`; falta ver na tela |
+| E-mail, página de senha e convite em 4 idiomas | Seguem o idioma do app ou do navegador | Teste automático | `requestLanguage.test.ts` |
+| Guarda dos Ajustes em qualquer idioma | Lê do próprio telefone como ele escreve "Forçar parada", "Desinstalar" etc. | Teste automático | Alemão e japonês nos testes; falta ver na tela |
 
 ## Diagnóstico de proteção
 
