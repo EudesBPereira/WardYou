@@ -88,7 +88,7 @@
         "Quem recebe confirma que viu, e quem pediu ajuda fica sabendo que alguém está a caminho.",
         "Quando estiver em segurança, você mesmo encerra o alerta."
       ],
-      "note": "O SOS precisa de conexão com a internet para chegar à família. Ele não substitui os serviços de emergência — em perigo imediato, ligue 190 ou 192."
+      "note": "O SOS precisa de conexão com a internet para chegar à família. Ele não substitui os serviços de emergência — em perigo imediato, ligue para o serviço de emergência local."
     },
     {
       "id": "trajetos",
@@ -494,7 +494,7 @@
     "asideSupport": "Problema com o app? Diga qual é o seu celular, a versão do Android e o que aconteceu.",
     "asidePrivacy": "Pedidos sobre seus dados (acesso, correção, exclusão) — escolha o assunto “Privacidade e LGPD”.",
     "asideDelete": "Quer excluir a sua conta? Use a página [Excluir conta](page:deleteAccount).",
-    "asideEmergency": "O WardYou não atende emergências. Em perigo, ligue 190 (Polícia) ou 192 (SAMU)."
+    "asideEmergency": "O WardYou não atende emergências. Em perigo, ligue para o serviço de emergência local."
   },
   "deleteAccount": {
     "title": "Excluir conta e dados — WardYou",

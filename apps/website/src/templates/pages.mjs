@@ -284,7 +284,7 @@ export function security(ctx) {
           <li><a href="${h(ctx.url("privacy"))}">${h(t.footer.privacy)}</a></li>
           <li><a href="${h(ctx.url("terms"))}">${h(t.footer.terms)}</a></li>
           <li><a href="${h(ctx.url("deleteAccount"))}">${h(t.footer.deleteAccount)}</a></li>
-          <li><a href="https://www.gov.br/anpd" rel="noopener noreferrer">ANPD</a></li>
+          ${ctx.lang === "pt" ? `<li><a href="https://www.gov.br/anpd" rel="noopener noreferrer">ANPD</a></li>` : ""}
         </ul>
       </div>
     </section>`;

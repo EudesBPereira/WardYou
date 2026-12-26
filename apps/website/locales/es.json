@@ -88,7 +88,7 @@
         "Quien la recibe confirma que la vio, y quien pidió ayuda sabe que alguien va en camino.",
         "Cuando estés a salvo, tú mismo cierras la alerta."
       ],
-      "note": "El SOS necesita conexión a internet para llegar a la familia. No sustituye a los servicios de emergencia — ante un peligro inmediato, llama al número de emergencias local (190 o 192 en Brasil)."
+      "note": "El SOS necesita conexión a internet para llegar a la familia. No sustituye a los servicios de emergencia — ante un peligro inmediato, llama al número de emergencias local."
     },
     {
       "id": "trajetos",
@@ -424,7 +424,7 @@
   },
   "security": {
     "title": "Seguridad y privacidad — WardYou",
-    "description": "Cómo protege WardYou los datos de tu familia: consentimiento para la ubicación, nada oculto al niño, contraseñas protegidas, tus derechos según la LGPD de Brasil y una web sin rastreo.",
+    "description": "Cómo protege WardYou los datos de tu familia: consentimiento para la ubicación, nada oculto al niño, contraseñas protegidas, tus derechos sobre tus datos y una web sin rastreo.",
     "eyebrow": "Seguridad y privacidad",
     "heading": "Proteger a la familia empieza por proteger sus datos",
     "lead": "Una app de seguridad familiar maneja lo más sensible que hay: dónde están las personas y qué hacen los niños. Así es como lo tratamos.",
@@ -442,8 +442,8 @@
         "body": "Toda la comunicación con nuestros servidores está cifrada (HTTPS). Las contraseñas nunca se guardan en texto plano — solo guardamos un hash robusto (PBKDF2-SHA512). Los registros de acciones sensibles enmascaran coordenadas y secretos."
       },
       {
-        "title": "Tus derechos según la LGPD",
-        "body": "En Ajustes → Privacidad y datos puedes exportar una copia de tus datos, revocar consentimientos, ver la actividad reciente de tu cuenta y solicitar la eliminación. También puedes reclamar ante la Autoridad Nacional de Protección de Datos de Brasil (ANPD)."
+        "title": "Tus derechos sobre tus datos",
+        "body": "En Ajustes → Privacidad y datos puedes exportar una copia de tus datos, revocar consentimientos, ver la actividad reciente de tu cuenta y solicitar la eliminación. También puedes reclamar ante la autoridad de protección de datos de tu país."
       },
       {
         "title": "Dónde están los datos",
@@ -462,7 +462,7 @@
   },
   "contact": {
     "title": "Contacto y soporte — WardYou",
-    "description": "Habla con WardYou: dudas, soporte, privacidad y LGPD, prensa y colaboraciones.",
+    "description": "Habla con WardYou: dudas, soporte, privacidad y datos personales, prensa y colaboraciones.",
     "eyebrow": "Contacto",
     "heading": "Habla con nosotros",
     "lead": "Una duda, un problema con la app, una petición sobre tus datos o una propuesta de colaboración — escríbenos y te responderemos por correo.",
@@ -474,7 +474,7 @@
       "topics": {
         "question": "Duda",
         "support": "Soporte",
-        "privacy": "Privacidad y LGPD",
+        "privacy": "Privacidad y datos personales",
         "press": "Prensa",
         "partnership": "Colaboraciones"
       },
@@ -492,9 +492,9 @@
     },
     "asideTitle": "Otras vías",
     "asideSupport": "¿Problema con la app? Dinos el modelo de tu móvil, la versión de Android y qué ocurrió.",
-    "asidePrivacy": "Peticiones sobre tus datos (acceso, corrección, eliminación) — elige el asunto “Privacidad y LGPD”.",
+    "asidePrivacy": "Peticiones sobre tus datos (acceso, corrección, eliminación) — elige el asunto “Privacidad y datos personales”.",
     "asideDelete": "¿Quieres eliminar tu cuenta? Usa la página [Eliminar cuenta](page:deleteAccount).",
-    "asideEmergency": "WardYou no atiende emergencias. Ante un peligro, llama al número de emergencias local (190 policía o 192 ambulancia en Brasil)."
+    "asideEmergency": "WardYou no atiende emergencias. Ante un peligro, llama al número de emergencias local."
   },
   "deleteAccount": {
     "title": "Eliminar cuenta y datos — WardYou",
