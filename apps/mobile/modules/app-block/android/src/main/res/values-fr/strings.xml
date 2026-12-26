@@ -4,6 +4,8 @@
   <string name="app_block_shield_channel">Protection active</string>
   <string name="app_block_shield_title">Protection WardYou active</string>
   <string name="app_block_shield_body">Cet appareil est protégé par ta famille.</string>
+  <string name="app_block_shield_down_title">Protection WardYou arrêtée</string>
+  <string name="app_block_shield_down_body">Le blocage des apps et des sites ne fonctionne pas. Touche pour le réactiver.</string>
   <string name="app_block_overlay_title">Appli bloquée</string>
   <string name="app_block_overlay_body">%1$s n\'est pas autorisée pour le moment. Tu peux demander à tes responsables.</string>
   <string name="app_block_time_title">Temps écoulé pour aujourd\'hui</string>

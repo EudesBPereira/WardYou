@@ -1004,92 +1004,7 @@ class AppBlockModule : Module() {
       android.util.Log.i(A11Y_LOG, "status=unknown motivo=sem-context")
       return A11Y_UNKNOWN
     }
-    val liveInstance = AppBlockAccessibilityService.instance != null
-    val granted = isServiceGranted(context)
-    val bound = isServiceBound(context)
-    val status = if (!granted) {
-      // The one case where a live instance overrules the settings list: we are
-      // demonstrably running, so the read must be the stale/unreadable side.
-      if (liveInstance) A11Y_RUNNING else A11Y_NOT_GRANTED
-    } else {
-      when (bound) {
-        true -> A11Y_RUNNING
-        false -> if (liveInstance) A11Y_RUNNING else A11Y_GRANTED_NOT_RUNNING
-        // System list unreadable: a null `instance` proves nothing here.
-        null -> if (liveInstance) A11Y_RUNNING else A11Y_UNKNOWN
-      }
-    }
-    // Os tres sinais crus, no instante da medicao, no logcat.
-    //
-    // Existe por causa de 2026-09-12: o painel mostrou "granted_not_running"
-    // enquanto o shell dizia que a lista de servicos estava VAZIA. Levou uma
-    // rodada inteira de leitura de codigo para mostrar que aquele estado era
-    // inalcancavel com a lista vazia -- ou seja, que o problema era a tela
-    // exibindo uma medicao velha, nao o nativo medindo errado. Com esta linha,
-    // a mesma pergunta se responde comparando dois timestamps no logcat.
-    //
-    // `Log` nativo de proposito: e a medicao do nativo que esta sendo posta em
-    // duvida, entao ela precisa aparecer sem depender da camada JS que a
-    // consome -- que foi exatamente a camada que mentiu.
-    android.util.Log.i(
-      A11Y_LOG,
-      "status=$status granted=$granted bound=$bound instance=$liveInstance",
-    )
-    return status
-  }
-
-  /** Did the USER grant the service in Android's accessibility settings?
-   *  Stays true after the service process crashes — see isServiceBound(). */
-  private fun isServiceGranted(context: Context): Boolean {
-    val expected = android.content.ComponentName(context, AppBlockAccessibilityService::class.java)
-    val enabledServices = Settings.Secure.getString(
-      context.contentResolver,
-      Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
-    ) ?: return false
-    val splitter = TextUtils.SimpleStringSplitter(':')
-    splitter.setString(enabledServices)
-    while (splitter.hasNext()) {
-      val entry = splitter.next().trim()
-      if (entry.isEmpty()) continue
-      // Compare as components, not as raw strings: OEM builds have been seen
-      // storing the short form ("pkg/.Class") and stray whitespace, either of
-      // which defeats a plain equals() and would read as "user turned it off".
-      val component = android.content.ComponentName.unflattenFromString(entry) ?: continue
-      if (component.packageName.equals(expected.packageName, ignoreCase = true) &&
-        component.className.equals(expected.className, ignoreCase = true)
-      ) {
-        return true
-      }
-    }
-    return false
-  }
-
-  /** Is the service actually BOUND and running, per the system? `null` when
-   *  the system list could not be read — which is not the same as `false`. */
-  private fun isServiceBound(context: Context): Boolean? {
-    return try {
-      val manager = context.getSystemService(Context.ACCESSIBILITY_SERVICE)
-        as? android.view.accessibility.AccessibilityManager ?: return null
-      val running = manager.getEnabledAccessibilityServiceList(
-        android.accessibilityservice.AccessibilityServiceInfo.FEEDBACK_ALL_MASK,
-      ) ?: return null
-      val expected = android.content.ComponentName(context, AppBlockAccessibilityService::class.java)
-      running.any { info ->
-        val serviceInfo = info.resolveInfo?.serviceInfo
-        if (serviceInfo != null &&
-          serviceInfo.packageName == expected.packageName &&
-          serviceInfo.name == expected.className
-        ) {
-          return@any true
-        }
-        val component = info.id?.let { android.content.ComponentName.unflattenFromString(it) }
-        component != null &&
-          component.packageName.equals(expected.packageName, ignoreCase = true) &&
-          component.className.equals(expected.className, ignoreCase = true)
-      }
-    } catch (e: Exception) {
-      null
-    }
+    return accessibilityStatus(context)
   }
 
   /**
@@ -1116,6 +1031,97 @@ class AppBlockModule : Module() {
     const val A11Y_GRANTED_NOT_RUNNING = "granted_not_running"
     const val A11Y_NOT_GRANTED = "not_granted"
     const val A11Y_UNKNOWN = "unknown"
+
+    /** Same measurement, callable without a JS runtime: the shield's fixed
+     *  notification asks it too (it used to claim "active" with a dead service). */
+    fun accessibilityStatus(context: Context): String {
+      val liveInstance = AppBlockAccessibilityService.instance != null
+      val granted = isServiceGranted(context)
+      val bound = isServiceBound(context)
+      val status = if (!granted) {
+        // The one case where a live instance overrules the settings list: we are
+        // demonstrably running, so the read must be the stale/unreadable side.
+        if (liveInstance) A11Y_RUNNING else A11Y_NOT_GRANTED
+      } else {
+        when (bound) {
+          true -> A11Y_RUNNING
+          false -> if (liveInstance) A11Y_RUNNING else A11Y_GRANTED_NOT_RUNNING
+          // System list unreadable: a null `instance` proves nothing here.
+          null -> if (liveInstance) A11Y_RUNNING else A11Y_UNKNOWN
+        }
+      }
+      // Os tres sinais crus, no instante da medicao, no logcat.
+      //
+      // Existe por causa de 2026-09-12: o painel mostrou "granted_not_running"
+      // enquanto o shell dizia que a lista de servicos estava VAZIA. Levou uma
+      // rodada inteira de leitura de codigo para mostrar que aquele estado era
+      // inalcancavel com a lista vazia -- ou seja, que o problema era a tela
+      // exibindo uma medicao velha, nao o nativo medindo errado. Com esta linha,
+      // a mesma pergunta se responde comparando dois timestamps no logcat.
+      //
+      // `Log` nativo de proposito: e a medicao do nativo que esta sendo posta em
+      // duvida, entao ela precisa aparecer sem depender da camada JS que a
+      // consome -- que foi exatamente a camada que mentiu.
+      android.util.Log.i(
+        A11Y_LOG,
+        "status=$status granted=$granted bound=$bound instance=$liveInstance",
+      )
+      return status
+    }
+
+    /** Did the USER grant the service in Android's accessibility settings?
+     *  Stays true after the service process crashes — see isServiceBound(). */
+    private fun isServiceGranted(context: Context): Boolean {
+      val expected = android.content.ComponentName(context, AppBlockAccessibilityService::class.java)
+      val enabledServices = Settings.Secure.getString(
+        context.contentResolver,
+        Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
+      ) ?: return false
+      val splitter = TextUtils.SimpleStringSplitter(':')
+      splitter.setString(enabledServices)
+      while (splitter.hasNext()) {
+        val entry = splitter.next().trim()
+        if (entry.isEmpty()) continue
+        // Compare as components, not as raw strings: OEM builds have been seen
+        // storing the short form ("pkg/.Class") and stray whitespace, either of
+        // which defeats a plain equals() and would read as "user turned it off".
+        val component = android.content.ComponentName.unflattenFromString(entry) ?: continue
+        if (component.packageName.equals(expected.packageName, ignoreCase = true) &&
+          component.className.equals(expected.className, ignoreCase = true)
+        ) {
+          return true
+        }
+      }
+      return false
+    }
+
+    /** Is the service actually BOUND and running, per the system? `null` when
+     *  the system list could not be read — which is not the same as `false`. */
+    private fun isServiceBound(context: Context): Boolean? {
+      return try {
+        val manager = context.getSystemService(Context.ACCESSIBILITY_SERVICE)
+          as? android.view.accessibility.AccessibilityManager ?: return null
+        val running = manager.getEnabledAccessibilityServiceList(
+          android.accessibilityservice.AccessibilityServiceInfo.FEEDBACK_ALL_MASK,
+        ) ?: return null
+        val expected = android.content.ComponentName(context, AppBlockAccessibilityService::class.java)
+        running.any { info ->
+          val serviceInfo = info.resolveInfo?.serviceInfo
+          if (serviceInfo != null &&
+            serviceInfo.packageName == expected.packageName &&
+            serviceInfo.name == expected.className
+          ) {
+            return@any true
+          }
+          val component = info.id?.let { android.content.ComponentName.unflattenFromString(it) }
+          component != null &&
+            component.packageName.equals(expected.packageName, ignoreCase = true) &&
+            component.className.equals(expected.className, ignoreCase = true)
+        }
+      } catch (e: Exception) {
+        null
+      }
+    }
   }
 
   /**

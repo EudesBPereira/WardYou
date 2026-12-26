@@ -9,6 +9,8 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.IBinder
+import android.os.Process
+import android.os.SystemClock
 import android.util.Log
 
 /**
@@ -43,6 +45,9 @@ class AppBlockShieldService : Service() {
     /** Self-heartbeat: while this process is alive it re-arms the watchdog on
      *  its own, so protection doesn't depend on alarms surviving an OEM. */
     private const val HEARTBEAT_MS = 5 * 60 * 1000L
+    /** After a (re)start the system takes a moment to bind the accessibility
+     *  service; only past this is "not running" a fact and not a race. */
+    private const val A11Y_BIND_GRACE_MS = 60 * 1000L
 
     fun start(context: Context, enabled: Boolean = true) {
       val intent = Intent(context, AppBlockShieldService::class.java)
@@ -73,8 +78,37 @@ class AppBlockShieldService : Service() {
       // Alive-process self-check: re-arm the alarm and keep going. Costs one
       // trivial call every 5 min and needs no OEM permission to work.
       if (enforcementEnabled) AppBlockWatchdog.schedule(applicationContext)
+      refreshNotification()
       heartbeatHandler.postDelayed(this, HEARTBEAT_MS)
     }
+  }
+  private val recheck = Runnable { refreshNotification() }
+
+  /** Rewrite the fixed notice from the state measured NOW. */
+  private fun refreshNotification() {
+    try {
+      (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager)
+        .notify(NOTIFICATION_ID, buildNotification())
+    } catch (e: Exception) {
+      Log.w(LOG_TAG, "aviso fixo nao atualizado: " + e.javaClass.simpleName)
+    }
+  }
+
+  /**
+   * Is app/site blocking configured but NOT being enforced? True only when it
+   * was measured: "unknown" and the bind grace period are not "stopped".
+   */
+  private fun isEnforcerDown(): Boolean {
+    if (!AppBlockPrefs.isEnabled(this)) return false
+    val uptime = SystemClock.elapsedRealtime() - Process.getStartElapsedRealtime()
+    val status = AppBlockModule.accessibilityStatus(this)
+    val down = status == AppBlockModule.A11Y_NOT_GRANTED || status == AppBlockModule.A11Y_GRANTED_NOT_RUNNING
+    if (down && uptime < A11Y_BIND_GRACE_MS) {
+      heartbeatHandler.removeCallbacks(recheck)
+      heartbeatHandler.postDelayed(recheck, A11Y_BIND_GRACE_MS - uptime + 1_000L)
+      return false
+    }
+    return down
   }
 
   override fun onBind(intent: Intent?): IBinder? = null
@@ -86,6 +120,7 @@ class AppBlockShieldService : Service() {
 
   override fun onDestroy() {
     heartbeatHandler.removeCallbacks(heartbeat)
+    heartbeatHandler.removeCallbacks(recheck)
     super.onDestroy()
   }
 
@@ -173,14 +208,23 @@ class AppBlockShieldService : Service() {
     // the child's device says WHICH controls are active, not just "protected".
     // Built from the real native state (AppBlockControls); if nothing can be
     // listed the generic honest text is used instead.
-    val controls = AppBlockControls.activeLabelIds(this).map { AppBlockLang.text(this, it) }
-    val bodyText = if (controls.isNotEmpty()) {
-      AppBlockLang.text(this, R.string.app_block_shield_body_controls, controls.joinToString(", "))
+    // With the accessibility service dead nothing blocks apps or sites, so the
+    // notice must not list them nor say "active" (Redmi, 2026-12-23..26: it said
+    // "Protecao ativa" for three days with the enforcer stopped).
+    val down = isEnforcerDown()
+    val controls = AppBlockControls.activeLabelIds(this, enforcerRunning = !down)
+      .map { AppBlockLang.text(this, it) }
+    val controlsText = if (controls.isEmpty()) null
+      else AppBlockLang.text(this, R.string.app_block_shield_body_controls, controls.joinToString(", "))
+    val bodyText = if (down) {
+      listOfNotNull(AppBlockLang.text(this, R.string.app_block_shield_down_body), controlsText).joinToString(" ")
     } else {
-      AppBlockLang.text(this, R.string.app_block_shield_body)
+      controlsText ?: AppBlockLang.text(this, R.string.app_block_shield_body)
     }
+    val titleId = if (down) R.string.app_block_shield_down_title else R.string.app_block_shield_title
+    Log.i(LOG_TAG, "aviso fixo: " + if (down) "protecao PARADA" else "protecao ativa")
     return builder
-      .setContentTitle(AppBlockLang.text(this, R.string.app_block_shield_title))
+      .setContentTitle(AppBlockLang.text(this, titleId))
       .setContentText(bodyText)
       .setStyle(Notification.BigTextStyle().bigText(bodyText))
       .setSmallIcon(icon)

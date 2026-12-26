@@ -22,11 +22,13 @@ import android.os.Process
  * caller fall back to the generic text.
  */
 object AppBlockControls {
-  /** String resource ids of the active controls, in display order. */
-  fun activeLabelIds(context: Context): List<Int> {
+  /** String resource ids of the active controls, in display order.
+   *  [enforcerRunning] false = the accessibility service is measured dead, so
+   *  apps/sites/schedule are configured but NOT applied and are left out. */
+  fun activeLabelIds(context: Context, enforcerRunning: Boolean = true): List<Int> {
     val ids = ArrayList<Int>(5)
     try {
-      if (AppBlockPrefs.isEnabled(context)) {
+      if (enforcerRunning && AppBlockPrefs.isEnabled(context)) {
         if (AppBlockPrefs.isBlockAll(context) ||
           AppBlockPrefs.blockedPackages(context).isNotEmpty() ||
           AppBlockPrefs.whitelistedPackages(context).isNotEmpty()

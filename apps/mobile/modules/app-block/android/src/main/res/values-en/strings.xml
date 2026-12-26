@@ -4,6 +4,8 @@
   <string name="app_block_shield_channel">Protection active</string>
   <string name="app_block_shield_title">WardYou protection active</string>
   <string name="app_block_shield_body">This device is protected by your family.</string>
+  <string name="app_block_shield_down_title">WardYou protection stopped</string>
+  <string name="app_block_shield_down_body">App and website blocking is not working. Tap to turn it back on.</string>
   <string name="app_block_overlay_title">App blocked</string>
   <string name="app_block_overlay_body">%1$s isn\'t allowed right now. You can ask your guardians.</string>
   <string name="app_block_time_title">Time\'s up for today</string>
