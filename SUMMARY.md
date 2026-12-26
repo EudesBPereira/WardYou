@@ -33,6 +33,9 @@ números". Um agente fez a auditoria (22 itens). O padrão está em [docs/PADRAO
   fechamento", e o desinstalador `com.miui.global.packageinstaller` não era vigiado.
 - **Horário de verão**: "ontem" era "24 horas a menos"; agora é pelo calendário.
 - **Site**: en/es/fr sem LGPD/ANPD como lei do leitor e sem 190/192.
+- **30 min em Doze, só com rede celular** (emulador): trajeto seguiu enviando posição (atraso de 9 a 33 s) e o
+  Modo Guarda ainda disparou no fim (SOS em 1 s, trava em 3 s, sirene em 5 s). ⚠️ O emulador com
+  `-no-snapshot-save` volta para um APK antigo: reinstalar e conferir o md5 antes de testar.
 - **Antifurto no iPhone**: um único pico de 2,2G tocava a sirene. `snatchDetector.ts` repete a regra do
   `SnatchDetector.kt` (mesmos 9 casos); mudar um exige mudar o outro. Sem teste em iPhone.
 - **Conferido em tela** (emulador em inglês dos EUA e em alemão, Android 14). Apareceram e foram corrigidos

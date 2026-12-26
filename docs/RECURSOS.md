@@ -113,7 +113,7 @@ servidor 267/267.
 
 | Recurso | O que faz | Marca | Evidência |
 | --- | --- | --- | --- |
-| Detecção de arranque | Puxão forte vira suspeita; só dispara se o movimento forte continuar nos 3 s seguintes | Emulador | Regra nova de 26/12 (a antiga disparava ao largar no sofá, visto pelo fundador). Emulador: sofá, mesa, bolso e corrida descartados; roubo dispara em 3 s, manda o SOS e trava a tela. Falta calibrar com movimentos reais |
+| Detecção de arranque | Puxão forte vira suspeita; só dispara se o movimento forte continuar nos 3 s seguintes | Emulador | Regra nova de 26/12 (a antiga disparava ao largar no sofá, visto pelo fundador). Emulador: sofá, mesa, bolso e corrida descartados; roubo dispara em 3 s, manda o SOS e trava a tela. Também depois de 30 min de tela apagada em economia profunda (Doze), só com dados móveis: SOS em 1 s, tela travada em 3 s, sirene em 5 s, e o companheiro recebeu com a posição. Falta calibrar com movimentos reais |
 | SOS automático | O próprio serviço avisa a família, sem abrir o app | Aparelho real | SOS em 66 ms; no emulador em menos de 1 s |
 | Trava da tela | Via administrador do dispositivo | Aparelho real | 1,9 s após o disparo no telefone; 2,2 s no emulador (cerca de 5 s após o puxão, com a confirmação nova) |
 | Sirene após 5 s | Volume de alarme no máximo, ignora "Não perturbe" | Aparelho real | 15/15 com som no telefone |
@@ -358,11 +358,11 @@ Não testado:
 
 - Detecção de arranque nova com movimentos reais (sofá, mesa, bolso, andar, arranque com corrida ou moto).
 - Cancelar o alarme do Modo Guarda nos 5 s com PIN (a janela real é de cerca de 2,5 s depois da trava).
-- Antifurto com a tela apagada por 30 min, e o gasto de bateria disso.
+- Antifurto com a tela apagada por 30 min num telefone real, e o gasto de bateria disso (no emulador passou em 26/12).
 - Login com Google (escondido) e o e-mail de troca de senha (o QA não tem serviço de e-mail).
 - iPhone: nada foi testado; o plano é Android primeiro. O antifurto dele passou a usar a mesma regra do Android (antes um único impacto tocava a sirene), conferida só por teste automático.
 - O pacote separado de compartilhar do Android 14 no celular da criança.
-- O gasto de bateria numa viagem real com dados móveis (o teste foi no Wi-Fi).
+- Uma viagem real na rua com dados móveis e o gasto de bateria dela (no emulador, 30 min só com rede celular e tela apagada: a posição chegou ao companheiro com 9 a 33 s de atraso).
 
 Limites conhecidos:
 
