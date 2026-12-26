@@ -1,6 +1,7 @@
+import { LoadingState } from "@/components/LoadingState";
 import { clockLabel } from "@/lib/formatTime";
 import { useState } from "react";
-import { View, ActivityIndicator, Pressable, TextInput } from "react-native";
+import { View, Pressable, TextInput } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { Ionicons } from "@expo/vector-icons";
@@ -68,7 +69,7 @@ function SchedulesScreenImpl() {
   const cid = childUserId as string;
   const dayLabels = t("parental.weekdays").split(",");
 
-  const { data: sleep, isLoading } = useSleepSchedule(childUserId);
+  const { data: sleep, isLoading, refetch } = useSleepSchedule(childUserId);
   const saveSleep = useSaveSleepSchedule(cid);
   const { data: blocks = [] } = useBlockSchedules(childUserId);
   const saveBlock = useSaveBlockSchedule(cid);
@@ -129,8 +130,8 @@ function SchedulesScreenImpl() {
     <ScreenContainer>
       <ScreenHeader title={t("parental.menu.schedules")} subtitle={t("parental.schedules.subtitle")} onBack={() => router.back()} />
 
-      {isLoading || !sleep ? (
-        <ActivityIndicator className="mt-10" color={colors.brand[500]} />
+      {!sleep ? (
+        <LoadingState failed={!isLoading} onRetry={() => void refetch()} />
       ) : (
         <>
           {/* Sleep schedule */}

@@ -1,4 +1,5 @@
-import { View, ActivityIndicator } from "react-native";
+import { LoadingState } from "@/components/LoadingState";
+import { View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { Ionicons } from "@expo/vector-icons";
@@ -27,7 +28,7 @@ function UsageScreenImpl() {
   const { t } = useTranslation();
   const emptyText = useEmptyText();
   const { childUserId } = useLocalSearchParams<{ childUserId: string }>();
-  const { data, isLoading } = useUsageOverview(childUserId, 7);
+  const { data, isLoading, refetch } = useUsageOverview(childUserId, 7);
 
   const maxDay = data ? Math.max(1, ...data.days.map((d) => d.totalMinutes)) : 1;
 
@@ -35,8 +36,8 @@ function UsageScreenImpl() {
     <ScreenContainer>
       <ScreenHeader title={t("parental.menu.usage")} subtitle={t("parental.usage.subtitle")} onBack={() => router.back()} />
 
-      {isLoading || !data ? (
-        <ActivityIndicator className="mt-10" color={colors.brand[500]} />
+      {!data ? (
+        <LoadingState failed={!isLoading} onRetry={() => void refetch()} />
       ) : (
         <>
           <View className="mt-2 flex-row gap-3">

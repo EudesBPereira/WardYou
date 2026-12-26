@@ -203,7 +203,9 @@ async function getOrCreatePolicy(childUserId: string, managedByUserId: string) {
   // Child mode should protect by default — a fresh policy comes enabled so the
   // child device starts enforcing (daily limit + prompts the Accessibility
   // permission) instead of doing nothing until the guardian flips a toggle.
-  return prisma.child_device_policies.create({
+  // A screen asks for sleep + blocks at once on a brand-new child: ON CONFLICT DO
+  // NOTHING (ChildUserId is unique), then read whichever request won.
+  await prisma.child_device_policies.createMany({
     data: {
       Id: randomUUID(),
       ChildUserId: childUserId,
@@ -212,7 +214,9 @@ async function getOrCreatePolicy(childUserId: string, managedByUserId: string) {
       IsEnabled: true,
       CreatedAt: new Date(),
     },
+    skipDuplicates: true,
   });
+  return prisma.child_device_policies.findUniqueOrThrow({ where: { ChildUserId: childUserId } });
 }
 
 interface PolicyRow {
@@ -328,15 +332,19 @@ export async function getChildren(userId: string) {
 
 // ── Policy ───────────────────────────────────────────────────────────────
 
-export async function getPolicy(userId: string, childUserId: string) {
-  if (userId === childUserId) {
-    const existing = await prisma.child_device_policies.findFirst({ where: { ChildUserId: childUserId } });
-    if (existing) return mapPolicyFull(existing);
-    const managerId = await resolveDefaultManager(childUserId);
-    return mapPolicyFull(await getOrCreatePolicy(childUserId, managerId));
+/** The child's policy for a reader (the child or a guardian), created with the defaults
+ *  when nobody opened the panel yet: a fresh child is not an error. */
+async function readablePolicy(userId: string, childUserId: string) {
+  if (userId !== childUserId) {
+    const { manager } = await requireTutorChild(userId, childUserId);
+    return getOrCreatePolicy(childUserId, manager.UserId!);
   }
-  const { manager } = await requireTutorChild(userId, childUserId);
-  return mapPolicyFull(await getOrCreatePolicy(childUserId, manager.UserId!));
+  const existing = await prisma.child_device_policies.findFirst({ where: { ChildUserId: childUserId } });
+  return existing ?? getOrCreatePolicy(childUserId, await resolveDefaultManager(childUserId));
+}
+
+export async function getPolicy(userId: string, childUserId: string) {
+  return mapPolicyFull(await readablePolicy(userId, childUserId));
 }
 
 async function resolveDefaultManager(childUserId: string): Promise<string> {
@@ -935,15 +943,7 @@ function mapRule(r: AppRuleRow, childUserId: string) {
 }
 
 export async function getAppRules(userId: string, childUserId: string) {
-  let policyId: string;
-  if (userId === childUserId) {
-    const policy = await prisma.child_device_policies.findFirst({ where: { ChildUserId: childUserId } });
-    if (!policy) throw new AppError("ParentalPolicyNotFound", "Nenhuma política parental foi encontrada.", 404);
-    policyId = policy.Id;
-  } else {
-    const { manager } = await requireTutorChild(userId, childUserId);
-    policyId = (await getOrCreatePolicy(childUserId, manager.UserId!)).Id;
-  }
+  const policyId = (await readablePolicy(userId, childUserId)).Id;
   const rules = await prisma.app_rules.findMany({
     where: { ChildDevicePolicyId: policyId },
     orderBy: { AppDisplayName: "asc" },
@@ -1270,8 +1270,7 @@ export async function requestExtraTime(userId: string, childUserId: string, requ
   }
   if (requestedMinutes <= 0) throw new AppError("ValidationError", "O tempo solicitado deve ser maior que zero.");
 
-  const policy = await prisma.child_device_policies.findFirst({ where: { ChildUserId: childUserId } });
-  if (!policy) throw new AppError("ParentalPolicyNotFound", "Nenhuma política parental foi encontrada.", 404);
+  const policy = await readablePolicy(userId, childUserId);
 
   const tutors = await getTutorsForChild(childUserId);
   if (tutors.length === 0) throw new AppError("ParentalManagerNotFound", "Nenhum tutor responsável foi encontrado.", 404);
@@ -1745,9 +1744,7 @@ function mapSleep(s: SleepRow) {
 }
 
 export async function getSleepSchedule(userId: string, childUserId: string) {
-  if (userId !== childUserId) await requireTutorChild(userId, childUserId);
-  const policy = await prisma.child_device_policies.findFirst({ where: { ChildUserId: childUserId } });
-  if (!policy) throw new AppError("ParentalPolicyNotFound", "Nenhuma política parental foi encontrada.", 404);
+  const policy = await readablePolicy(userId, childUserId);
   const schedule = await prisma.sleep_schedules.findFirst({ where: { ChildDevicePolicyId: policy.Id } });
   if (!schedule) {
     return {
@@ -1827,9 +1824,7 @@ function mapBlock(s: BlockRow) {
 }
 
 export async function getBlockSchedules(userId: string, childUserId: string) {
-  if (userId !== childUserId) await requireTutorChild(userId, childUserId);
-  const policy = await prisma.child_device_policies.findFirst({ where: { ChildUserId: childUserId } });
-  if (!policy) throw new AppError("ParentalPolicyNotFound", "Nenhuma política parental foi encontrada.", 404);
+  const policy = await readablePolicy(userId, childUserId);
   const rows = await prisma.app_block_schedules.findMany({
     where: { ChildDevicePolicyId: policy.Id },
     orderBy: { Name: "asc" },

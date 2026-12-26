@@ -1,6 +1,7 @@
+import { LoadingState } from "@/components/LoadingState";
 import { formatClock } from "@/lib/formatTime";
 import { useEffect, useState } from "react";
-import { View, ActivityIndicator, Pressable, Modal, TextInput, Alert, ScrollView, useWindowDimensions } from "react-native";
+import { View, Pressable, Modal, TextInput, Alert, ScrollView, useWindowDimensions } from "react-native";
 import { useQueryClient } from "@tanstack/react-query";
 import { useDeleteChildAccount } from "@/features/privacy/queries";
 import { ApiError } from "@/services/api/client";
@@ -61,7 +62,7 @@ export default function ChildDetailScreen() {
   const { t, i18n } = useTranslation();
   const emptyText = useEmptyText();
   const { childUserId } = useLocalSearchParams<{ childUserId: string }>();
-  const { data: policy, isLoading } = usePolicy(childUserId);
+  const { data: policy, isLoading, refetch } = usePolicy(childUserId);
   const upsert = useUpsertPolicy(childUserId);
   const { data: children = [] } = useChildren();
   const { data: appRules = [] } = useAppRules(childUserId);
@@ -298,8 +299,8 @@ export default function ChildDetailScreen() {
           waiting right now), unlike the policy settings below. */}
       <PendingRequestsCard childUserId={cid} />
 
-      {isLoading || !policy ? (
-        <ActivityIndicator className="mt-10" color={colors.brand[500]} />
+      {!policy ? (
+        <LoadingState failed={!isLoading} onRetry={() => void refetch()} />
       ) : (
         <>
           {capabilities.guardianEnforcementControls ? (

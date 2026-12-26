@@ -94,6 +94,12 @@ check("idoso revoga quando quiser", [200, 201, 204].includes(elderRevoke.status)
 const eRevoked = ((await api("/api/v1/elder/elders", { token: admin.token })).json ?? []).find((x) => x.userId === elder.userId);
 check("...e a bateria some de novo", eRevoked?.batteryLevel == null);
 
+// Brand-new child, nobody opened the panel yet: a guardian landing straight on Schedules
+// got 404 (endless spinner). Four reads at once must also not race on the first policy.
+const fresh = await Promise.all(["sleep-schedule", "block-schedules", "policy", "apps"].map((p) =>
+  api(`/api/v1/parental/children/${child.userId}/${p}`, { token: admin.token })));
+check("crianca nova: horarios, politica e apps abrem na primeira leitura, juntos", fresh.every((r) => r.status === 200), fresh.map((r) => r.status).join());
+
 // Profiles after approval
 const profC = await api("/api/v1/profile/me", { token: child.token });
 check("child profile = child", profC.json?.appProfile === "child", JSON.stringify(profC.json?.appProfile));
