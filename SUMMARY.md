@@ -33,7 +33,8 @@ números". Um agente fez a auditoria (22 itens). O padrão está em [docs/PADRAO
   fechamento", e o desinstalador `com.miui.global.packageinstaller` não era vigiado.
 - **Horário de verão**: "ontem" era "24 horas a menos"; agora é pelo calendário.
 - **Site**: en/es/fr sem LGPD/ANPD como lei do leitor e sem 190/192.
-- **Aberto**: textos legais, idade de consentimento por país, fala da sirene, novos idiomas (ver o fim do padrão).
+- **Aberto**: textos legais, idade de consentimento por país, novos idiomas (ver o fim do padrão).
+- **Backlog, por último** (decisão do fundador): sirenes de acordo com o país, geradas no ElevenLabs.
 
 ## 🆕 2026-12-26 — antifurto sem alarme falso no sofá; aviso fixo da criança diz a verdade
 

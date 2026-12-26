@@ -42,7 +42,7 @@ em `PUT /devices/locale`. São reenviados quando o idioma do app ou o fuso muda.
 |---|---|
 | Termos e Política de Privacidade | Só em português e pela lei brasileira. Precisa de advogado |
 | Idade e consentimento dos pais | 18 anos fixos (`lib/declaredAge.ts`). A idade em que a criança consente sozinha muda por país |
-| Sirene do antifurto | O arquivo de áudio tem fala em português, segundo a auditoria; não foi ouvido |
+| Sirene do antifurto | **Backlog, por último** (fundador, 2026-12-26): criar sirenes de acordo com o país, geradas no ElevenLabs. Até lá fica o áudio atual, que segundo a auditoria tem fala em português (não foi ouvido). Arquivos: `res/raw/siren.wav` (nativo) e `assets/sounds/siren.wav` |
 | Idiomas | Quatro. Sem versão separada para Portugal ou para a Espanha |
 | Endereço por extenso | Montado como "rua, número" |
 | Escrita da direita para a esquerda | Não preparada (árabe, hebraico) |
