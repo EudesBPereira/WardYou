@@ -33,6 +33,9 @@ números". Um agente fez a auditoria (22 itens). O padrão está em [docs/PADRAO
   fechamento", e o desinstalador `com.miui.global.packageinstaller` não era vigiado.
 - **Horário de verão**: "ontem" era "24 horas a menos"; agora é pelo calendário.
 - **Site**: en/es/fr sem LGPD/ANPD como lei do leitor e sem 190/192.
+- **Mais de uma família**: o SOS ia só para `families[0]`. Agora o servidor avisa todas as famílias ativas de quem
+  aciona (`activeFamiliesOf` em `routes/sos.ts`); `sos_events.FamilyId` guarda uma só e NÃO define mais quem vê ou
+  age. Zonas, convite, membros e permissões usam `FamilyPicker`. E2e: criança em duas famílias (launch 84/84).
 - **30 min em Doze, só com rede celular** (emulador): trajeto seguiu enviando posição (atraso de 9 a 33 s) e o
   Modo Guarda ainda disparou no fim (SOS em 1 s, trava em 3 s, sirene em 5 s). ⚠️ O emulador com
   `-no-snapshot-save` volta para um APK antigo: reinstalar e conferir o md5 antes de testar.

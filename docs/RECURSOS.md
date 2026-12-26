@@ -16,9 +16,9 @@ na Play, DNS e e-mail.
 | Teste automático | Coberto pelos testes de ponta a ponta contra o servidor de QA ou por testes unitários, sem tela |
 | Não testado | Existe no código e não foi exercitado |
 
-Baterias automáticas, todas passando no QA em 2026-12-26: crianças 93/93, lançamento 76/76, trajetos
+Baterias automáticas, todas passando no QA em 2026-12-26: crianças 93/93, lançamento 84/84, trajetos
 21/21, aprovação em tempo real 9/9, modos 98/98 (antifurto 37/37 em 2026-12-21). Testes unitários: app 301/301,
-servidor 267/267.
+servidor 270/270.
 
 ## Resumo
 
@@ -350,6 +350,8 @@ servidor 267/267.
 | Info do app sem proteção no Android 14 puro | A criança podia forçar a parada ou desinstalar o WardYou pela tela de informações do app; o Redmi não tinha esse furo | `ad5db33` |
 | Desinstalar passava em outros idiomas | Com o telefone em alemão, o instalador do Google não era reconhecido | `ad5db33` |
 | Painel de bloqueio preso | Dois bloqueios quase juntos deixavam um painel cobrindo o telefone, e "Fechar" não tirava | `ad5db33` |
+| SOS só para uma das famílias | Quem estava em duas famílias (filho de pais separados) avisava só a primeira em ordem alfabética, sem ninguém saber. Agora chega às duas, e as duas podem responder e encerrar | `7936f6a` |
+| Zonas, convite e permissões de uma família só | Quem tem duas famílias não conseguia ver as zonas, convidar nem mudar permissões na segunda. Agora escolhe a família no topo da tela; conferido no emulador | `950378d` |
 | Horários de criança nova giravam para sempre | Aberta por link, a tela de uma criança sem regras nunca carregava | `96baf2c` |
 
 ## Não testado e limites conhecidos
@@ -373,7 +375,6 @@ Limites conhecidos:
 - Links de convite usam `wardyou://` até existirem o DNS e o `assetlinks.json` de `app.wardyou.com`.
 - O filtro adulto começa desligado para uma criança nova.
 - Aba anônima e navegadores dentro de outros apps não passam pelo bloqueio de sites; o Chrome mostra só o domínio na barra.
-- Telas de zonas e convites usam só a primeira família da pessoa.
 - A criança não apaga a própria conta; só o responsável.
 - Um celular de criança já deslogado quando ela é removida só é liberado no próximo login.
 - A lista de remédios do idoso não fica guardada para uso sem internet, de propósito: sem saber o que já foi tomado, o app poderia mandar repetir uma dose.
