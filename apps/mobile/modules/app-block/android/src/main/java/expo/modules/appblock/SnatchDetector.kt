@@ -25,7 +25,7 @@ import java.util.Locale
  *     Two still slots at the start end it early. 4 of 5 active slots = alarm;
  *  4. after a free fall the bar is higher (5 of 5, twice the movement).
  *
- * Cost: the alarm comes ~3 s after the pull. Known limits: a snatch from
+ * Cost: the alarm comes 2.5 to 3 s after the pull. Known limits: a snatch from
  * someone already running is not detected; starting to run suddenly can still
  * look like one (the 5 s "false alarm" window remains for that).
  *
@@ -112,10 +112,10 @@ internal class SnatchDetector(private val thresholdG: Float = DEFAULT_THRESHOLD_
     val active = swings.count { it >= needG }
     val detail = "depois=" + swings.joinToString("/") { fmt(it) } + "G queda=$fellBefore"
     val stopped = done >= 2 && swings[0] < STILL_G && swings[1] < STILL_G
-    // No way to reach the bar any more: end it now instead of waiting.
+    // Decide as soon as the outcome can no longer change, either way.
     val hopeless = active + (WATCH_SLOTS - done) < needSlots
-    if (!stopped && !hopeless && done < WATCH_SLOTS) return null
     val snatch = !stopped && active >= needSlots
+    if (!stopped && !hopeless && !snatch) return null
     suspectAt = -1L
     fellBefore = false
     return Result(if (snatch) Verdict.SNATCH else Verdict.DISCARDED, detail)

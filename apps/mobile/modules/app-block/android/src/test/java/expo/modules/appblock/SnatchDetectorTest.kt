@@ -44,11 +44,11 @@ class SnatchDetectorTest {
     assertTrue(Verdict.SNATCH !in r.verdicts)
   }
 
-  @Test fun `arrancar da mao e correr dispara uma vez, em cerca de 3 s`() {
+  @Test fun `arrancar da mao e correr dispara uma vez, em 2,5 a 3 s`() {
     val r = Rec(); r.move(5000, 0.12f, 1.8); r.peaks(3.2f, 4.1f, 3.6f); val pull = r.t
     while (Verdict.SNATCH !in r.verdicts && r.t < pull + 6000) r.move(62, 0.9f)
     assertEquals(listOf(Verdict.SUSPECT, Verdict.SNATCH), r.verdicts)
-    assertTrue("demorou ${r.t - pull}", r.t - pull in 2800..3400)
+    assertTrue("demorou ${r.t - pull}", r.t - pull in 2300..3100)
   }
 
   @Test fun `arrancar e fugir de moto (vibracao menor) dispara`() {
