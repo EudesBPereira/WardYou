@@ -29,7 +29,7 @@ servidor 261/261.
 | Mapa e localização | 6 | 3 | 3 | 0 | 0 |
 | Zonas de segurança | 5 | 1 | 4 | 0 | 0 |
 | SOS | 8 | 5 | 3 | 0 | 0 |
-| Antifurto (Modo Guarda) | 10 | 5 | 4 | 0 | 1 |
+| Antifurto (Modo Guarda) | 10 | 4 | 5 | 0 | 1 |
 | Sinal Alto | 5 | 2 | 3 | 0 | 0 |
 | Criança: configuração do aparelho | 8 | 4 | 4 | 0 | 0 |
 | Criança: regras e bloqueios | 16 | 15 | 1 | 0 | 0 |
@@ -41,7 +41,7 @@ servidor 261/261.
 | Privacidade e LGPD | 8 | 0 | 6 | 2 | 0 |
 | Notificações, ajustes e idiomas | 8 | 2 | 6 | 0 | 0 |
 | Sem internet | 7 | 3 | 4 | 0 | 0 |
-| Uso fora do Brasil | 6 | 1 | 4 | 1 | 0 |
+| Uso fora do Brasil | 6 | 2 | 3 | 1 | 0 |
 | Diagnóstico de proteção | 6 | 3 | 3 | 0 | 0 |
 | Servidor e operação | 6 | 0 | 0 | 6 | 0 |
 | **Total** | **161** | **78** | **71** | **10** | **2** |
@@ -113,9 +113,9 @@ servidor 261/261.
 
 | Recurso | O que faz | Marca | Evidência |
 | --- | --- | --- | --- |
-| Detecção de arranque | Acelerômetro com confirmação de picos | Aparelho real | 2026-12-07, Android 14 do responsável, aprovado pelo fundador |
+| Detecção de arranque | Puxão forte vira suspeita; só dispara se o movimento forte continuar nos 3 s seguintes | Emulador | Regra nova de 26/12 (a antiga disparava ao largar no sofá, visto pelo fundador). Emulador: sofá, mesa, bolso e corrida descartados; roubo dispara em 3 s, manda o SOS e trava a tela. Falta calibrar com movimentos reais |
 | SOS automático | O próprio serviço avisa a família, sem abrir o app | Aparelho real | SOS em 66 ms; no emulador em menos de 1 s |
-| Trava da tela | Via administrador do dispositivo | Aparelho real | 1,9 s no telefone; 2,2 s no emulador |
+| Trava da tela | Via administrador do dispositivo | Aparelho real | 1,9 s após o disparo no telefone; 2,2 s no emulador (cerca de 5 s após o puxão, com a confirmação nova) |
 | Sirene após 5 s | Volume de alarme no máximo, ignora "Não perturbe" | Aparelho real | 15/15 com som no telefone |
 | Desligar só com o dono | PIN ou digital do telefone; PIN errado não cala | Emulador | Testado, volume do dono restaurado |
 | Desarmar e sair pedem PIN | Ninguém desarma o Modo Guarda sem autenticar | Emulador | Testado |
@@ -282,7 +282,7 @@ servidor 261/261.
 | Número de emergência por país | Ver SOS | Aparelho real | Redmi e emulador |
 | Datas no formato do país | Idioma do app + região do aparelho (en-GB, pt-PT, es-MX) | Emulador | Em en-GB a viagem mostra "Ends 22/12, 06:32" (dia/mês, 24 h) |
 | Mapa no país do aparelho | Sem nenhuma posição, o mapa abre numa cidade do país em vez de São Paulo | Emulador | Em en-GB, viagem sem ninguém com posição: o mapa abriu em Londres. Na home o mapa só aparece com alguém posicionado |
-| Avisos no idioma do aparelho | Os 51 tipos de push do servidor saem em português, inglês, espanhol ou francês conforme o idioma do app de quem recebe | Emulador | Emulador em inglês e no fuso de Lisboa: o servidor gravou `en\|Europe/Lisbon` e o push chegou como "Release code used". Catálogo testado nos 4 idiomas |
+| Avisos no idioma do aparelho | Os 51 tipos de push do servidor saem em português, inglês, espanhol ou francês conforme o idioma do app de quem recebe | Aparelho real | 26/12: Redmi em português recebeu "Pedido recusado"; Android 14 em inglês recebeu "Request for more time" com o app fechado, em cerca de 1 s. Emulador em inglês e no fuso de Lisboa: o servidor gravou `en\|Europe/Lisbon` e o push chegou como "Release code used". Catálogo testado nos 4 idiomas |
 | Notificação fixa da viagem | O texto de reserva segue o idioma do app | Teste automático | Typecheck e testes; o texto normal já era traduzido |
 
 ## Diagnóstico de proteção
@@ -307,7 +307,7 @@ servidor 261/261.
 | Corridas e duplicidade | Pedidos simultâneos não criam crédito em dobro | Teste automático | Bateria de crianças |
 | Limpeza das contas de teste | Script apaga contas de teste e tudo ligado a elas | Teste automático | 367 contas removidas hoje |
 
-## Defeitos achados e corrigidos de 2026-12-21 a 2026-12-23
+## Defeitos achados e corrigidos de 2026-12-21 a 2026-12-26
 
 | Defeito | Efeito para o usuário | Commit |
 | --- | --- | --- |
@@ -341,11 +341,14 @@ servidor 261/261.
 | Viagem não retomava depois de reiniciar | O push acordava o app mas o serviço de GPS não subia; o companheiro via a posição de antes do reinício | `f790cc5` |
 | Lista de apps da criança parou de chegar | O telefone só reenviava a lista quando ela mudava; depois que o banco do QA foi recriado, o responsável via 5 apps em vez de 46. Agora reenvia ao menos uma vez por dia (Redmi: 46 apps com os nomes certos) | `a383316` |
 | Painel do responsável mentia com o app da criança fechado | Mostrava a criança "desconectada desde ontem" e a acessibilidade LIGADA, enquanto o mapa a via online e a proteção estava parada (Redmi, 23/12: o MIUI matou o serviço e recusou religar). Agora a ficha segue o relato que chega com a localização; conferido no QA | `b61cf8b` |
+| Aviso fixo mentia no celular da criança | Dizia "Proteção WardYou ativa — apps, sites" com o bloqueio parado havia três dias (Redmi). Agora diz "Proteção parada" e pede para religar; a troca foi conferida no emulador pelo log | `02ae2b6` |
+| Alarme de roubo ao largar no sofá | Um impacto com quiques passava por arranque e tocava a sirene; agora só dispara se o movimento forte continuar | `5fa0c18` |
 
 ## Não testado e limites conhecidos
 
 Não testado:
 
+- Detecção de arranque nova com movimentos reais (sofá, mesa, bolso, andar, arranque com corrida ou moto).
 - Cancelar o alarme do Modo Guarda nos 5 s com PIN (a janela real é de cerca de 2,5 s depois da trava).
 - Antifurto com a tela apagada por 30 min, e o gasto de bateria disso.
 - Login com Google (escondido) e o e-mail de troca de senha (o QA não tem serviço de e-mail).
@@ -355,6 +358,7 @@ Não testado:
 
 Limites conhecidos:
 
+- O antifurto não detecta um roubo de quem já está correndo, e sair correndo de repente ainda pode disparar (há 5 s para cancelar).
 - Dois celulares de criança com o mesmo nome contam como um.
 - O organizador não remove um participante do trajeto.
 - O pai vê nomes de pacote em alguns apps sem rótulo.

@@ -8,7 +8,7 @@
 >
 > 1. **Deteccao**: acelerometro wake-up (ou comum + wakelock parcial quando o aparelho nao tem
 >    wake-up -- caso do aparelho de QA Android 14, custo de bateria alto). Limiar e confirmacao
->    em `THRESHOLD_G`/`CONFIRM_*`; **calibracao com arranque e corrida reais pendente** (o
+>    em `SnatchDetector.kt` (desde 26/12: suspeita + movimento nos 3 s seguintes); **calibracao com arranque e corrida reais pendente** (o
 >    valor atual so foi validado com sacudida deliberada). Heartbeat re-registra o sensor mudo.
 > 2. **Sirene** (`AppBlockSirenPlayer`): janela de 5s para cancelar, STREAM_ALARM no maximo com
 >    reassercao, reinicio se o player cair, volume do dono restaurado ao parar.

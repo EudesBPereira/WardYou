@@ -15,6 +15,23 @@
 > **Todo o código acionável foi entregue** — o que resta é validação em aparelho (usuário) + ações externas
 > (Google OAuth público, LGPD, pagamentos, Play Store) — ver seções abaixo.
 
+## 🆕 2026-12-26 — antifurto sem alarme falso no sofá; aviso fixo da criança diz a verdade
+
+- **Antifurto (`5fa0c18`)**: o fundador largou o telefone no sofá e a sirene tocou. A regra antiga (3
+  leituras >= 2,8G em 500 ms) aceita um impacto que quica. `SnatchDetector.kt` (Kotlin puro, 9 testes:
+  `gradlew :app-block:testReleaseUnitTest`) trata o puxão como SUSPEITA e observa os 3 s seguintes:
+  parou = descarta; seguiu forte = dispara. Queda livre antes exige mais; quem já corria não conta.
+  Emulador com aceleração injetada pelo console: 4 cenários descartados, roubo dispara em 3 s.
+  **Aberto:** calibrar com movimento real no Android 14; o log `wardyou-antifurto` traz cada suspeita e
+  o motivo (`SUSPEITA`, `DESCARTADA`, `CONFIRMADO`, com o balanço em G por meio segundo).
+  O detector do iOS (`useRushDetection.ts`) ainda dispara com um pico só.
+- **Aviso fixo da criança (`02ae2b6`)**: dizia "Proteção ativa" com a acessibilidade morta. Agora usa a
+  mesma medição do diagnóstico, com 60 s de folga após o processo subir.
+- **Acessibilidade do Redmi voltou** ao instalar o APK novo: a troca de pacote faz o Android religar um
+  serviço em "Crashed services".
+- **Avisos no idioma do aparelho**: conferidos nos dois telefones (pt no Redmi, en no Android 14).
+- **Início automático do MIUI**: com ele desligado, o Android 14 recusou religar o app após atualizar.
+
 ## 🆕 2026-12-23 — painel do responsável mentia com o app da criança fechado
 
 - **Visto no Redmi:** o sistema mata o WardYou por falta de memória a cada ~6 h. Às 03:04 o MIUI
