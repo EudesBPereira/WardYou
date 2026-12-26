@@ -1,7 +1,6 @@
 import { View } from "react-native";
 import { router } from "expo-router";
 import { useTranslation } from "react-i18next";
-import { useEmergency } from "@/features/sos/useEmergency";
 import { Ionicons } from "@expo/vector-icons";
 import { ScreenContainer, Card, Text, Button, Logo } from "@/components/ui";
 import { colors } from "@/theme";
@@ -57,7 +56,6 @@ function Section({
  */
 export default function ChildNoticeScreen() {
   const { t } = useTranslation();
-  const emergency = useEmergency();
   const userId = useSession((s) => s.session?.userId);
 
   async function onUnderstood() {
@@ -105,7 +103,7 @@ export default function ChildNoticeScreen() {
           </Text>
         </View>
         <Text variant="body">{t("childNotice.sosBody")}</Text>
-        <Text variant="body-strong">{t("childNotice.sosWarning", { emergency: emergency.text })}</Text>
+        <Text variant="body-strong">{t("childNotice.sosWarning")}</Text>
       </Card>
 
       <Section

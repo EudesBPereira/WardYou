@@ -133,7 +133,7 @@
     ],
     "sosTitle": "The SOS button",
     "sosBody": "If you are scared or in danger, hold the SOS button. Your family gets an alert with the place where you are.",
-    "sosWarning": "Careful: SOS alerts your family, not the police. If it is a real emergency, ask a nearby adult for help or call {{emergency}}.",
+    "sosWarning": "Careful: SOS alerts your family, not the police. If it is a real emergency, ask a nearby adult for help or call your local emergency number.",
     "rightsTitle": "Your rights",
     "rights": [
       "You have the right to know what is being shared. That is why this notice exists.",
@@ -572,21 +572,13 @@
     "sentNobodyBody": "You have nobody in your family to receive it. Only people on a trip with you are notified. In danger, call your local emergency number.",
     "sentAckedBy": "{{name}} saw it and is on the way",
     "sentAckedUnknown": "Someone in the family saw it and is on the way",
-    "callEmergency": "Call emergency services ({{number}})",
+    "callEmergency": "Open the phone to call",
     "noFamilyTitle": "Nobody in a family will receive this alert",
     "noFamilyBody": "Nobody else is in your WardYou family yet. In danger, call your local emergency number.",
     "onlyTripTitle": "Only the people on your trip will receive this alert",
     "onlyTripBody": "Nobody else is in your WardYou family yet. In danger, also call your local emergency number.",
     "incomingBodyTrip": "Someone on your trip asked for help. Confirm you saw it to let them know you are on your way.",
-    "emergencyNotice": "WardYou alerts your family. In an emergency, call your local emergency number.",
-    "emergency": {
-      "general": "Emergency",
-      "or": "or",
-      "police": "Police",
-      "samu": "Ambulance",
-      "fire": "Fire",
-      "callLabel": "Call {{number}} ({{service}})"
-    }
+    "emergencyNotice": "WardYou alerts your family. In an emergency, call your local emergency number."
   },
   "antifurto": {
     "title": "Anti-theft mode",

@@ -1,6 +1,5 @@
 import { Alert, View } from "react-native";
 import { useTranslation } from "react-i18next";
-import { useEmergency } from "@/features/sos/useEmergency";
 import { Card, Text, Button, HoldButton } from "@/components/ui";
 import { useMyFamilies } from "@/features/family/queries";
 import { useActiveSos, useCloseSos } from "@/features/sos/queries";
@@ -14,7 +13,6 @@ import { useFireSos } from "@/features/sos/useFireSos";
  */
 export function ElderSos() {
   const { t } = useTranslation();
-  const emergency = useEmergency();
   const { data: families = [], isSuccess: familiesLoaded } = useMyFamilies();
   const { data: activeSos = [] } = useActiveSos();
   const { fire, retrying } = useFireSos();
@@ -80,7 +78,7 @@ export function ElderSos() {
       ) : null}
       {familiesLoaded && families.length === 0 ? (
         <Text variant="body" color="muted" className="px-2 text-center">
-          {t("elderHome.sosNoFamily", { emergency: emergency.text })}
+          {t("elderHome.sosNoFamily")}
         </Text>
       ) : null}
     </Card>

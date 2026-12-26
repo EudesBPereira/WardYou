@@ -133,7 +133,7 @@
     ],
     "sosTitle": "Le bouton SOS",
     "sosBody": "Si tu as peur ou si tu es en danger, maintiens le bouton SOS. Ta famille reçoit une alerte avec l'endroit où tu es.",
-    "sosWarning": "Attention : le SOS prévient ta famille, pas la police. Si c'est une vraie urgence, demande de l'aide à un adulte près de toi ou appelle le {{emergency}}.",
+    "sosWarning": "Attention : le SOS prévient ta famille, pas la police. Si c'est une vraie urgence, demande de l'aide à un adulte près de toi ou appelle le numéro d'urgence local.",
     "rightsTitle": "Tes droits",
     "rights": [
       "Tu as le droit de savoir ce qui est partagé. C'est pour ça que cet avis existe.",
@@ -572,21 +572,13 @@
     "sentNobodyBody": "Vous n'avez personne dans la famille pour la recevoir. Seules les personnes en trajet avec vous sont prévenues. En danger, appelez votre numéro d'urgence local.",
     "sentAckedBy": "{{name}} l'a vue et arrive",
     "sentAckedUnknown": "Quelqu'un de la famille l'a vue et arrive",
-    "callEmergency": "Appeler les urgences ({{number}})",
+    "callEmergency": "Ouvrir le téléphone pour appeler",
     "noFamilyTitle": "Personne de la famille ne recevra cette alerte",
     "noFamilyBody": "Il n'y a encore personne d'autre dans votre famille WardYou. En danger, appelez votre numéro d'urgence local.",
     "onlyTripTitle": "Seules les personnes de votre trajet recevront cette alerte",
     "onlyTripBody": "Il n'y a encore personne d'autre dans votre famille WardYou. En danger, appelez aussi le numéro d'urgence local.",
     "incomingBodyTrip": "Une personne de votre trajet a demandé de l'aide. Confirmez que vous l'avez vu pour la prévenir que vous arrivez.",
-    "emergencyNotice": "WardYou prévient votre famille. En cas d'urgence, appelez votre numéro d'urgence local.",
-    "emergency": {
-      "general": "Urgences",
-      "or": "ou",
-      "police": "Police",
-      "samu": "Ambulance",
-      "fire": "Pompiers",
-      "callLabel": "Appeler le {{number}} ({{service}})"
-    }
+    "emergencyNotice": "WardYou prévient votre famille. En cas d'urgence, appelez votre numéro d'urgence local."
   },
   "antifurto": {
     "title": "Mode antivol",

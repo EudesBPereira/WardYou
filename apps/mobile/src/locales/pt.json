@@ -133,13 +133,13 @@
     ],
     "sosTitle": "O botão de SOS",
     "sosBody": "Se você estiver com medo ou em perigo, segure o botão SOS. Sua família recebe um aviso com o lugar onde você está.",
-    "sosWarning": "Atenção: o SOS avisa a sua família, não a polícia. Se for uma emergência de verdade, peça ajuda a um adulto por perto ou ligue {{emergency}}.",
+    "sosWarning": "Atenção: o SOS avisa a sua família, não a polícia. Se for uma emergência de verdade, peça ajuda a um adulto por perto ou ligue para o serviço de emergência local.",
     "rightsTitle": "Seus direitos",
     "rights": [
       "Você tem o direito de saber o que está sendo compartilhado. Por isso existe este aviso.",
       "Você pode conversar com seu responsável sobre as regras e pedir para mudar alguma.",
       "O WardYou não usa os seus dados para propaganda e não vende nada sobre você.",
-      "Se alguém usar o WardYou para te machucar, assustar ou vigiar de um jeito que te faça mal, conte a um adulto de confiança ou ligue Disque 100. A ligação é gratuita."
+      "Se alguém usar o WardYou para te machucar, assustar ou vigiar de um jeito que te faça mal, conte a um adulto de confiança ou procure um serviço de proteção à criança do seu país."
     ],
     "contact": "Dúvidas? Peça ao seu responsável para falar com a gente em wardyou.com/contato.",
     "understood": "Entendi",
@@ -569,24 +569,16 @@
     "sentTo_other": "Enviado para {{count}} pessoas",
     "sentUnknown": "Alerta enviado",
     "sentNobody": "Ninguém recebeu este alerta",
-    "sentNobodyBody": "Você não tem ninguém na família para receber. Só quem estiver em um trajeto com você é avisado. Em perigo, ligue {{emergency}}.",
+    "sentNobodyBody": "Você não tem ninguém na família para receber. Só quem estiver em um trajeto com você é avisado. Em perigo, ligue para o serviço de emergência local.",
     "sentAckedBy": "{{name}} viu e está indo",
     "sentAckedUnknown": "Alguém da família viu e está indo",
-    "callEmergency": "Ligar para a emergência ({{number}})",
+    "callEmergency": "Abrir o telefone para ligar",
     "noFamilyTitle": "Ninguém da família vai receber este alerta",
-    "noFamilyBody": "Ainda não há mais ninguém na sua família no WardYou. Em perigo, ligue {{emergency}}.",
+    "noFamilyBody": "Ainda não há mais ninguém na sua família no WardYou. Em perigo, ligue para o serviço de emergência local.",
     "onlyTripTitle": "Só quem está no seu trajeto vai receber este alerta",
-    "onlyTripBody": "Ainda não há mais ninguém na sua família no WardYou. Em perigo, ligue também {{emergency}}.",
+    "onlyTripBody": "Ainda não há mais ninguém na sua família no WardYou. Em perigo, ligue também para o serviço de emergência local.",
     "incomingBodyTrip": "Quem está no trajeto com você pediu ajuda. Confirme que você viu para avisar que está a caminho.",
-    "emergencyNotice": "O WardYou avisa sua família. Em emergência, ligue {{emergency}}.",
-    "emergency": {
-      "general": "Emergência",
-      "or": "ou",
-      "police": "Polícia",
-      "samu": "SAMU",
-      "fire": "Bombeiros",
-      "callLabel": "Ligar {{number}} ({{service}})"
-    }
+    "emergencyNotice": "O WardYou avisa sua família. Em emergência, ligue para o serviço de emergência local."
   },
   "antifurto": {
     "title": "Modo antifurto",
@@ -1289,7 +1281,7 @@
     "medTakeAction": "Confirmar que tomou {{name}}",
     "sosHint": "Segure o botão até o círculo completar",
     "sosSent": "Pedido de ajuda enviado",
-    "sosNoFamily": "Você ainda não faz parte de uma família no WardYou, então ninguém recebe este alerta. Em emergência, ligue {{emergency}}.",
+    "sosNoFamily": "Você ainda não faz parte de uma família no WardYou, então ninguém recebe este alerta. Em emergência, ligue para o serviço de emergência local.",
     "medLate": "Atrasado",
     "lateTitle_one": "{{count}} remédio atrasado",
     "lateTitle_other": "{{count}} remédios atrasados",

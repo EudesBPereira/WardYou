@@ -24,7 +24,6 @@ import { useSession } from "@/stores/session";
 import { IncomingSosCard } from "@/features/sos/IncomingSosCard";
 import { ActiveSosCard } from "@/features/sos/ActiveSosCard";
 import { EmergencyNotice } from "@/features/sos/EmergencyNotice";
-import { useEmergency } from "@/features/sos/useEmergency";
 import { useSosAckStore } from "@/features/sos/ackStore";
 import { sentRecipientCount } from "@/features/sos/sosCard";
 import type { SosEventDto } from "@/services/api/types";
@@ -43,7 +42,6 @@ const SIREN_TEST_VOLUME = 0.3;
 
 export default function SosScreen() {
   const { t } = useTranslation();
-  const emergency = useEmergency();
   const { data: families = [] } = useMyFamilies();
   const { data: activeSos = [] } = useActiveSos();
   const { fire, isPending, retrying } = useFireSos();
@@ -363,7 +361,7 @@ export default function SosScreen() {
         <Card className="mb-2 gap-1 border border-warning/40">
           <Text variant="body-strong">{t(tripCompanions > 0 ? "sos.onlyTripTitle" : "sos.noFamilyTitle")}</Text>
           <Text variant="caption" color="muted">
-            {t(tripCompanions > 0 ? "sos.onlyTripBody" : "sos.noFamilyBody", { emergency: emergency.text })}
+            {t(tripCompanions > 0 ? "sos.onlyTripBody" : "sos.noFamilyBody")}
           </Text>
         </Card>
       ) : null}

@@ -133,7 +133,7 @@
     ],
     "sosTitle": "El botón de SOS",
     "sosBody": "Si tienes miedo o estás en peligro, mantén pulsado el botón SOS. Tu familia recibe un aviso con el lugar donde estás.",
-    "sosWarning": "Atención: el SOS avisa a tu familia, no a la policía. Si es una emergencia de verdad, pide ayuda a un adulto cercano o llama al {{emergency}}.",
+    "sosWarning": "Atención: el SOS avisa a tu familia, no a la policía. Si es una emergencia de verdad, pide ayuda a un adulto cercano o llama al número de emergencias local.",
     "rightsTitle": "Tus derechos",
     "rights": [
       "Tienes derecho a saber qué se está compartiendo. Por eso existe este aviso.",
@@ -572,21 +572,13 @@
     "sentNobodyBody": "No tienes a nadie en la familia para recibirla. Solo se avisa a quien esté en un trayecto contigo. En peligro, llama a tu número de emergencias local.",
     "sentAckedBy": "{{name}} la vio y va en camino",
     "sentAckedUnknown": "Alguien de la familia la vio y va en camino",
-    "callEmergency": "Llamar a emergencias ({{number}})",
+    "callEmergency": "Abrir el teléfono para llamar",
     "noFamilyTitle": "Nadie de la familia recibirá esta alerta",
     "noFamilyBody": "Todavía no hay nadie más en tu familia de WardYou. En peligro, llama a tu número de emergencias local.",
     "onlyTripTitle": "Solo quienes están en tu trayecto recibirán esta alerta",
     "onlyTripBody": "Todavía no hay nadie más en tu familia de WardYou. En peligro, llama también al número de emergencias de tu zona.",
     "incomingBodyTrip": "Alguien de tu trayecto pidió ayuda. Confirma que lo viste para avisar que vas en camino.",
-    "emergencyNotice": "WardYou avisa a tu familia. En una emergencia, llama a tu número de emergencias local.",
-    "emergency": {
-      "general": "Emergencias",
-      "or": "o",
-      "police": "Policía",
-      "samu": "Ambulancia",
-      "fire": "Bomberos",
-      "callLabel": "Llamar al {{number}} ({{service}})"
-    }
+    "emergencyNotice": "WardYou avisa a tu familia. En una emergencia, llama a tu número de emergencias local."
   },
   "antifurto": {
     "title": "Modo antirrobo",

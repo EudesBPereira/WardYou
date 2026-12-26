@@ -5,13 +5,12 @@ import { Button, Card, Text } from "@/components/ui";
 import { colors } from "@/theme";
 import type { SosEventDto } from "@/services/api/types";
 import { useSosAckStore } from "./ackStore";
-import { dialEmergency } from "./EmergencyNotice";
-import { useEmergency } from "./useEmergency";
+import { openDialer } from "./EmergencyNotice";
 
 /**
  * SOS que EU acionei, com estados verdadeiros -- nunca "sua familia foi
  * avisada" sem saber se alguem recebeu:
- *   - sem familia: ninguem vai receber, e o texto diz isso e oferece o numero de emergencia do pais
+ *   - sem familia: ninguem vai receber, e o texto diz isso e oferece abrir o telefone
  *   - "Enviado para N pessoas" quando o numero e conhecido
  *   - "<nome> viu e esta indo" quando alguem fez acknowledge
  */
@@ -31,7 +30,6 @@ export function ActiveSosCard({
   cancelling: boolean;
 }) {
   const { t } = useTranslation();
-  const emergency = useEmergency();
   const localAck = useSosAckStore((s) => s.acks[sos.id]);
 
   const acked = sos.status === "acknowledged" || !!sos.acknowledgedAt || !!localAck;
@@ -64,15 +62,15 @@ export function ActiveSosCard({
       </View>
       <Text variant="body-strong">{headline}</Text>
       <Text variant="caption" color="muted">
-        {noFamily ? t("sos.sentNobodyBody", { emergency: emergency.text }) : t("sos.activeBody")}
+        {noFamily ? t("sos.sentNobodyBody") : t("sos.activeBody")}
       </Text>
       {showCall ? (
         <Button
-          label={t("sos.callEmergency", { number: emergency.primary })}
+          label={t("sos.callEmergency")}
           variant="danger"
           size="lg"
           icon="call"
-          onPress={dialEmergency}
+          onPress={openDialer}
         />
       ) : null}
       <Button
