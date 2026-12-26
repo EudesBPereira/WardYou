@@ -44,3 +44,13 @@ export function weekOrder(weekStartsOn: number): number[] {
   const first = (weekStartsOn + 6) % 7;
   return Array.from({ length: 7 }, (_, i) => (first + i) % 7);
 }
+
+/** Rua e numero na ordem do pais ("111 8th Avenue", "Hauptstrasse 5", "Rua Augusta, 100").
+ *  A ordem vem do endereco completo que o sistema montou; sem ele, "rua, numero". */
+export function streetLine(street?: string | null, number?: string | null, full?: string | null): string {
+  if (!street || !number) return street || number || "";
+  for (const line of [`${number} ${street}`, `${number}, ${street}`, `${street} ${number}`]) {
+    if (full?.includes(line)) return line;
+  }
+  return `${street}, ${number}`;
+}

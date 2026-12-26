@@ -343,6 +343,19 @@ check("conta apagada nao entra mais", soloLogin.status !== 200, `status=${soloLo
 const reuse = await register("solo", { acceptedTermsVersion: "2026-12-06" });
 check("o e-mail fica livre para novo cadastro", reuse.status === 200 || reuse.status === 201, `status=${reuse.status}`);
 
+// --- 10. Paginas que o proprio servidor escreve: idioma do app ou do navegador
+const page = async (path, acceptLanguage) => {
+  const r = await fetch(BASE + path, { headers: acceptLanguage ? { "accept-language": acceptLanguage } : {} });
+  return (/<html lang="(\w+)"/.exec(await r.text()) ?? [])[1];
+};
+const langs = await Promise.all([
+  page("/join/ABCD1234", "fr-CA,fr;q=0.9"), page("/join/ABCD1234", "ja"), page("/join/ABCD1234?lang=es", "fr"),
+  page("/api/v1/auth/reset-password?token=x", "pt-BR"), page("/api/v1/auth/reset-password?token=x&lang=en", "pt-BR"),
+]);
+check("convite e pagina de senha no idioma certo (fr, en, es, pt, en)", langs.join() === "fr,en,es,pt,en", langs.join());
+const short = await api("/api/v1/auth/register", { method: "POST", body: { fullName: "X", email: emailOf("short"), password: "1234567", confirmPassword: "1234567", acceptedTermsVersion: "2026-12-06", birthYear: 1985 } });
+check("senha curta → codigo PASSWORD_TOO_SHORT (o app traduz)", short.status === 400 && short.json?.code === "PASSWORD_TOO_SHORT", `${short.status} ${short.json?.code}`);
+
 const passed = results.filter((r) => r.ok).length;
 console.log(`\n${passed}/${results.length} passed`);
 console.log(`CLEANUP_EMAILS=${["admin", "adult", "solo", "late", "trial"].map(emailOf).join(",")}`);

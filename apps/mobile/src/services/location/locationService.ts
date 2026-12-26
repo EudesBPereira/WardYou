@@ -1,3 +1,4 @@
+import { streetLine } from "@/lib/regional";
 import { withoutRelock } from "@/stores/appLock";
 import { Platform } from "react-native";
 import * as AppBlock from "@modules/app-block";
@@ -188,7 +189,7 @@ export async function reverseGeocodeLabel(coords: Coords): Promise<string | null
     const first = results?.[0];
     if (!first) return null;
     // Prefer street + district; fall back to whatever the provider returned.
-    const street = [first.street, first.streetNumber].filter(Boolean).join(", ");
+    const street = streetLine(first.street, first.streetNumber, first.formattedAddress);
     const area = first.district || first.subregion || first.city || null;
     const label = [street || null, area].filter(Boolean).join(" · ");
     return label ? label.slice(0, 120) : null;
