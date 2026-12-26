@@ -216,6 +216,14 @@ const ack2 = await api(`/api/v1/sos/${sos2.json?.id}/acknowledge`, { method: "PU
 const close2 = await api(`/api/v1/sos/${sos2.json?.id}/close`, { method: "PUT", token: other.token });
 check("responsavel da segunda familia responde e encerra", ack2.status === 200 && close2.status === 200, `${ack2.status}/${close2.status}`);
 
+const delShared = await api(`/api/v1/privacy/account/${child.userId}`, { method: "DELETE", token: admin.token });
+check("um lado nao apaga a conta da crianca que esta tambem na outra familia → 409", delShared.status === 409 && delShared.json?.code === "CHILD_IN_OTHER_FAMILIES", `${delShared.status} ${delShared.json?.code}`);
+const left2 = await api(`/api/v1/families/${fam2.json.id}/members/${kidRow2.id}`, { method: "DELETE", token: other.token });
+const sos3 = await api("/api/v1/sos", { method: "POST", token: child.token, body: { familyId: fam2.json.id, sendLocation: false } });
+const [after1, after2] = [((await api("/api/v1/sos/incoming", { token: admin.token })).json ?? []), ((await api("/api/v1/sos/incoming", { token: other.token })).json ?? [])];
+check("fora da segunda familia, o SOS so chega a primeira", left2.status < 300 && after1.some((s) => s.id === sos3.json?.id) && !after2.some((s) => s.id === sos3.json?.id), `saida=${left2.status}`);
+await api(`/api/v1/sos/${sos3.json?.id}/close`, { method: "PUT", token: child.token });
+
 // --- 6. Exportacao (LGPD art. 18)
 const exp = await api("/api/v1/privacy/export", { method: "POST", token: adult.token, body: {} });
 check("exportacao de dados responde", exp.status === 200, `status=${exp.status}`);
