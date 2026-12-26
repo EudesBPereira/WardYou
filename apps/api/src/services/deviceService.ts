@@ -172,6 +172,17 @@ export async function updatePushToken(
   if (locale !== null) invalidateUserTimeZone(userId);
 }
 
+/** Idioma e fuso do aparelho, sem depender de token de push (ver routes/devices.ts). */
+export async function updateDeviceLocale(userId: string, deviceId: string, language?: string, timeZone?: string) {
+  const d = await ownedDevice(userId, deviceId);
+  const locale = mergeDeviceLocale(d.PushLanguage, { language, timeZone });
+  await prisma.devices.update({
+    where: { Id: d.Id },
+    data: { ...(locale !== null ? { PushLanguage: locale } : {}), LastSeenAt: new Date() },
+  });
+  if (locale !== null) invalidateUserTimeZone(userId);
+}
+
 /** Desassocia `pushToken` de qualquer device que nao seja `exceptDeviceId`. */
 export async function releasePushToken(pushToken: string, exceptDeviceId?: string): Promise<number> {
   if (!pushToken) return 0;

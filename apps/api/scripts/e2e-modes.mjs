@@ -280,8 +280,10 @@ if (WITH_SCHEDULER) {
   section("Agendador: trajeto que comeca sozinho e lembrete de remedio");
   const soon = await tripWith(caio, [dudu], { startsAt: iso(90_000 + 5 * 60_000), endsAt: iso(3600_000 * 2) });
   check("ainda nao comecou", soon.hasStarted === false, soon.startsAt);
-  // Horario local da familia (America/Sao_Paulo), 2 minutos a frente.
-  const hhmm = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(Date.now() + 2 * 60_000));
+  // Horario local DO IDOSO, 2 minutos a frente; o aparelho dele diz que esta em Toquio.
+  const tel = (await post("/api/v1/devices", vo, { deviceName: "E2E idoso", platform: "Android" })).json;
+  await api("/api/v1/devices/locale", { method: "PUT", token: vo.token, body: { deviceId: tel.id, pushLanguage: "en", timeZone: "Asia/Tokyo" } });
+  const hhmm = new Intl.DateTimeFormat("pt-BR", { timeZone: "Asia/Tokyo", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(Date.now() + 2 * 60_000));
   await setMeds([{ name: "Remedio agendado", times: [hhmm], daysOfWeek: 127 }]);
   const until = new Date(soon.startsAt).getTime() + 75_000;
   while (Date.now() < until) {

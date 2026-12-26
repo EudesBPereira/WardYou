@@ -4,7 +4,7 @@
  * daily budget/extra time/tasks, elder for medication/check-in, trip owner for
  * trips). The zone is learned from the phone (services/timeZoneService.ts); when
  * nothing is known every helper falls back to DEFAULT_TZ (env ELDER_TZ, default
- * America/Sao_Paulo -- the product's first market). All helpers lean on Intl so
+ * UTC: the product is global, no country is the default). All helpers lean on Intl so
  * DST is handled by ICU.
  *
  * Every function takes the zone as an optional last argument; omitting it keeps
@@ -16,7 +16,7 @@ export const DEFAULT_TZ = normalizeEnvTz(process.env.ELDER_TZ);
 
 function normalizeEnvTz(raw: string | undefined): string {
   const v = raw?.trim();
-  return v && isValidTimeZone(v) ? v : "America/Sao_Paulo";
+  return v && isValidTimeZone(v) ? v : "UTC";
 }
 
 /** True for a real IANA zone name ("Europe/Lisbon", "UTC"...). */

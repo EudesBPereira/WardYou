@@ -22,8 +22,8 @@ import type { PushMessage } from "./fcm.js";
 export const PUSH_LANGS = ["pt", "en", "es", "fr"] as const;
 export type PushLang = (typeof PUSH_LANGS)[number];
 
-/** Idioma de quem nao disse nada (comportamento anterior a este catalogo). */
-export const DEFAULT_PUSH_LANG: PushLang = "pt";
+/** Idioma de quem nao disse nada: ingles, como o resto do app (produto global). */
+export const DEFAULT_PUSH_LANG: PushLang = "en";
 /** Idioma de quem disse um idioma que nao temos (ex.: "de", "ja"). */
 export const FALLBACK_PUSH_LANG: PushLang = "en";
 

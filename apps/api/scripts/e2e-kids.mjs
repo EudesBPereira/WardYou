@@ -345,10 +345,22 @@ g2sock.close();
 const extraAfter = (await api("/api/v1/parental/my-status", { token: child.token })).json.extraMinutesToday;
 check("a recompensa creditou uma vez so (+10, nao +40)", extraAfter - extraBefore === 10, `+${extraAfter - extraBefore}`);
 
-// Tarefas recorrentes + placar (minutos ganhos, sequencia). Dias no fuso da familia
-// (America/Sao_Paulo), mesma convencao dos horarios: bit0 = seg ... bit6 = dom.
+// Fuso SEM push: quem recusa notificacoes tambem manda idioma e fuso. A crianca passa a
+// viver em Toquio, e os dias das tarefas abaixo sao os de la.
+const CHILD_TZ = "Asia/Tokyo";
+{
+  const d = await api("/api/v1/devices", { method: "POST", token: child.token, body: { deviceName: "E2E sem push", platform: "Android" } });
+  const put = (token, body) => api("/api/v1/devices/locale", { method: "PUT", token, body });
+  const ok = await put(child.token, { deviceId: d.json.id, pushLanguage: "en", timeZone: CHILD_TZ });
+  const bad = await put(child.token, { deviceId: "x" });
+  const alheio = await put(admin.token, { deviceId: d.json.id, pushLanguage: "en", timeZone: "UTC" });
+  check("idioma e fuso sem push: 204; corpo ruim 400; aparelho de outra pessoa recusado",
+    ok.status === 204 && bad.status === 400 && [403, 404].includes(alheio.status), `status=${ok.status}/${bad.status}/${alheio.status}`);
+}
+// Tarefas recorrentes + placar (minutos ganhos, sequencia). Dias no fuso DA CRIANCA,
+// mesma convencao dos horarios: bit0 = seg ... bit6 = dom.
 const todayIdx = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].indexOf(
-  new Intl.DateTimeFormat("en-US", { timeZone: process.env.ELDER_TZ || "America/Sao_Paulo", weekday: "short" }).format(new Date()),
+  new Intl.DateTimeFormat("en-US", { timeZone: CHILD_TZ, weekday: "short" }).format(new Date()),
 );
 const otherIdx = (todayIdx + 3) % 7;
 const mkTask = (body) => api(`/api/v1/parental/children/${child.userId}/tasks`, { method: "POST", token: admin.token, body: { category: "Habit", rewardMinutes: 10, ...body } });

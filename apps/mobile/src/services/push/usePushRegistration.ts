@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { AppState, Platform } from "react-native";
 import { router } from "expo-router";
-import i18next from "i18next";
+import { useTranslation } from "react-i18next";
 import { useMocks } from "@/lib/env";
 import { storage } from "@/lib/storage";
 import { ApiError, apiClient } from "@/services/api/client";
@@ -17,9 +17,9 @@ import { handleRingPush } from "@/features/ring/ringDevice";
 function deviceLabel(): string {
   try {
     const Device = require("expo-device");
-    return Device.deviceName || Device.modelName || "Meu aparelho";
+    return Device.deviceName || Device.modelName || Platform.OS;
   } catch {
-    return "Meu aparelho";
+    return Platform.OS;
   }
 }
 
@@ -65,9 +65,10 @@ function handleTap(response: unknown) {
 }
 
 /**
- * While authenticated, ensures this install has a device row, obtains the FCM
- * token and registers it (`PUT /devices/push-token`) so the server can push to
- * it. Also wires the foreground display + tap-to-navigate handlers. All
+ * While authenticated, ensures this install has a device row and tells the server
+ * its language and timezone -- WITH the FCM token when notifications are allowed
+ * (`PUT /devices/push-token`), without it otherwise (`PUT /devices/locale`): the
+ * "today" of limits, tasks and medication must not depend on accepting push. Also wires the foreground display + tap-to-navigate handlers. All
  * best-effort — a failure never blocks the app. Mount once near the app root.
  */
 export function usePushRegistration() {
@@ -78,6 +79,9 @@ export function usePushRegistration() {
   // Bumps when the app returns to the foreground in a different timezone, so the
   // registration below runs again and tells the server.
   const [zoneNonce, setZoneNonce] = useState(0);
+  // Language picked inside the app: pushes must follow it right away.
+  const { i18n } = useTranslation();
+  const language = i18n.language;
   useEffect(() => {
     const sub = AppState.addEventListener("change", (state) => {
       if (state === "active" && lastSentZone !== undefined && deviceTimeZone() !== lastSentZone) {
@@ -135,7 +139,7 @@ export function usePushRegistration() {
     };
   }, []);
 
-  // Token registration (re-runs when the signed-in user changes).
+  // Registration (re-runs when the user, the language or the timezone changes).
   useEffect(() => {
     if (useMocks || !pushSupported || status !== "authenticated" || !userId) return;
     let cancelled = false;
@@ -144,7 +148,7 @@ export function usePushRegistration() {
       // permissao ainda nao existe, o priming (FirstRunPriming / cartao de
       // protecao) explica e pede; ao conceder, `grantNonce` re-roda este efeito.
       const token = await registerForPush({ prompt: false });
-      if (cancelled || !token) return;
+      if (cancelled) return;
 
       const key = `wardyou_push_device_${userId}`;
       let deviceId = await storage.getItem(key);
@@ -158,12 +162,9 @@ export function usePushRegistration() {
       }
 
       try {
-        await apiClient.put("/api/v1/devices/push-token", {
-          deviceId,
-          pushToken: token,
-          pushLanguage: i18next.language,
-          timeZone: deviceTimeZone(),
-        });
+        const locale = { deviceId, pushLanguage: language, timeZone: deviceTimeZone() };
+        if (token) await apiClient.put("/api/v1/devices/push-token", { ...locale, pushToken: token });
+        else await apiClient.put("/api/v1/devices/locale", locale);
         lastSentZone = deviceTimeZone();
       } catch (e) {
         // Forget the row only when the server says it is not ours any more (the next
@@ -175,5 +176,5 @@ export function usePushRegistration() {
     return () => {
       cancelled = true;
     };
-  }, [status, userId, grantNonce, zoneNonce]);
+  }, [status, userId, grantNonce, zoneNonce, language]);
 }

@@ -45,6 +45,7 @@ test("score: soma hoje e semana pelo dia LOCAL, nao pelo UTC", () => {
       { at: at("2026-03-01"), minutes: 30 }, // domingo anterior (fora da semana)
     ],
     now,
+    "America/Sao_Paulo",
   );
   assert.equal(score.todayMinutes, 10);
   assert.equal(score.weekMinutes, 30);

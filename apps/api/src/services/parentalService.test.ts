@@ -29,16 +29,16 @@ test("recurring task with no prior approval is payable", () => {
 });
 
 test("recurring task already approved earlier the same local day blocks a second credit", () => {
-  // America/Sao_Paulo (default ELDER_TZ) is UTC-3, so 13:00 UTC is 10:00 local.
+  // America/Sao_Paulo is UTC-3, so 13:00 UTC is 10:00 local.
   const approvedThisMorning = new Date("2026-09-11T13:00:00Z");
   const now = new Date("2026-09-11T20:00:00Z"); // 17:00 local, same day
-  assert.equal(isTaskAlreadyCredited(true, [approvedThisMorning], now), true);
+  assert.equal(isTaskAlreadyCredited(true, [approvedThisMorning], now, "America/Sao_Paulo"), true);
 });
 
 test("recurring task approved yesterday is payable again today", () => {
   const approvedYesterday = new Date("2026-09-10T13:00:00Z"); // 10:00 local on the 10th
   const now = new Date("2026-09-11T13:00:00Z"); // 10:00 local on the 11th
-  assert.equal(isTaskAlreadyCredited(true, [approvedYesterday], now), false);
+  assert.equal(isTaskAlreadyCredited(true, [approvedYesterday], now, "America/Sao_Paulo"), false);
 });
 
 // Regression coverage for bug de campo #8 (2026-09-11): the blocked-websites
@@ -70,13 +70,13 @@ test("recorrente: o dia e o LOCAL (Brasilia), inclusive entre 21h e meia-noite",
   // 21h40 em Brasilia = 00h40Z do dia seguinte.
   const now = new Date("2026-12-22T00:40:00Z");
   // Aprovada as 21h10 local (00h10Z): mesmo dia local -> ja paga.
-  assert.equal(isTaskAlreadyCredited(true, [new Date("2026-12-22T00:10:00Z")], now), true);
+  assert.equal(isTaskAlreadyCredited(true, [new Date("2026-12-22T00:10:00Z")], now, "America/Sao_Paulo"), true);
   // Aprovada as 08h local do mesmo dia (11h00Z do dia 21): ja paga.
-  assert.equal(isTaskAlreadyCredited(true, [new Date("2026-12-21T11:00:00Z")], now), true);
+  assert.equal(isTaskAlreadyCredited(true, [new Date("2026-12-21T11:00:00Z")], now, "America/Sao_Paulo"), true);
   // Aprovada as 23h local do dia ANTERIOR (02h00Z do dia 21): pode concluir de novo hoje.
-  assert.equal(isTaskAlreadyCredited(true, [new Date("2026-12-21T02:00:00Z")], now), false);
+  assert.equal(isTaskAlreadyCredited(true, [new Date("2026-12-21T02:00:00Z")], now, "America/Sao_Paulo"), false);
   // De manha (10h local = 13h00Z do dia 22), a aprovacao das 21h10 de ontem nao bloqueia.
-  assert.equal(isTaskAlreadyCredited(true, [new Date("2026-12-22T00:10:00Z")], new Date("2026-12-22T13:00:00Z")), false);
+  assert.equal(isTaskAlreadyCredited(true, [new Date("2026-12-22T00:10:00Z")], new Date("2026-12-22T13:00:00Z"), "America/Sao_Paulo"), false);
 });
 
 test("recorrente: o dia local e o da CRIANCA (Lisboa x Sao Paulo)", () => {

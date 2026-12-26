@@ -77,7 +77,7 @@ test("renderPush: nome ausente vira palavra localizada; param faltando fica visi
   assert.equal(renderPush("elder.checkedIn", {}, "pt").body, "{{name}} confirmou que está bem hoje.");
 });
 
-test("idioma: valor legado so com idioma, 'idioma|fuso', desconhecido -> en, ausente -> pt", () => {
+test("idioma: valor legado so com idioma, 'idioma|fuso', desconhecido -> en, ausente -> en", () => {
   assert.equal(resolvePushLanguage("pt"), "pt");
   assert.equal(resolvePushLanguage("fr"), "fr");
   assert.equal(resolvePushLanguage("pt|America/Sao_Paulo"), "pt");
@@ -86,10 +86,10 @@ test("idioma: valor legado so com idioma, 'idioma|fuso', desconhecido -> en, aus
   assert.equal(resolvePushLanguage("pt-BR|America/Sao_Paulo"), "pt");
   assert.equal(resolvePushLanguage("de"), "en");
   assert.equal(resolvePushLanguage("ja|Asia/Tokyo"), "en");
-  assert.equal(resolvePushLanguage(null), "pt");
-  assert.equal(resolvePushLanguage(undefined), "pt");
-  assert.equal(resolvePushLanguage(""), "pt");
-  assert.equal(resolvePushLanguage("|Europe/Paris"), "pt"); // so fuso: idioma nao informado
+  assert.equal(resolvePushLanguage(null), "en");
+  assert.equal(resolvePushLanguage(undefined), "en");
+  assert.equal(resolvePushLanguage(""), "en");
+  assert.equal(resolvePushLanguage("|Europe/Paris"), "en"); // so fuso: idioma nao informado
   assert.equal(languageOfDeviceValue(null), null);
   assert.equal(languageOfDeviceValue("de"), "en");
 });
@@ -110,8 +110,8 @@ test("agrupamento: cada aparelho no idioma dele, mesmo do mesmo usuario", () => 
     dev("e", "u4", null),
   ]);
   const ids = (l: string) => (groups.get(l as never) ?? []).map((d) => d.Id).sort();
-  assert.deepEqual(ids("pt"), ["a", "e"]);
-  assert.deepEqual(ids("en"), ["b", "d"]);
+  assert.deepEqual(ids("pt"), ["a"]);
+  assert.deepEqual(ids("en"), ["b", "d", "e"]);
   assert.deepEqual(ids("fr"), ["c"]);
   assert.deepEqual(ids("es"), []);
 });
@@ -125,7 +125,7 @@ test("agrupamento: aparelho sem idioma herda o do aparelho mais recente do mesmo
   ]);
   assert.deepEqual((groups.get("fr") ?? []).map((d) => d.Id).sort(), ["blank", "new"]);
   assert.deepEqual((groups.get("es") ?? []).map((d) => d.Id), ["old"]);
-  assert.deepEqual((groups.get("pt") ?? []).map((d) => d.Id), ["other"]);
+  assert.deepEqual((groups.get("en") ?? []).map((d) => d.Id), ["other"]);
 });
 
 test("remetente: um spec vira uma mensagem por idioma, e `data`/prioridade passam intactos", () => {

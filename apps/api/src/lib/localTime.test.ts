@@ -2,16 +2,16 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { localDayStartUtc } from "./localTime.js";
 
-// Default zone America/Sao_Paulo (UTC-3).
+// America/Sao_Paulo (UTC-3), sempre explicito: o padrao do servidor e UTC.
 test("localDayStartUtc: extra time granted last night does not count today", () => {
-  const start = localDayStartUtc(new Date("2026-12-21T16:50:00Z")); // 13:50 local
+  const start = localDayStartUtc(new Date("2026-12-21T16:50:00Z"), "America/Sao_Paulo"); // 13:50 local
   assert.equal(start.toISOString(), "2026-12-21T03:00:00.000Z");
   // 21:48 of the 20th: 00:48Z of the 21st, which a UTC "today" accepted.
   assert.ok(new Date("2026-12-21T00:48:34Z") < start);
 });
 
 test("localDayStartUtc: late evening still belongs to the same local day", () => {
-  const start = localDayStartUtc(new Date("2026-12-21T01:30:00Z")); // 22:30 of the 20th
+  const start = localDayStartUtc(new Date("2026-12-21T01:30:00Z"), "America/Sao_Paulo"); // 22:30 of the 20th
   assert.equal(start.toISOString(), "2026-12-20T03:00:00.000Z");
 });
 
@@ -27,6 +27,10 @@ test("fallback: sem fuso (ou fuso invalido) usa DEFAULT_TZ", () => {
   assert.equal(resolveTimeZone("Not/AZone"), DEFAULT_TZ);
   assert.deepEqual(localParts(now, "Not/AZone"), localParts(now));
   assert.equal(localDayStartUtc(now, undefined).getTime(), localDayStartUtc(now).getTime());
+});
+
+test("sem ELDER_TZ o padrao e neutro (UTC), nao o fuso de um pais", { skip: !!process.env.ELDER_TZ }, () => {
+  assert.equal(DEFAULT_TZ, "UTC");
 });
 
 test("isValidTimeZone: so nomes IANA reais", () => {

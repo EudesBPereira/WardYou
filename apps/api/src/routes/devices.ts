@@ -21,6 +21,7 @@ const pushTokenSchema = z.object({
   // IANA do aparelho (Intl). Invalido nao derruba o registro do push: so e ignorado.
   timeZone: z.string().max(64).optional(),
 });
+const localeSchema = pushTokenSchema.omit({ pushToken: true });
 const ringAckSchema = z.object({ result: z.enum(RING_ACK_RESULTS) });
 const locationSchema = z.object({
   latitude: z.number(),
@@ -46,6 +47,16 @@ export async function registerDeviceRoutes(app: FastifyInstance) {
     const p = pushTokenSchema.safeParse(req.body);
     if (!p.success) return reply.code(400).send({ message: "Payload de push token inválido." });
     await devices.updatePushToken(req.user.sub, p.data.deviceId, p.data.pushToken, p.data.pushLanguage, p.data.timeZone);
+    return reply.code(204).send();
+  });
+
+  // PUT /api/v1/devices/locale — language and timezone WITHOUT a push token. Someone
+  // who refuses notifications still has limits, tasks and medication times in
+  // their own timezone (they used to be computed in the server's default zone).
+  app.put("/locale", auth, async (req, reply) => {
+    const p = localeSchema.safeParse(req.body);
+    if (!p.success) return reply.code(400).send({ message: "Payload de idioma inválido.", code: "INVALID_LOCALE" });
+    await devices.updateDeviceLocale(req.user.sub, p.data.deviceId, p.data.pushLanguage, p.data.timeZone);
     return reply.code(204).send();
   });
 
