@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { colors } from "@/theme";
 import { useSession } from "@/stores/session";
 import { useFamilyMap } from "@/features/family/queries";
+import { onePerPerson } from "@/features/family/onePerPerson";
 import { TripLiveMap } from "@/features/trips/TripLiveMap";
 import type { TripMapMemberDto } from "@/services/api/types";
 
@@ -22,7 +23,7 @@ export default function FamilyFullMapScreen() {
 
   const mapMembers = useMemo<TripMapMemberDto[]>(
     () =>
-      (members ?? []).map((m) => ({
+      onePerPerson(members ?? []).map((m) => ({
         userId: m.userId ?? m.id,
         fullName: m.name,
         avatarUrl: m.avatarUrl,

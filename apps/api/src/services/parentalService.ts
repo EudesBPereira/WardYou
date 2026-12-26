@@ -301,7 +301,9 @@ export async function getChildren(userId: string) {
     include: { users: { select: { Id: true, FullName: true, Email: true, AvatarUrl: true } } },
     orderBy: { JoinedAt: "asc" },
   });
-  const filtered = children.filter((c) => c.UserId && c.UserId !== userId);
+  // One row per child: a guardian of both homes of a child would see it twice.
+  const seen = new Set<string>();
+  const filtered = children.filter((c) => c.UserId && c.UserId !== userId && !seen.has(c.UserId) && seen.add(c.UserId));
   const childUserIds = [...new Set(filtered.map((c) => c.UserId!))];
   const statuses = await prisma.child_device_statuses.findMany({ where: { ChildUserId: { in: childUserIds } } });
   const statusByUser = new Map(statuses.map((s) => [s.ChildUserId, s]));

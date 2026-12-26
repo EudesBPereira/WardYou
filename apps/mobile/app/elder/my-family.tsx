@@ -6,6 +6,7 @@ import { Button, ScreenContainer, ScreenHeader, Card, Text, ListItem, Avatar, Ty
 import { useEmptyText } from "@/components/useEmptyText";
 import { colors } from "@/theme";
 import { useFamilyMembers, useMyFamilies } from "@/features/family/queries";
+import { onePerPerson } from "@/features/family/onePerPerson";
 import { useConfirmExit } from "@/features/family/useConfirmExit";
 import { useSession } from "@/stores/session";
 
@@ -23,7 +24,7 @@ export default function ElderFamilyScreen() {
   const { data: families = [] } = useMyFamilies();
   const exit = useConfirmExit();
   const myId = useSession((s) => s.session?.userId);
-  const people = members.filter((m) => m.membershipStatus === "active" && m.userId !== myId);
+  const people = onePerPerson(members.filter((m) => m.membershipStatus === "active" && m.userId !== myId));
 
   return (
     <TypeScaleProvider scale="elder">

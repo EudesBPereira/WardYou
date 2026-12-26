@@ -99,7 +99,13 @@ export async function getElders(userId: string) {
       e.Status === STATUS.active && (await canShareForRole(e.FamilyId, e.UserId!, e.Role, "LocationSharing")),
     );
   }
-  return visible
+  // One row per person, even in two of my families; the one that shares wins.
+  const byPerson = new Map<string, (typeof visible)[number]>();
+  for (const e of visible) {
+    const kept = byPerson.get(e.UserId!);
+    if (!kept || (!canSee.get(kept.Id) && canSee.get(e.Id))) byPerson.set(e.UserId!, e);
+  }
+  return [...byPerson.values()]
     .map((e) => ({
       memberId: e.Id,
       userId: e.UserId,

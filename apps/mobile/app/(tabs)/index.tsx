@@ -17,6 +17,7 @@ import type { MapMarker } from "@/components/ui";
 import { colors } from "@/theme";
 import { useMocks } from "@/lib/env";
 import { useFamilyMap, useReportLocation } from "@/features/family/queries";
+import { onePerPerson } from "@/features/family/onePerPerson";
 import { getCurrentPosition } from "@/services/location/locationService";
 import { useMyProfile } from "@/features/profile/queries";
 import { useOnboardingStore } from "@/stores/onboarding";
@@ -118,7 +119,7 @@ function AdultHome({ canApprove, hasFamily }: { canApprove: boolean; hasFamily: 
 
   // A member awaiting approval isn't a full family member yet: keep them out of
   // the map/list and surface them via the approval banner instead.
-  const members = allMembers.filter((m) => m.membershipStatus === "active");
+  const members = onePerPerson(allMembers.filter((m) => m.membershipStatus === "active"));
   const pending = allMembers.filter((m) => m.membershipStatus === "pending");
 
   const markers: MapMarker[] = members
