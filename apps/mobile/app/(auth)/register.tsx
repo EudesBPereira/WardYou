@@ -10,7 +10,7 @@ import { TERMS_VERSION, parseBirthYear, roleFromInviteCode } from "@/lib/legal";
 import { AuthField } from "@/features/auth/AuthField";
 import { GoogleSignInButton } from "@/features/auth/GoogleSignInButton";
 import { authApi } from "@/services/api/auth";
-import { ApiError } from "@/services/api/client";
+import { apiErrorText } from "@/services/api/errorText";
 
 export default function RegisterScreen() {
   const { t } = useTranslation();
@@ -40,7 +40,7 @@ export default function RegisterScreen() {
   const canSubmit =
     fullName.trim().length > 0 &&
     email.trim().length > 0 &&
-    password.length >= 6 &&
+    password.length >= 8 &&
     confirmPassword.length > 0 &&
     birthYear !== null &&
     accepted;
@@ -68,7 +68,7 @@ export default function RegisterScreen() {
       });
       router.dismissTo("/(tabs)");
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : t("auth.errors.generic"));
+      setError(apiErrorText(e, t));
     } finally {
       setLoading(false);
     }

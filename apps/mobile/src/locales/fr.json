@@ -1,4 +1,19 @@
 {
+  "errors": {
+    "generic": "Une erreur s'est produite. Réessayez.",
+    "network": "Serveur injoignable. Vérifiez votre connexion et réessayez.",
+    "TooManyRequests": "Trop de tentatives. Patientez quelques minutes et réessayez.",
+    "InvalidCredentials": "E-mail ou mot de passe incorrect.",
+    "UserDisabled": "Ce compte est désactivé.",
+    "EmailAlreadyRegistered": "Un compte existe déjà avec cet e-mail.",
+    "INVALID_EMAIL": "Saisissez un e-mail valide.",
+    "PASSWORD_TOO_SHORT": "Le mot de passe doit contenir au moins 8 caractères.",
+    "TERMS_ACCEPTANCE_REQUIRED": "Vous devez accepter les Conditions et la Politique de confidentialité.",
+    "INVALID_BIRTH_YEAR": "Année de naissance invalide.",
+    "ExternalEmailUnavailable": "Google n'a pas fourni d'e-mail valide.",
+    "GOOGLE_FAILED": "Connexion avec Google impossible. Réessayez.",
+    "TaskCompletionAlreadyReviewed": "Cette tâche a déjà été évaluée."
+  },
   "auth": {
     "login": {
       "title": "Bon retour",
@@ -33,7 +48,7 @@
       "fullName": "Votre nom",
       "email": "vous@exemple.com",
       "password": "Votre mot de passe",
-      "passwordNew": "Au moins 6 caractères",
+      "passwordNew": "Au moins 8 caractères",
       "confirmPassword": "Répétez le mot de passe"
     },
     "errors": {

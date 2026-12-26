@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { View, ActivityIndicator, Alert } from "react-native";
 import { router } from "expo-router";
 import { useTranslation } from "react-i18next";
+import { apiErrorText } from "@/services/api/errorText";
 import { Ionicons } from "@expo/vector-icons";
 import {
   ScreenContainer,
@@ -48,11 +49,11 @@ export default function TasksScreen() {
   useEffect(() => {
     if (complete.isError) {
       const err = complete.error as (Error & { code?: string }) | null;
-      // Codigo estavel traduzido localmente; o resto cai na mensagem do servidor.
+      // Codigo estavel traduzido localmente; o resto cai no texto generico.
       const message =
         err?.code === "TaskNotDueToday"
           ? t("childTasks.notDueToday")
-          : err?.message || t("common.genericError");
+          : apiErrorText(err, t);
       Alert.alert(t("childTasks.title"), message);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps

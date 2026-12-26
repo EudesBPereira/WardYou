@@ -6,7 +6,7 @@ import { ScreenContainer, Logo, Text, Button } from "@/components/ui";
 import { AuthField } from "@/features/auth/AuthField";
 import { GoogleSignInButton } from "@/features/auth/GoogleSignInButton";
 import { authApi } from "@/services/api/auth";
-import { ApiError } from "@/services/api/client";
+import { apiErrorText } from "@/services/api/errorText";
 
 export default function LoginScreen() {
   const { t } = useTranslation();
@@ -27,7 +27,7 @@ export default function LoginScreen() {
       await authApi.login({ email: email.trim(), password });
       router.dismissTo("/(tabs)");
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : t("auth.errors.generic"));
+      setError(apiErrorText(e, t));
     } finally {
       setLoading(false);
     }

@@ -8,7 +8,7 @@ import { LegalLinkedText } from "@/features/legal/LinkedText";
 import { TERMS_VERSION, parseBirthYear } from "@/lib/legal";
 import { AuthField } from "@/features/auth/AuthField";
 import { authApi } from "@/services/api/auth";
-import { ApiError } from "@/services/api/client";
+import { apiErrorText } from "@/services/api/errorText";
 
 /**
  * Aceite de Termos + ano de nascimento para conta que nasceu SEM o formulario
@@ -41,7 +41,7 @@ export default function AcceptTermsScreen() {
       // O AuthGate le o perfil de novo e leva adiante (onboarding, etc.).
       await queryClient.invalidateQueries({ queryKey: ["profile", "me"] });
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : t("auth.errors.generic"));
+      setError(apiErrorText(e, t));
     } finally {
       setLoading(false);
     }

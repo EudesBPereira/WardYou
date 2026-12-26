@@ -52,10 +52,10 @@ export async function register(input: {
     throw new AppError("ValidationError", "Nome completo é obrigatório.");
   }
   if (!input.email || !EMAIL_RE.test(input.email.trim())) {
-    throw new AppError("ValidationError", "Informe um e-mail válido.");
+    throw new AppError("INVALID_EMAIL", "Informe um e-mail válido.");
   }
   if (!input.password || input.password.length < 8) {
-    throw new AppError("ValidationError", "A senha deve ter pelo menos 8 caracteres.");
+    throw new AppError("PASSWORD_TOO_SHORT", "A senha deve ter pelo menos 8 caracteres.");
   }
   if (input.password !== input.confirmPassword) {
     throw new AppError("ValidationError", "Senha e confirmação de senha não coincidem.");

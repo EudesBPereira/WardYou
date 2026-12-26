@@ -1,4 +1,19 @@
 {
+  "errors": {
+    "generic": "Something went wrong. Please try again.",
+    "network": "Can't reach the server. Check your internet and try again.",
+    "TooManyRequests": "Too many attempts. Wait a few minutes and try again.",
+    "InvalidCredentials": "Incorrect email or password.",
+    "UserDisabled": "This account is disabled.",
+    "EmailAlreadyRegistered": "An account with this email already exists.",
+    "INVALID_EMAIL": "Enter a valid email.",
+    "PASSWORD_TOO_SHORT": "The password must be at least 8 characters.",
+    "TERMS_ACCEPTANCE_REQUIRED": "You need to accept the Terms and the Privacy Policy.",
+    "INVALID_BIRTH_YEAR": "Invalid birth year.",
+    "ExternalEmailUnavailable": "Google did not provide a valid email.",
+    "GOOGLE_FAILED": "Couldn't sign in with Google. Please try again.",
+    "TaskCompletionAlreadyReviewed": "This task was already reviewed."
+  },
   "auth": {
     "login": {
       "title": "Welcome back",
@@ -33,7 +48,7 @@
       "fullName": "Your name",
       "email": "you@example.com",
       "password": "Your password",
-      "passwordNew": "At least 6 characters",
+      "passwordNew": "At least 8 characters",
       "confirmPassword": "Repeat your password"
     },
     "errors": {

@@ -6,6 +6,7 @@ import { Button, Text } from "@/components/ui";
 import { GoogleGIcon } from "./GoogleGIcon";
 import { authApi } from "@/services/api/auth";
 import { ApiError } from "@/services/api/client";
+import { apiErrorText } from "@/services/api/errorText";
 import { env } from "@/lib/env";
 
 interface Props {
@@ -30,7 +31,7 @@ export function GoogleSignInButton({ onError }: Props) {
     } catch (e) {
       // User dismissing the browser isn't an error worth showing.
       if (e instanceof ApiError && e.message === "cancelled") return;
-      onError?.(e instanceof ApiError ? e.message : t("auth.errors.generic"));
+      onError?.(apiErrorText(e, t));
     } finally {
       setLoading(false);
     }

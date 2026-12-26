@@ -93,14 +93,14 @@ export const authApi = {
       throw new ApiError(0, "cancelled");
     }
     if (result.type !== "success" || !result.url) {
-      throw new ApiError(0, "Falha na autenticação com o Google.");
+      throw new ApiError(0, "google", "GOOGLE_FAILED");
     }
 
     const { queryParams } = Linking.parse(result.url);
     const code = queryParams?.code as string | undefined;
     const error = queryParams?.error as string | undefined;
     if (error || !code) {
-      throw new ApiError(0, "Falha na autenticação com o Google.");
+      throw new ApiError(0, "google", "GOOGLE_FAILED");
     }
 
     const auth = await apiClient.post<AuthResponse>("/api/v1/auth/external/exchange", { code }, false);
