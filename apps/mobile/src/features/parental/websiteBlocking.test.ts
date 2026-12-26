@@ -194,3 +194,12 @@ test("isAdultSearch: escola e uso normal passam", () => {
   assert.equal(isAdultSearch(""), false);
   assert.equal(isAdultSearch(null), false);
 });
+
+test("busca adulta em outros alfabetos e idiomas; palavras inocentes parecidas passam", () => {
+  for (const q of ["порно видео", "ポルノ", "色情", "google.com/search?q=%d0%bf%d0%be%d1%80%d0%bd%d0%be", "videos follando", "onlyfans leak"]) {
+    assert.equal(isAdultSearch(q), true, q);
+  }
+  for (const q of ["портной рядом", "英語 辞書", "100% de desconto", "mamadeira de bebê", "الأنجلوسكسونية"]) {
+    assert.equal(isAdultSearch(q), false, q);
+  }
+});

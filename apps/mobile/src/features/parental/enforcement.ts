@@ -141,7 +141,7 @@ export async function reportUsage(childUserId: string): Promise<void> {
     };
     await send(localDateString(), AppBlock.getUsageToday());
     // Close yesterday once: whatever was used after its last report never got here.
-    const yesterday = localDateString(new Date(Date.now() - 24 * 60 * 60_000));
+    const yesterday = localDateString(previousLocalDay());
     if ((await storage.getItem(USAGE_CLOSED_DAY_KEY)) !== yesterday) {
       const usage = AppBlock.getUsageOnDay(1);
       if (usage) {
@@ -152,6 +152,12 @@ export async function reportUsage(childUserId: string): Promise<void> {
   } catch {
     /* best-effort */
   }
+}
+
+/** Noon of the previous calendar day: "minus 24 h" skips or repeats a day at a DST change. */
+function previousLocalDay(): Date {
+  const d = new Date();
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate() - 1, 12);
 }
 
 export function isUsageAccessEnabled(): boolean {

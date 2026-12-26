@@ -26,8 +26,7 @@ object AppBlockTimeRules {
       val cal = Calendar.getInstance().apply { timeInMillis = nowMillis }
       val nowMinutes = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE)
       val todayBit = dayBit(cal.get(Calendar.DAY_OF_WEEK))
-      val yesterdayCal = Calendar.getInstance().apply { timeInMillis = nowMillis - 24 * 60 * 60 * 1000L }
-      val yesterdayBit = dayBit(yesterdayCal.get(Calendar.DAY_OF_WEEK))
+      val yesterdayBit = yesterdayOf(todayBit)
       for (i in 0 until arr.length()) {
         val w = arr.optJSONObject(i) ?: continue
         val start = w.optInt("s", -1)
@@ -92,7 +91,7 @@ object AppBlockTimeRules {
       val cal = Calendar.getInstance().apply { timeInMillis = nowMillis }
       val nowMinutes = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE)
       val todayBit = dayBit(cal.get(Calendar.DAY_OF_WEEK))
-      val yesterdayBit = dayBit(Calendar.getInstance().apply { timeInMillis = nowMillis - 24 * 60 * 60 * 1000L }.get(Calendar.DAY_OF_WEEK))
+      val yesterdayBit = yesterdayOf(todayBit)
       val active = HashSet<String>()
       for (i in 0 until windows.length()) {
         val w = windows.optJSONObject(i) ?: continue
@@ -138,6 +137,10 @@ object AppBlockTimeRules {
       emptySet()
     }
   }
+
+  /** Weekday before this one. By weekday, not "now minus 24 h": near a daylight-saving
+   *  change that lands two days back (or still today). */
+  private fun yesterdayOf(bit: Int): Int = if (bit == 1) 1 shl 6 else bit shr 1
 
   /** Calendar.DAY_OF_WEEK (1=Sun..7=Sat) → Monday-indexed bit (bit0=Mon). */
   private fun dayBit(calendarDay: Int): Int {

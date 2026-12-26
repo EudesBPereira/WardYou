@@ -23,6 +23,26 @@ export type GuardScreen = "app-info" | "accessibility" | "device-admin" | "unins
  *  installer's uninstall prompt (a different package, a different window). */
 export type GuardKind = "settings" | "installer";
 
+/** What THIS phone writes on its own dangerous screens, read by name from the
+ *  Settings / installer packages (AppBlockSystemLabels.kt). Covers any language and
+ *  OEM wording: the fixed lists below only know pt/en/es/fr, and even in pt an
+ *  Android 12 says "Forcar fechamento", which none of them had. Raw strings;
+ *  empty when the phone hides them (then only the fixed lists apply). */
+export interface SystemLabels {
+  /** Buttons: force stop, uninstall, disable, clear data. */
+  danger: string[];
+  /** "Deactivate this device admin app". */
+  deactivate: string[];
+  /** Templates with the service name: "Use %1$s", "Stop %1$s?". */
+  serviceTemplates: string[];
+  /** Installer prompt: "Uninstall", "Do you want to uninstall this app?". */
+  uninstall: string[];
+  /** Titles of the force-stop / clear-data dialogs. */
+  confirmTitles: string[];
+  /** Bodies of the same dialogs. */
+  confirmBodies: string[];
+}
+
 /** Localized strings (raw, as the device shows them) that only exist on one
  *  specific screen. Kotlin reads them from the app's own resources. */
 export interface GuardMarkers {
@@ -30,6 +50,7 @@ export interface GuardMarkers {
   serviceDescription: string[];
   /** Device-admin description + disable warning -- only on the admin page. */
   adminTexts: string[];
+  system?: SystemLabels;
 }
 
 /** Lowercase, no diacritics, apostrophes -> space, single-spaced. */
@@ -102,6 +123,22 @@ function startsWithWord(t: string, prefix: string): boolean {
   return !/\p{L}/u.test(t[prefix.length]!);
 }
 
+/** `text` is `template` ("Stop %1$s?") filled with something that names the app. */
+function matchesTemplate(text: string, template: string): boolean {
+  const m = /^(.*?)%(?:1\$)?s(.*)$/u.exec(normalizeScreenText(template));
+  if (!m) return false;
+  const head = m[1]!;
+  const tail = stripTail(m[2]!);
+  if (!head.trim() && !tail.trim()) return false; // just the name: any list has it
+  const t = stripTail(text);
+  return t.length <= 80 && t.includes("wardyou") && t.startsWith(head) && t.endsWith(tail);
+}
+
+/** Text up to the first placeholder, normalized. */
+function fixedPart(label: string): string {
+  return normalizeScreenText(label.split("%")[0]!);
+}
+
 /**
  * Which "turn protection off" screen are these window texts, or null when it
  * is anything else (the whole rest of Settings must stay usable).
@@ -118,8 +155,11 @@ export function classifyGuardScreen(
   // first through findAccessibilityNodeInfosByText: one IPC, no tree walk.)
   if (!texts.some((t) => t.includes("wardyou"))) return null;
 
+  const sys = markers.system;
+
   if (kind === "installer") {
-    return texts.some((t) => UNINSTALL_WORDS.some((w) => t.includes(w))) ? "uninstall" : null;
+    const words = [...UNINSTALL_WORDS, ...(sys?.uninstall ?? []).map((l) => stripTail(fixedPart(l))).filter((l) => l.length > 0)];
+    return texts.some((t) => words.some((w) => t.includes(w))) ? "uninstall" : null;
   }
 
   const has = (snips: string[]) => snips.some((s) => s.length > 0 && texts.some((t) => t.includes(s)));
@@ -127,7 +167,10 @@ export function classifyGuardScreen(
   // Device admin page. Only the DEACTIVATE variant is guarded: the activate
   // variant (onboarding, "Ativar este app de administracao") must keep working.
   if (has(markers.adminTexts.map(markerSnippet))) {
-    return texts.some((t) => DEACTIVATE_PREFIXES.some((p) => startsWithWord(t, p))) ? "device-admin" : null;
+    const own = (sys?.deactivate ?? []).map((l) => stripTail(normalizeScreenText(l)));
+    return texts.some((t) => DEACTIVATE_PREFIXES.some((p) => startsWithWord(t, p)) || own.includes(stripTail(t)))
+      ? "device-admin"
+      : null;
   }
 
   // Accessibility detail page of OUR service (the list of services does not
@@ -136,14 +179,16 @@ export function classifyGuardScreen(
   if (
     has(markers.serviceDescription.map(markerSnippet)) ||
     withName.some((t) => t.length <= 60 && USE_PREFIXES.some((p) => t.startsWith(p))) ||
-    withName.some((t) => t.length <= 80 && STOP_PREFIXES.some((p) => t.startsWith(p)))
+    withName.some((t) => t.length <= 80 && STOP_PREFIXES.some((p) => t.startsWith(p))) ||
+    withName.some((t) => (sys?.serviceTemplates ?? []).some((tpl) => matchesTemplate(t, tpl)))
   ) {
     return "accessibility";
   }
 
   // App info (and its storage sub-page): the app name + a button that can
   // stop, remove or wipe the app.
-  if (texts.some((t) => t.length <= 40 && DANGER_BUTTONS.includes(stripTail(t)))) return "app-info";
+  const own = (sys?.danger ?? []).map((l) => stripTail(normalizeScreenText(l))).filter((l) => l.length > 0);
+  if (texts.some((t) => (t.length <= 40 && DANGER_BUTTONS.includes(stripTail(t))) || own.includes(stripTail(t)))) return "app-info";
 
   return null;
 }
@@ -195,8 +240,15 @@ const CONFIRM_BODIES = [
 ];
 
 /** Does this window show the confirmation of force-stop / clear-data? */
-export function isDangerConfirmation(rawTexts: string[]): boolean {
+export function isDangerConfirmation(rawTexts: string[], system?: SystemLabels): boolean {
+  // Compared WITH the final "?": without it a title equals the button of the page
+  // itself ("Force stop"), and the trusted page must stay open.
+  const buttons = new Set((system?.danger ?? []).map(normalizeScreenText));
+  const titles = (system?.confirmTitles ?? []).map(normalizeScreenText).filter((l) => l.length > 0 && !buttons.has(l));
+  const bodies = (system?.confirmBodies ?? []).map((l) => fixedPart(l).slice(0, 32)).filter((l) => l.length >= 8);
   for (const raw of rawTexts) {
+    const own = normalizeScreenText(raw);
+    if (titles.includes(own) || bodies.some((b) => own.startsWith(b))) return true;
     const t = normalizeScreenText(raw).replace(/^[¿¡]+\s*/u, "");
     if (!t || t.length > 120) continue;
     if (CONFIRM_BODIES.some((b) => t.startsWith(b))) return true;
@@ -222,5 +274,5 @@ export function guardDecision(
   const screen = classifyGuardScreen(rawTexts, kind, markers);
   if (!trusted || kind !== "settings") return screen;
   if (screen !== null && screen !== "app-info") return screen;
-  return isDangerConfirmation(rawTexts) ? "confirm" : null;
+  return isDangerConfirmation(rawTexts, markers.system) ? "confirm" : null;
 }

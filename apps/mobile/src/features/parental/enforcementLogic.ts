@@ -162,8 +162,9 @@ export function isWithinWindow(now: Date, startTime: string, endTime: string, da
   // Overnight window: either it started today (and hasn't hit midnight yet)
   // or it started yesterday (by yesterday's days-of-week bit) and hasn't
   // reached its end time yet today.
-  const yesterday = new Date(now.getTime() - 24 * 60 * 60_000);
-  const yesterdayBit = dayBit(yesterday);
+  // By weekday, not "now minus 24 h": near a daylight-saving change that lands
+  // two days back (or still today). Same rule in AppBlockTimeRules.kt.
+  const yesterdayBit = todayBit === 1 ? 1 << 6 : todayBit >> 1;
   const startedToday = (daysOfWeek & todayBit) !== 0 && nowMinutes >= start;
   const continuesFromYesterday = (daysOfWeek & yesterdayBit) !== 0 && nowMinutes < end;
   return startedToday || continuesFromYesterday;

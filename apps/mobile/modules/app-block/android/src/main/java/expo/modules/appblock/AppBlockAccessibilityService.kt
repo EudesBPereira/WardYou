@@ -259,6 +259,7 @@ class AppBlockAccessibilityService : AccessibilityService() {
       "com.google.android.packageinstaller",
       "com.android.packageinstaller",
       "com.miui.packageinstaller",
+      "com.miui.global.packageinstaller", // global ROMs (Redmi Note 10)
       "com.samsung.android.packageinstaller",
     )
 
@@ -828,6 +829,7 @@ class AppBlockAccessibilityService : AccessibilityService() {
           AppBlockLang.text(applicationContext, R.string.antifurto_admin_disable_warning),
         ),
         trusted,
+        AppBlockSystemLabels.get(applicationContext),
       )
       if (screen == null) {
         if (!mentionsApp) {

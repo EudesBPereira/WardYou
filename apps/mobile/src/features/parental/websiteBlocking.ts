@@ -116,8 +116,24 @@ export function hostHasAdultKeyword(host: string): boolean {
 // Whole search words that mean "explicit" in pt/en/es/fr (matched per word,
 // after removing accents). "sexo"/"sex" are deliberately absent: a child
 // researching "sexo dos animais" for school must not be blocked.
-const ADULT_SEARCH_PREFIXES = ["porn", "hentai", "xvideo", "xnxx", "pornhub"];
-const ADULT_SEARCH_WORDS = new Set(["xxx", "nudes", "nsfw", "putaria", "safadas", "safada"]);
+const ADULT_SEARCH_PREFIXES = ["porn", "hentai", "xvideo", "xnxx", "pornhub", "onlyfans", "camgirl"];
+const ADULT_SEARCH_WORDS = new Set([
+  "xxx", "nudes", "nsfw", "milf", "rule34",
+  "putaria", "safadas", "safada",
+  "follando", "tetonas", "culonas",
+]);
+// Other alphabets, matched anywhere: they have no a-z words (and some no spaces).
+// Only terms with no innocent use inside another word.
+const ADULT_SEARCH_OTHER_SCRIPTS = ["порно", "хентай", "ポルノ", "エロ動画", "色情", "포르노", "야동", "إباحي", "πορνο", "פורנו", "पोर्न"];
+
+/** "%d0%bf..." -> text; a malformed escape leaves the text as it was. */
+function decodeQuery(s: string): string {
+  try {
+    return decodeURIComponent(s);
+  } catch {
+    return s;
+  }
+}
 
 /**
  * True when what the address bar shows is a SEARCH for explicit content:
@@ -127,6 +143,8 @@ const ADULT_SEARCH_WORDS = new Set(["xxx", "nudes", "nsfw", "putaria", "safadas"
  */
 export function isAdultSearch(rawBarText: string | null | undefined): boolean {
   if (!rawBarText) return false;
+  const decoded = decodeQuery(rawBarText.toLowerCase());
+  if (ADULT_SEARCH_OTHER_SCRIPTS.some((w) => decoded.includes(w))) return true;
   let text = rawBarText.toLowerCase();
   const q = text.indexOf("?");
   if (q >= 0 && /^([a-z][a-z0-9+.-]*:\/\/)?[^\s/?#]+\.[^\s/?#]+/.test(text)) {

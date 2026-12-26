@@ -189,3 +189,52 @@ test("confianca NAO vale para acessibilidade, admin nem desinstalacao", () => {
 test("fora da confianca, dialogo sem o nome do app nao e da guarda", () => {
   assert.equal(guardDecision(["Forçar parada?", "Cancelar", "OK"], "settings", PT, false), null);
 });
+
+// --- any language: labels read from the phone itself ------------------------
+
+const DE: GuardMarkers = {
+  // No German in WardYou: Settings shows our default (English) description.
+  ...EN,
+  system: {
+    danger: ["Beenden erzwingen", "Deinstallieren", "Deaktivieren", "Speicherinhalt löschen"],
+    deactivate: ["Diese App zur Geräteverwaltung deaktivieren"],
+    serviceTemplates: ["%1$s verwenden", "%1$s beenden?"],
+    uninstall: ["Deinstallieren", "Möchtest du diese App deinstallieren?"],
+    confirmTitles: ["Beenden erzwingen?", "App-Daten löschen?"],
+    confirmBodies: ["Wenn du das Beenden einer App erzwingst, funktioniert sie möglicherweise nicht mehr richtig."],
+  },
+};
+
+test("alemao: as quatro telas perigosas sao reconhecidas pelos textos do proprio aparelho", () => {
+  assert.equal(classifyGuardScreen(["App-Info", "WardYou", "Beenden erzwingen"], "settings", DE), "app-info");
+  assert.equal(classifyGuardScreen(["WardYou Protection verwenden", "Optionen"], "settings", DE), "accessibility");
+  assert.equal(classifyGuardScreen(["WardYou Protection beenden?", "Abbrechen"], "settings", DE), "accessibility");
+  assert.equal(
+    classifyGuardScreen(["WardYou", DE.adminTexts[0]!, "Diese App zur Geräteverwaltung deaktivieren"], "settings", DE),
+    "device-admin",
+  );
+  assert.equal(classifyGuardScreen(["WardYou", "Möchtest du diese App deinstallieren?"], "installer", DE), "uninstall");
+});
+
+test("alemao: o resto das Configuracoes continua livre", () => {
+  assert.equal(classifyGuardScreen(["Bedienungshilfen", "WardYou Protection", "TalkBack"], "settings", DE), null);
+  assert.equal(classifyGuardScreen(["WLAN", "Beenden erzwingen"], "settings", DE), null); // sem o nome do app
+  assert.equal(classifyGuardScreen(["WardYou", "Benachrichtigungen deaktivieren"], "settings", DE), null);
+  assert.equal(classifyGuardScreen(["WardYou", "Möchtest du diese App installieren?"], "installer", DE), null);
+});
+
+test("alemao: atalho do proprio app abre a pagina, mas a confirmacao e barrada", () => {
+  assert.equal(guardDecision(["App-Info", "WardYou", "Beenden erzwingen"], "settings", DE, true), null);
+  assert.equal(guardDecision(["Beenden erzwingen?", "OK"], "settings", DE, true), "confirm");
+  assert.equal(guardDecision([DE.system!.confirmBodies[0]!], "settings", DE, true), "confirm");
+});
+
+test("japones (sem espacos) e o portugues do Android 12, que a lista fixa nao tinha", () => {
+  const ja = { ...EN, system: { ...DE.system!, danger: ["強制停止"], serviceTemplates: ["%1$s を使用"], confirmTitles: ["強制停止しますか？"] } };
+  assert.equal(classifyGuardScreen(["WardYou", "強制停止"], "settings", ja), "app-info");
+  assert.equal(classifyGuardScreen(["WardYou Protection を使用"], "settings", ja), "accessibility");
+  assert.equal(guardDecision(["強制停止しますか？"], "settings", ja, true), "confirm");
+  const pt12 = ["WardYou", "Forçar fechamento"];
+  assert.equal(classifyGuardScreen(pt12, "settings", PT), null);
+  assert.equal(classifyGuardScreen(pt12, "settings", { ...PT, system: { ...DE.system!, danger: ["Forçar fechamento"] } }), "app-info");
+});

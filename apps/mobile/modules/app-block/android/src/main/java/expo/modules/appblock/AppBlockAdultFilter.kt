@@ -59,8 +59,21 @@ object AppBlockAdultFilter {
     return ADULT_HOST_WORDS.any { h.contains(it) }
   }
 
-  private val ADULT_SEARCH_PREFIXES = listOf("porn", "hentai", "xvideo", "xnxx", "pornhub")
-  private val ADULT_SEARCH_WORDS = setOf("xxx", "nudes", "nsfw", "putaria", "safadas", "safada")
+  private val ADULT_SEARCH_PREFIXES = listOf("porn", "hentai", "xvideo", "xnxx", "pornhub", "onlyfans", "camgirl")
+  private val ADULT_SEARCH_WORDS = setOf(
+    "xxx", "nudes", "nsfw", "milf", "rule34",
+    "putaria", "safadas", "safada",
+    "follando", "tetonas", "culonas",
+  )
+  /** Other alphabets, matched anywhere (see websiteBlocking.ts). */
+  private val ADULT_SEARCH_OTHER_SCRIPTS =
+    listOf("порно", "хентай", "ポルノ", "エロ動画", "色情", "포르노", "야동", "إباحي", "πορνο", "פורנו", "पोर्न")
+
+  private fun decodeQuery(s: String): String = try {
+    java.net.URLDecoder.decode(s, "UTF-8")
+  } catch (e: Exception) {
+    s
+  }
   private val URLISH = Regex("^([a-z][a-z0-9+.-]*://)?[^\\s/?#]+\\.[^\\s/?#]+")
   private val PCT = Regex("%[0-9a-f]{2}")
   private val QSEP = Regex("[&=+_]")
@@ -69,6 +82,8 @@ object AppBlockAdultFilter {
 
   fun isAdultSearch(rawBarText: String?): Boolean {
     if (rawBarText.isNullOrEmpty()) return false
+    val decoded = decodeQuery(rawBarText.lowercase())
+    if (ADULT_SEARCH_OTHER_SCRIPTS.any { decoded.contains(it) }) return true
     var text = rawBarText.lowercase()
     val q = text.indexOf('?')
     if (q >= 0 && URLISH.containsMatchIn(text)) {

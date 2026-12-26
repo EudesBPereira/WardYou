@@ -35,6 +35,6 @@ export function isTaskAvailable(
   if (approvedDates.length === 0) return true;
   if (!task.isRecurring) return false; // pago uma vez, para sempre
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const tomorrow = new Date(today.getTime() + 24 * 60 * 60_000);
+  const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
   return !approvedDates.some((d) => d >= today && d < tomorrow); // ja pago hoje?
 }

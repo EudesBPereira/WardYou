@@ -42,6 +42,18 @@ object AppBlockSettingsGuard {
   private val STOP_PREFIXES = listOf("parar ", "stop ", "detener ", "arreter ")
   private val UNINSTALL_WORDS = listOf("desinstal", "uninstall")
 
+  /** See SystemLabels in settingsGuard.ts: what THIS phone writes on those screens. */
+  data class SystemLabels(
+    val danger: List<String> = emptyList(),
+    val deactivate: List<String> = emptyList(),
+    val serviceTemplates: List<String> = emptyList(),
+    val uninstall: List<String> = emptyList(),
+    val confirmTitles: List<String> = emptyList(),
+    val confirmBodies: List<String> = emptyList(),
+  )
+
+  private val TEMPLATE = Regex("^(.*?)%(?:1\\$)?s(.*)$")
+
   /** Lowercase, no diacritics, apostrophes -> space, single-spaced. */
   fun normalize(s: String): String =
     Normalizer.normalize(s, Normalizer.Form.NFD)
@@ -60,6 +72,20 @@ object AppBlockSettingsGuard {
     return !t[prefix.length].isLetter()
   }
 
+  private fun stripTail(t: String): String = t.replace(TAIL, "")
+
+  private fun matchesTemplate(text: String, template: String): Boolean {
+    val m = TEMPLATE.find(normalize(template)) ?: return false
+    val head = m.groupValues[1]
+    val tail = stripTail(m.groupValues[2])
+    if (head.isBlank() && tail.isBlank()) return false // just the name: any list has it
+    val t = stripTail(text)
+    return t.length <= 80 && t.contains("wardyou") && t.startsWith(head) && t.endsWith(tail)
+  }
+
+  /** Text up to the first placeholder, normalized. */
+  private fun fixedPart(label: String): String = normalize(label.substringBefore('%'))
+
   /**
    * @param serviceDescription localized accessibility-service descriptions
    * @param adminTexts localized device-admin description + disable warnings
@@ -70,12 +96,14 @@ object AppBlockSettingsGuard {
     kind: String,
     serviceDescription: List<String>,
     adminTexts: List<String>,
+    system: SystemLabels = SystemLabels(),
   ): String? {
     val texts = rawTexts.map { normalize(it) }.filter { it.isNotEmpty() }
     if (texts.none { it.contains("wardyou") }) return null
 
     if (kind == KIND_INSTALLER) {
-      return if (texts.any { t -> UNINSTALL_WORDS.any { t.contains(it) } }) SCREEN_UNINSTALL else null
+      val words = UNINSTALL_WORDS + system.uninstall.map { stripTail(fixedPart(it)) }.filter { it.isNotEmpty() }
+      return if (texts.any { t -> words.any { t.contains(it) } }) SCREEN_UNINSTALL else null
     }
 
     fun has(snips: List<String>) = snips.any { s -> s.isNotEmpty() && texts.any { it.contains(s) } }
@@ -83,19 +111,23 @@ object AppBlockSettingsGuard {
     // Device admin: only the DEACTIVATE variant is guarded (activation, used by
     // the onboarding, must keep working).
     if (has(adminTexts.map { snippet(it) })) {
-      return if (texts.any { t -> DEACTIVATE_PREFIXES.any { startsWithWord(t, it) } }) SCREEN_DEVICE_ADMIN else null
+      val own = system.deactivate.map { stripTail(normalize(it)) }
+      val off = texts.any { t -> DEACTIVATE_PREFIXES.any { startsWithWord(t, it) } || own.contains(stripTail(t)) }
+      return if (off) SCREEN_DEVICE_ADMIN else null
     }
 
     val withName = texts.filter { it.contains("wardyou") }
     if (
       has(serviceDescription.map { snippet(it) }) ||
       withName.any { t -> t.length <= 60 && USE_PREFIXES.any { t.startsWith(it) } } ||
-      withName.any { t -> t.length <= 80 && STOP_PREFIXES.any { t.startsWith(it) } }
+      withName.any { t -> t.length <= 80 && STOP_PREFIXES.any { t.startsWith(it) } } ||
+      withName.any { t -> system.serviceTemplates.any { matchesTemplate(t, it) } }
     ) {
       return SCREEN_ACCESSIBILITY
     }
 
-    if (texts.any { it.length <= 40 && DANGER_BUTTONS.contains(it.replace(TAIL, "")) }) return SCREEN_APP_INFO
+    val own = system.danger.map { stripTail(normalize(it)) }.filter { it.isNotEmpty() }
+    if (texts.any { (it.length <= 40 && DANGER_BUTTONS.contains(stripTail(it))) || own.contains(stripTail(it)) }) return SCREEN_APP_INFO
     return null
   }
 
@@ -125,8 +157,15 @@ object AppBlockSettingsGuard {
   )
 
   /** Does this window show the confirmation of force-stop / clear-data? */
-  fun isDangerConfirmation(rawTexts: List<String>): Boolean {
+  fun isDangerConfirmation(rawTexts: List<String>, system: SystemLabels = SystemLabels()): Boolean {
+    // Compared WITH the final "?": without it a title equals the button of the page
+    // itself ("Force stop"), and the trusted page must stay open.
+    val buttons = system.danger.map { normalize(it) }.toSet()
+    val titles = system.confirmTitles.map { normalize(it) }.filter { it.isNotEmpty() && !buttons.contains(it) }
+    val bodies = system.confirmBodies.map { fixedPart(it).take(32) }.filter { it.length >= 8 }
     for (raw in rawTexts) {
+      val own = normalize(raw)
+      if (titles.contains(own) || bodies.any { own.startsWith(it) }) return true
       val t = normalize(raw).replace(LEADING_INVERTED, "")
       if (t.isEmpty() || t.length > 120) continue
       if (CONFIRM_BODIES.any { t.startsWith(it) }) return true
@@ -148,10 +187,11 @@ object AppBlockSettingsGuard {
     serviceDescription: List<String>,
     adminTexts: List<String>,
     trusted: Boolean,
+    system: SystemLabels = SystemLabels(),
   ): String? {
-    val screen = classify(rawTexts, kind, serviceDescription, adminTexts)
+    val screen = classify(rawTexts, kind, serviceDescription, adminTexts, system)
     if (!trusted || kind != KIND_SETTINGS) return screen
     if (screen != null && screen != SCREEN_APP_INFO) return screen
-    return if (isDangerConfirmation(rawTexts)) SCREEN_CONFIRM else null
+    return if (isDangerConfirmation(rawTexts, system)) SCREEN_CONFIRM else null
   }
 }

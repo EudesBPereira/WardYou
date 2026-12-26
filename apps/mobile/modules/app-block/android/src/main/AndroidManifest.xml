@@ -72,6 +72,17 @@
     <package android:name="com.huawei.systemmanager" />
     <package android:name="com.coloros.safecenter" />
     <package android:name="com.vivo.permissionmanager" />
+    <!-- Read only for their own button texts ("Force stop", "Uninstall"), so the
+         Settings guard works in the language the phone is set to
+         (AppBlockSystemLabels). Fixed system packages, no app list. -->
+    <package android:name="com.android.settings" />
+    <package android:name="com.samsung.android.settings" />
+    <package android:name="com.miui.securitycenter" />
+    <package android:name="com.google.android.packageinstaller" />
+    <package android:name="com.android.packageinstaller" />
+    <package android:name="com.miui.packageinstaller" />
+    <package android:name="com.miui.global.packageinstaller" />
+    <package android:name="com.samsung.android.packageinstaller" />
   </queries>
   <!-- "Shield" keep-alive foreground service: keeps the process at foreground
        priority while enforcement is on, so OEM task killers (MIUI etc.) don't
