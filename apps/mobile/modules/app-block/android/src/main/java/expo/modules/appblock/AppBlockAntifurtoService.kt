@@ -93,12 +93,11 @@ import kotlin.math.sqrt
  *     above ~1 h/24 h with the screen off, so this path should stay the rare
  *     exception. Never use it when path 1 exists.
  *
- * CALIBRATION: THRESHOLD_G below has never been tuned against real-world
- * data (tracked in SUMMARY.md). It is confirmed to fire for a deliberate,
- * hard shake (founder test, 2026-09-13) — it is NOT confirmed to avoid
- * false positives from a dropped bag, a hard pothole, etc. Every peak above
- * NOTABLE_G is logged (tag "wardyou-antifurto") specifically so the next
- * round can calibrate from real magnitudes instead of another guess.
+ * WHAT COUNTS AS A SNATCH lives in SnatchDetector (pure, unit-tested): a hard
+ * pull is only a suspicion, confirmed by strong movement in the next seconds.
+ * Before 2026-12-26 the pull alone fired, and dropping the phone on the sofa set
+ * off the siren. Every suspicion and its outcome is logged (magnitudes only,
+ * tag "wardyou-antifurto") to calibrate from real use.
  */
 class AppBlockAntifurtoService : Service(), SensorEventListener {
   companion object {
@@ -112,23 +111,6 @@ class AppBlockAntifurtoService : Service(), SensorEventListener {
       (context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager)?.cancel(TRIGGER_NOTIFICATION_ID)
     }
     const val LOG_TAG = "wardyou-antifurto"
-
-    // Same value as the retired JS detector (useRushDetection.ts) — see the
-    // CALIBRATION note above. Do not change this without real-device data.
-    // Subido de 2.2 para 2.8 em 13/09. 2.2 vinha de um palpite de quando a
-    // deteccao so rodava em primeiro plano; com o detector nativo 24h,
-    // manuseio comum (pousar na mesa, guardar no bolso) passava desse valor o
-    // tempo todo. Sacudidas deliberadas medidas no aparelho deram 2.30G a
-    // 6.79G, entao 2.8 continua bem abaixo de um arranque de verdade.
-    private const val THRESHOLD_G = 2.8f
-
-    /** Quantas leituras acima do limiar confirmam um arranque. */
-    private const val CONFIRM_SAMPLES = 3
-
-    /** Janela em que essas leituras precisam cair. A ~16Hz (SENSOR_DELAY_UI)
-     *  cabem ~8 amostras aqui -- exigir 3 pede aceleracao SUSTENTADA, nao um
-     *  esbarrao. */
-    private const val CONFIRM_WINDOW_MS = 500L
 
     // Silencio do detector APOS um disparo CONFIRMADO (M4). Era 5s (COOLDOWN_MS),
     // so o bastante para uma sacudida continua nao disparar varias vezes por
@@ -163,7 +145,7 @@ class AppBlockAntifurtoService : Service(), SensorEventListener {
     private const val LOCK_DELAY_MS = 1_200L
 
     // Floor for a magnitude worth logging even when it does NOT cross
-    // THRESHOLD_G — calibration data for peaks that almost triggered. Below
+    // the detector's threshold — calibration data for peaks that almost triggered. Below
     // this is ordinary pocket/handbag jostling, walking, etc.
     private const val NOTABLE_G = 1.5f
     private const val LOG_MIN_INTERVAL_MS = 250L
@@ -200,10 +182,7 @@ class AppBlockAntifurtoService : Service(), SensorEventListener {
 
   private val lockHandler = Handler(Looper.getMainLooper())
   private var sensorManager: SensorManager? = null
-  /** Carimbos das ultimas leituras acima do limiar (anel), para exigir
-   *  confirmacao antes de disparar. Ver onSensorChanged. */
-  private val spikeTimes = LongArray(CONFIRM_SAMPLES)
-  private var spikeIndex = 0
+  private val detector = SnatchDetector()
   private var lastTriggerAt = 0L
   private var lastLogAt = 0L
   /** Only held on the no-wake-up-sensor fallback path; see class doc. */
@@ -436,41 +415,26 @@ class AppBlockAntifurtoService : Service(), SensorEventListener {
       lastLogAt = now
       // CALIBRATION DATA — see the class doc. Never log x/y/z raw or
       // anything else identifying; just the scalar magnitude.
-      Log.i(LOG_TAG, "peak magnitude=" + String.format("%.2f", magnitude) + "G threshold=" + THRESHOLD_G + "G")
+      Log.i(LOG_TAG, "peak magnitude=" + String.format("%.2f", magnitude) + "G threshold=" + SnatchDetector.DEFAULT_THRESHOLD_G + "G")
     }
 
-    if (magnitude < THRESHOLD_G) return
-    if (now - lastTriggerAt < RETRIGGER_QUIET_MS) return
-
-    // CONFIRMACAO, nao pico isolado.
-    //
-    // So o limiar nao basta, e o fundador provou isso em uso real ("qualquer
-    // coisa aciona"): pousar o telefone na mesa, guarda-lo no bolso ou pega-lo
-    // depressa produzem um pico unico de 2-3G. Ate 13/09 isso nunca aparecera
-    // porque a deteccao era em JS e so rodava com o app ABERTO na tela de SOS
-    // -- uma fracao minuscula do tempo, quase sempre com o aparelho parado na
-    // mao. O limiar nunca tinha sido exercitado de verdade; ao virar 24h
-    // nativo, virou alarme falso constante.
-    //
-    // A diferenca entre um esbarrao e um arranque nao esta na altura do pico,
-    // esta na DURACAO: um esbarrao e uma amostra, um arranque sao varias
-    // amostras seguidas de aceleracao alta enquanto o braco puxa o aparelho.
-    // Entao exigimos CONFIRM_SAMPLES leituras acima do limiar dentro de
-    // CONFIRM_WINDOW_MS. Pico solitario e descartado -- e LOGADO, para
-    // continuarmos calibrando com dado real em vez de palpite.
-    spikeTimes[spikeIndex] = eventMs
-    spikeIndex = (spikeIndex + 1) % spikeTimes.size
-    val recentes = spikeTimes.count { it > 0L && eventMs - it in 0L..CONFIRM_WINDOW_MS }
-    if (recentes < CONFIRM_SAMPLES) {
-      Log.i(
-        LOG_TAG,
-        "pico " + String.format("%.2f", magnitude) + "G sem confirmacao (" +
-          recentes + "/" + CONFIRM_SAMPLES + " em " + CONFIRM_WINDOW_MS + "ms) -- ignorado",
-      )
+    val result = detector.onSample(eventMs, magnitude) ?: return
+    when (result.verdict) {
+      SnatchDetector.Verdict.SUSPECT -> {
+        Log.i(LOG_TAG, "SUSPEITA de arranque, observando os proximos segundos: ${result.detail}")
+        return
+      }
+      SnatchDetector.Verdict.DISCARDED -> {
+        Log.i(LOG_TAG, "suspeita DESCARTADA: ${result.detail}")
+        return
+      }
+      SnatchDetector.Verdict.SNATCH -> Log.i(LOG_TAG, "arranque CONFIRMADO: ${result.detail}")
+    }
+    if (now - lastTriggerAt < RETRIGGER_QUIET_MS) {
+      Log.i(LOG_TAG, "arranque dentro do silencio pos-disparo -- ignorado")
       return
     }
     lastTriggerAt = now
-    spikeTimes.fill(0L)
     // How late did the hub hand us this sample? On the A2 test (screen off,
     // phone on battery) this line is the measurement that decides whether the
     // wake-up path really works.
@@ -484,7 +448,7 @@ class AppBlockAntifurtoService : Service(), SensorEventListener {
   }
 
   private fun handleTrigger(atMs: Long) {
-    Log.i(LOG_TAG, "TRIGGER magnitude>=${THRESHOLD_G}G")
+    Log.i(LOG_TAG, "TRIGGER")
     val context = applicationContext
     // ORDEM IMPORTA, e a primeira versao errou nisto: a sirene e o despertar do
     // app vem ANTES da trava de tela.

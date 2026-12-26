@@ -1443,7 +1443,7 @@
     },
     "antifurtoDeviceAdmin": {
       "title": "Travar a tela no roubo",
-      "intro": "Com o Modo Guarda armado, se alguém arrancar o celular da sua mão, o WardYou pode travar a tela na hora, e só a sua digital ou o seu PIN desbloqueiam. Para isso ele usa o administrador do aparelho, apenas para o comando “bloquear tela”.",
+      "intro": "Com o Modo Guarda armado, se alguém arrancar o celular da sua mão, o WardYou pode travar a tela em poucos segundos, e só a sua digital ou o seu PIN desbloqueiam. Para isso ele usa o administrador do aparelho, apenas para o comando “bloquear tela”.",
       "notTitle": "O que ele NÃO faz",
       "not": "Neste uso o WardYou não apaga dados, não muda sua senha, não lê o que há na tela e não envia nada a ninguém.",
       "note": "Você pode desativar quando quiser em Ajustes → Segurança → Apps de administração do dispositivo. Enquanto estiver ativo, o Android pede que você o desative antes de desinstalar o WardYou."

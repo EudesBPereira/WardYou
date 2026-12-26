@@ -1443,7 +1443,7 @@
     },
     "antifurtoDeviceAdmin": {
       "title": "Bloquear la pantalla si te roban el teléfono",
-      "intro": "Con el Modo Guardia activado, si alguien te arrebata el teléfono de la mano, WardYou puede bloquear la pantalla al instante y solo tu huella o tu PIN la desbloquean. Para eso usa el administrador del dispositivo, solo para la acción «bloquear pantalla».",
+      "intro": "Con el Modo Guardia activado, si alguien te arrebata el teléfono de la mano, WardYou puede bloquear la pantalla en pocos segundos y solo tu huella o tu PIN la desbloquean. Para eso usa el administrador del dispositivo, solo para la acción «bloquear pantalla».",
       "notTitle": "Qué NO hace",
       "not": "En este uso WardYou no borra datos, no cambia tu contraseña, no lee lo que hay en la pantalla y no envía nada a nadie.",
       "note": "Puedes desactivarlo cuando quieras en Ajustes → Seguridad → Apps de administración del dispositivo. Mientras esté activo, Android te pide desactivarlo antes de desinstalar WardYou."

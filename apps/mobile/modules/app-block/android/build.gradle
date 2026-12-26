@@ -22,4 +22,6 @@ dependencies {
   // para o Gradle nao resolver duas. Sem Play Services o app segue so com o FGS
   // de presenca (o registro loga "indisponivel").
   implementation 'com.google.android.gms:play-services-location:21.0.1'
+  // SnatchDetectorTest: gradlew :app-block:testReleaseUnitTest
+  testImplementation 'junit:junit:4.13.2'
 }

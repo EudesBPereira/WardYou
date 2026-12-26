@@ -1443,7 +1443,7 @@
     },
     "antifurtoDeviceAdmin": {
       "title": "Verrouiller l'écran en cas de vol",
-      "intro": "Avec le Mode Garde armé, si quelqu'un vous arrache le téléphone des mains, WardYou peut verrouiller l'écran immédiatement, et seules votre empreinte ou votre code PIN le déverrouillent. Pour cela, il utilise l'administrateur de l'appareil, uniquement pour l'action « verrouiller l'écran ».",
+      "intro": "Avec le Mode Garde armé, si quelqu'un vous arrache le téléphone des mains, WardYou peut verrouiller l'écran en quelques secondes, et seules votre empreinte ou votre code PIN le déverrouillent. Pour cela, il utilise l'administrateur de l'appareil, uniquement pour l'action « verrouiller l'écran ».",
       "notTitle": "Ce qu'il ne fait PAS",
       "not": "Dans cet usage, WardYou n'efface pas de données, ne change pas votre mot de passe, ne lit pas ce qui est à l'écran et n'envoie rien à personne.",
       "note": "Vous pouvez le désactiver à tout moment dans Paramètres → Sécurité → Applis d'administration de l'appareil. Tant qu'il est actif, Android vous demande de le désactiver avant de désinstaller WardYou."

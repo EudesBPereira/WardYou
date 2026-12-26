@@ -1443,7 +1443,7 @@
     },
     "antifurtoDeviceAdmin": {
       "title": "Lock the screen if your phone is snatched",
-      "intro": "With Guard Mode armed, if someone snatches your phone, WardYou can lock the screen immediately, so only your fingerprint or PIN unlocks it. To do this it uses the device administrator, only for the \"lock screen\" action.",
+      "intro": "With Guard Mode armed, if someone snatches your phone, WardYou can lock the screen within seconds, so only your fingerprint or PIN unlocks it. To do this it uses the device administrator, only for the \"lock screen\" action.",
       "notTitle": "What it does NOT do",
       "not": "For this purpose WardYou does not erase data, change your password, read what is on your screen or send anything to anyone.",
       "note": "You can turn it off anytime in Settings → Security → Device admin apps. While it is on, Android asks you to turn it off before uninstalling WardYou."
