@@ -33,6 +33,8 @@ números". Um agente fez a auditoria (22 itens). O padrão está em [docs/PADRAO
   fechamento", e o desinstalador `com.miui.global.packageinstaller` não era vigiado.
 - **Horário de verão**: "ontem" era "24 horas a menos"; agora é pelo calendário.
 - **Site**: en/es/fr sem LGPD/ANPD como lei do leitor e sem 190/192.
+- **Antifurto no iPhone**: um único pico de 2,2G tocava a sirene. `snatchDetector.ts` repete a regra do
+  `SnatchDetector.kt` (mesmos 9 casos); mudar um exige mudar o outro. Sem teste em iPhone.
 - **Conferido em tela** (emulador em inglês dos EUA e em alemão, Android 14). Apareceram e foram corrigidos
   (`ad5db33`): a info do app do Android 14 puro é Compose e não responde a
   `findAccessibilityNodeInfosByText`, então ficava sem guarda; o instalador do Google guarda os textos sob

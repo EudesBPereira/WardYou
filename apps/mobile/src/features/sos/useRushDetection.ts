@@ -1,12 +1,10 @@
 import { useEffect, useRef } from "react";
 import { Platform } from "react-native";
 import { Accelerometer } from "expo-sensors";
+import { createSnatchDetector } from "./snatchDetector";
 
-const UPDATE_INTERVAL_MS = 100;
-// Resting magnitude is ~1g; a sudden grab-and-run yank spikes well above it.
-// Untuned guess — docs/antifurto.md flags sensitivity as an open decision that
-// needs real-device testing (this repo has none available) before shipping.
-const THRESHOLD_G = 2.2;
+// Same pace as the native Android detector (~16 readings per second).
+const UPDATE_INTERVAL_MS = 60;
 const COOLDOWN_MS = 5_000;
 
 /**
@@ -30,6 +28,10 @@ const COOLDOWN_MS = 5_000;
  * no screen-lock path — see AntifurtoAlarmOverlay.tsx), so it keeps this
  * foreground-only JS fallback, same limits as before, until iOS gets its own
  * native path.
+ *
+ * FIXED 2026-12-26: one single reading above 2.2G fired the siren, so putting the
+ * phone down was enough. It now follows the Android rule (snatchDetector.ts).
+ * Not yet tried on a real iPhone.
  */
 export function useRushDetection(armed: boolean, onDetected: () => void) {
   const lastTriggerRef = useRef(0);
@@ -39,10 +41,11 @@ export function useRushDetection(armed: boolean, onDetected: () => void) {
   useEffect(() => {
     if (!armed || Platform.OS !== "ios") return;
     Accelerometer.setUpdateInterval(UPDATE_INTERVAL_MS);
+    const detect = createSnatchDetector();
     const sub = Accelerometer.addListener(({ x, y, z }) => {
       const magnitude = Math.sqrt(x * x + y * y + z * z);
       const now = Date.now();
-      if (magnitude > THRESHOLD_G && now - lastTriggerRef.current > COOLDOWN_MS) {
+      if (detect(now, magnitude) === "snatch" && now - lastTriggerRef.current > COOLDOWN_MS) {
         lastTriggerRef.current = now;
         onDetectedRef.current();
       }

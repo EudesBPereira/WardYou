@@ -17,7 +17,7 @@ na Play, DNS e e-mail.
 | Não testado | Existe no código e não foi exercitado |
 
 Baterias automáticas, todas passando no QA em 2026-12-26: crianças 93/93, lançamento 76/76, trajetos
-21/21, aprovação em tempo real 9/9, modos 98/98 (antifurto 37/37 em 2026-12-21). Testes unitários: app 292/292,
+21/21, aprovação em tempo real 9/9, modos 98/98 (antifurto 37/37 em 2026-12-21). Testes unitários: app 301/301,
 servidor 267/267.
 
 ## Resumo
@@ -360,7 +360,7 @@ Não testado:
 - Cancelar o alarme do Modo Guarda nos 5 s com PIN (a janela real é de cerca de 2,5 s depois da trava).
 - Antifurto com a tela apagada por 30 min, e o gasto de bateria disso.
 - Login com Google (escondido) e o e-mail de troca de senha (o QA não tem serviço de e-mail).
-- iPhone: nada foi testado; o plano é Android primeiro.
+- iPhone: nada foi testado; o plano é Android primeiro. O antifurto dele passou a usar a mesma regra do Android (antes um único impacto tocava a sirene), conferida só por teste automático.
 - O pacote separado de compartilhar do Android 14 no celular da criança.
 - O gasto de bateria numa viagem real com dados móveis (o teste foi no Wi-Fi).
 

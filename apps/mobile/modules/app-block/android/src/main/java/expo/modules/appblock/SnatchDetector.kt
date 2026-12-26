@@ -5,6 +5,7 @@ import java.util.Locale
 /**
  * Decides whether a movement is a SNATCH, from accelerometer magnitude alone.
  * Pure Kotlin on purpose (no Android types): covered by SnatchDetectorTest.
+ * iOS uses a TypeScript twin (src/features/sos/snatchDetector.ts): change both.
  *
  * Why it exists (founder, 2026-12-26): dropping the phone on the sofa fired the
  * siren. The old rule was "3 readings >= 2.8G within 500 ms", and an impact that
