@@ -143,7 +143,7 @@ export default function FamilyScreen() {
   const [joinOpen, setJoinOpen] = useState(false);
   const [joinError, setJoinError] = useState<string | null>(null);
   const hasFamily = families.length > 0;
-  const { active: activeFamilies, familyId: inviteFamilyId, choose: chooseFamily } = useChosenFamily(families);
+  const { active: activeFamilies, familyId, choose: chooseFamily } = useChosenFamily(families);
 
   // "Primeiros passos" da home abre direto o passo certo: ?create=1 (criar a
   // familia) ou ?invite=1 (escolher quem convidar). Roda uma vez por parametro.
@@ -162,7 +162,11 @@ export default function FamilyScreen() {
   }, [params.create, params.invite, hasFamily]);
 
   const pending = members.filter((m) => m.membershipStatus === "pending");
-  const activeMembers = members.filter((m) => m.membershipStatus === "active");
+  // With several families, one at a time: mixed, the same person showed up twice.
+  // Requests to join (above) are never filtered, so none goes unseen.
+  const activeMembers = members.filter(
+    (m) => m.membershipStatus === "active" && (activeFamilies.length < 2 || m.familyId === familyId),
+  );
   const responsibles = activeMembers.filter(
     (m) => m.role === "admin" || m.role === "guardian",
   );
@@ -190,7 +194,7 @@ export default function FamilyScreen() {
   async function shareInvite(role: AssignableRole) {
     setInviteRoleOpen(false);
     try {
-      const data = await invite.mutateAsync({ familyId: inviteFamilyId ?? families[0].id, role });
+      const data = await invite.mutateAsync({ familyId: familyId ?? families[0].id, role });
       suppressNextRelock();
       const key = role === "child" ? "shareMessageChild" : role === "elder" ? "shareMessageElder" : "shareMessage";
       await Share.share({
@@ -241,6 +245,8 @@ ${data.inviteLink}`);
         <ErrorState onRetry={() => void familiesQuery.refetch()} retrying={familiesQuery.isFetching} />
       ) : null}
 
+      <FamilyPicker families={activeFamilies} value={familyId} onChange={chooseFamily} />
+
       {/* Invite / create family */}
       <Card onPress={handleInvite} className={unknown ? "hidden" : "mt-2 flex-row items-center gap-3"}>
         <View className="h-11 w-11 items-center justify-center rounded-2xl bg-brand-50">
@@ -260,9 +266,6 @@ ${data.inviteLink}`);
           <Ionicons name={hasFamily ? "share-outline" : "chevron-forward"} size={20} color={colors["ink-subtle"]} />
         )}
       </Card>
-
-      {/* Which family the invite is for (only with more than one). */}
-      <FamilyPicker families={activeFamilies} value={inviteFamilyId} onChange={chooseFamily} />
 
       {/* Convite do 2o responsavel (so aparece com crianca na familia e um unico
           responsavel; dispensavel e lembrado). Abre o convite ja como "guardian". */}
