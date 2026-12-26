@@ -7,7 +7,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { ScreenContainer, ScreenHeader, Card, Text, Toggle, ListItem, Avatar, Button, InputModal } from "@/components/ui";
 import { colors } from "@/theme";
 import { useMyFamilies, useFamilyMembers } from "@/features/family/queries";
-import { useZones, useUpdateZone, useDeleteZone, type ZoneDto } from "@/features/zones/queries";
+import { useZonesOf, useUpdateZone, useDeleteZone, type ZoneDto } from "@/features/zones/queries";
 import { ZoneMap } from "@/features/zones/ZoneMap";
 import { findAddress } from "@/services/location/locationService";
 
@@ -19,8 +19,7 @@ export default function ZoneEditScreen() {
   const { t } = useTranslation();
   const { zoneId } = useLocalSearchParams<{ zoneId: string }>();
   const { data: families = [] } = useMyFamilies();
-  const familyId = families[0]?.id;
-  const { data: zones = [], isLoading } = useZones(familyId);
+  const { zones, isLoading } = useZonesOf(families.map((f) => f.id));
   const { data: allMembers = [] } = useFamilyMembers();
   const update = useUpdateZone();
   const del = useDeleteZone();

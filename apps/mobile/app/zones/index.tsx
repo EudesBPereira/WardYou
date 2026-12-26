@@ -8,6 +8,7 @@ import { ScreenContainer, ScreenHeader, Card, Text, ListItem, InputModal } from 
 import { useEmptyText } from "@/components/useEmptyText";
 import { colors } from "@/theme";
 import { useMyFamilies } from "@/features/family/queries";
+import { FamilyPicker, useChosenFamily } from "@/features/family/FamilyPicker";
 import { useZones, useCreateZone } from "@/features/zones/queries";
 import { getZoneCenter } from "@/services/location/locationService";
 
@@ -17,7 +18,7 @@ export default function ZonesScreen() {
   const { t } = useTranslation();
   const emptyText = useEmptyText();
   const { data: families = [] } = useMyFamilies();
-  const familyId = families[0]?.id;
+  const { active, familyId, choose } = useChosenFamily(families);
   const { data: zones = [], isLoading } = useZones(familyId);
   const createZone = useCreateZone();
   const [createOpen, setCreateOpen] = useState(false);
@@ -66,6 +67,8 @@ export default function ZonesScreen() {
           ) : undefined
         }
       />
+
+      <FamilyPicker families={active} value={familyId} onChange={choose} />
 
       {!familyId ? (
         <Card className="mt-2">

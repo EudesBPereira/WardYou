@@ -17,6 +17,7 @@ import {
 } from "@/components/ui";
 import { colors } from "@/theme";
 import { suppressNextRelock } from "@/stores/appLock";
+import { FamilyPicker, useChosenFamily } from "@/features/family/FamilyPicker";
 import {
   useFamilyMembers,
   useMyFamilies,
@@ -142,6 +143,7 @@ export default function FamilyScreen() {
   const [joinOpen, setJoinOpen] = useState(false);
   const [joinError, setJoinError] = useState<string | null>(null);
   const hasFamily = families.length > 0;
+  const { active: activeFamilies, familyId: inviteFamilyId, choose: chooseFamily } = useChosenFamily(families);
 
   // "Primeiros passos" da home abre direto o passo certo: ?create=1 (criar a
   // familia) ou ?invite=1 (escolher quem convidar). Roda uma vez por parametro.
@@ -188,7 +190,7 @@ export default function FamilyScreen() {
   async function shareInvite(role: AssignableRole) {
     setInviteRoleOpen(false);
     try {
-      const data = await invite.mutateAsync({ familyId: families[0].id, role });
+      const data = await invite.mutateAsync({ familyId: inviteFamilyId ?? families[0].id, role });
       suppressNextRelock();
       const key = role === "child" ? "shareMessageChild" : role === "elder" ? "shareMessageElder" : "shareMessage";
       await Share.share({
@@ -258,6 +260,9 @@ ${data.inviteLink}`);
           <Ionicons name={hasFamily ? "share-outline" : "chevron-forward"} size={20} color={colors["ink-subtle"]} />
         )}
       </Card>
+
+      {/* Which family the invite is for (only with more than one). */}
+      <FamilyPicker families={activeFamilies} value={inviteFamilyId} onChange={chooseFamily} />
 
       {/* Convite do 2o responsavel (so aparece com crianca na familia e um unico
           responsavel; dispensavel e lembrado). Abre o convite ja como "guardian". */}

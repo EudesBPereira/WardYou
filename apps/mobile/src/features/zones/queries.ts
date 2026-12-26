@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMocks } from "@/lib/env";
 import { apiClient } from "@/services/api/client";
 
@@ -33,6 +33,14 @@ export async function fetchZones(familyId?: string): Promise<ZoneDto[]> {
 
 export function useZones(familyId?: string) {
   return useQuery({ queryKey: ["zones", familyId], queryFn: () => fetchZones(familyId), enabled: !!familyId });
+}
+
+/** Zones of all these families (the edit screen knows the zone, not its family). */
+export function useZonesOf(familyIds: string[]) {
+  const results = useQueries({
+    queries: familyIds.map((id) => ({ queryKey: ["zones", id], queryFn: () => fetchZones(id) })),
+  });
+  return { zones: results.flatMap((r) => r.data ?? []), isLoading: results.some((r) => r.isLoading) };
 }
 
 export function useCreateZone() {

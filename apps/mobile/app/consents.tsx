@@ -22,6 +22,7 @@ import {
   type ConsentTypeName,
 } from "@/features/consent/queries";
 import { useMyFamilies, useFamilyMembers } from "@/features/family/queries";
+import type { FamilySummaryDto } from "@/services/api/types";
 import { useMyProfile } from "@/features/profile/queries";
 import { ApiError } from "@/services/api/client";
 import { confirmSensitive } from "@/services/auth/confirmSensitive";
@@ -55,15 +56,18 @@ function disambiguateNames<T extends { id: string; name: string }>(items: T[]): 
  * conceder E REVOGAR (antes so concedia, e o selo "ligado" nao saia nunca).
  */
 function FamilyPermissions() {
-  const { t } = useTranslation();
   const { data: families = [] } = useMyFamilies();
-  const managed = families.find((f) => f.myRole === "admin" || f.myRole === "guardian");
-  const { data: members = [] } = useFamilyMembers();
-  const { data: famConsents = [] } = useFamilyConsents(managed?.id);
-  const grant = useGrantFamilyConsent(managed?.id ?? "");
-  const revoke = useRevokeFamilyConsent(managed?.id ?? "");
+  const managed = families.filter((f) => (f.myRole === "admin" || f.myRole === "guardian") && f.myStatus !== 0);
+  return managed.map((f) => <PermissionsOfFamily key={f.id} managed={f} named={managed.length > 1} />);
+}
 
-  if (!managed) return null;
+function PermissionsOfFamily({ managed, named }: { managed: FamilySummaryDto; named: boolean }) {
+  const { t } = useTranslation();
+  const { data: members = [] } = useFamilyMembers();
+  const { data: famConsents = [] } = useFamilyConsents(managed.id);
+  const grant = useGrantFamilyConsent(managed.id);
+  const revoke = useRevokeFamilyConsent(managed.id);
+
   const kids = members.filter(
     (m) => m.familyId === managed.id && m.userId && m.membershipStatus === "active" && m.declaredRole === "child",
   );
@@ -84,6 +88,7 @@ function FamilyPermissions() {
   return (
     <View className="mt-7">
       <Text variant="h2">{t("consent.family.title")}</Text>
+      {named ? <Text variant="label">{managed.name}</Text> : null}
       <Text variant="caption" color="muted" className="mb-3 mt-0.5">
         {t("consent.family.subtitle")}
       </Text>
