@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   resolveFamilySosRecipients,
+  resolveSosRecipients,
   classifySosForLazySweep,
   SOS_UNACK_TTL_MS,
   SOS_REMINDER_AT_MS,
@@ -119,6 +120,43 @@ test("a full family: opted-in peer, opted-out peer, and a floored guardian all r
   assert.deepEqual(new Set(recipientIds), new Set(["mom", "aunt"]));
   assert.deepEqual(suppressedIds, ["uncle"]);
   assert.deepEqual(flooredIds, ["mom"]);
+});
+
+// 2026-12-26: only the first family (by name) was told. A child of separated
+// parents, in two families, called one side for help and nobody knew.
+test("an SOS reaches every family of the triggerer, each person once", () => {
+  const out = resolveSosRecipients(
+    "kid",
+    [
+      { familyId: "A", members: [{ userId: "kid", role: ROLE.child }, { userId: "mom", role: ROLE.guardian }, { userId: "gran", role: ROLE.member }] },
+      { familyId: "B", members: [{ userId: "kid", role: ROLE.child }, { userId: "dad", role: ROLE.guardian }, { userId: "gran", role: ROLE.member }] },
+    ],
+    new Set(["mom", "dad", "gran"]),
+  );
+  assert.deepEqual(out.byFamily, [
+    { familyId: "A", recipientIds: ["mom", "gran"] },
+    { familyId: "B", recipientIds: ["dad"] },
+  ]);
+  assert.deepEqual(out.recipientIds, ["mom", "gran", "dad"]);
+  assert.deepEqual(out.suppressedIds, []);
+});
+
+test("the guardian floor of one family wins over the opt-out in another", () => {
+  const out = resolveSosRecipients(
+    "kid",
+    [
+      { familyId: "A", members: [{ userId: "kid", role: ROLE.member }, { userId: "dad", role: ROLE.member }] },
+      { familyId: "B", members: [{ userId: "kid", role: ROLE.child }, { userId: "dad", role: ROLE.guardian }] },
+    ],
+    new Set(),
+  );
+  assert.deepEqual(out.recipientIds, ["dad"]);
+  assert.deepEqual(out.suppressedIds, []);
+  assert.deepEqual(out.flooredIds, ["dad"]);
+});
+
+test("no family: nobody to tell, and no crash", () => {
+  assert.deepEqual(resolveSosRecipients("kid", [], new Set()).recipientIds, []);
 });
 
 // Regression coverage for the 2026-09-13 finding: an unacknowledged SOS

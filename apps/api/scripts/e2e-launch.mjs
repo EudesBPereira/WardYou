@@ -195,6 +195,27 @@ check("recipientCount presente", typeof mySos?.recipientCount === "number", Stri
 const close = await api(`/api/v1/sos/${sosId}/close`, { method: "PUT", token: child.token });
 check("quem acionou ainda consegue encerrar", close.status === 200 || close.status === 204, `status=${close.status}`);
 
+// --- 5b. Crianca em DUAS familias (pais separados): o SOS chega aos dois lados
+const other = await registerAndLogin("other");
+const fam2 = await api("/api/v1/families", { method: "POST", token: other.token, body: { name: "Zz Outra casa" } });
+await api("/api/v1/families/join", { method: "POST", token: child.token, body: { inviteCode: fam2.json.inviteCode } });
+const kidRow2 = (await api("/api/v1/families/members", { token: other.token })).json.find((m) => m.userId === child.userId);
+const okChild2 = await api(`/api/v1/families/${fam2.json.id}/members/${kidRow2.id}/approve`, {
+  method: "POST", token: other.token, body: { role: "child", parentalConsent: { textVersion: "2026-12-06" } },
+});
+check("crianca aprovada tambem na segunda familia", okChild2.status === 200, `status=${okChild2.status}`);
+const sos2 = await api("/api/v1/sos", { method: "POST", token: child.token, body: { familyId, latitude: -23.57, longitude: -46.65, sendLocation: true } });
+const seenBy = async (u) => ((await api("/api/v1/sos/incoming", { token: u.token })).json ?? []).find((s) => s.id === sos2.json?.id);
+const [seenA, seenB] = [await seenBy(admin), await seenBy(other)];
+check("SOS chega ao responsavel das duas familias", !!seenA && !!seenB && seenB.latitude != null && seenB.canClose === true, JSON.stringify({ a: !!seenA, b: seenB ?? null }).slice(0, 160));
+check("...e conta as pessoas das duas (3)", sos2.json?.recipientCount === 3, String(sos2.json?.recipientCount));
+check("quem nao e de nenhuma das duas nao ve", !(await seenBy(solo)));
+const soloAck = await api(`/api/v1/sos/${sos2.json?.id}/acknowledge`, { method: "PUT", token: solo.token });
+check("...nem responde por ela → 404", soloAck.status === 404, `status=${soloAck.status}`);
+const ack2 = await api(`/api/v1/sos/${sos2.json?.id}/acknowledge`, { method: "PUT", token: other.token });
+const close2 = await api(`/api/v1/sos/${sos2.json?.id}/close`, { method: "PUT", token: other.token });
+check("responsavel da segunda familia responde e encerra", ack2.status === 200 && close2.status === 200, `${ack2.status}/${close2.status}`);
+
 // --- 6. Exportacao (LGPD art. 18)
 const exp = await api("/api/v1/privacy/export", { method: "POST", token: adult.token, body: {} });
 check("exportacao de dados responde", exp.status === 200, `status=${exp.status}`);

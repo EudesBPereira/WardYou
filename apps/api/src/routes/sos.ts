@@ -152,7 +152,7 @@ export async function expireOverdueSos(opts: { throttle?: boolean } = {}): Promi
       });
       if (claimed.count === 0) continue;
       emitToUser(sos.TriggeredByUserId, "SosUpdated", { id: sos.Id, status: "expired" });
-      if (sos.FamilyId) emitToFamily(sos.FamilyId, "SosUpdated", { id: sos.Id, status: "expired" });
+      await emitToSosFamilies(sos, "SosUpdated", () => ({ id: sos.Id, status: "expired" }));
       pushToUsers([sos.TriggeredByUserId], {
         key: "sos.expired",
         data: { type: "sos", sosId: sos.Id, status: "expired" },
@@ -250,6 +250,39 @@ export function buildSosPushData(i: SosReceivedInput): Record<string, string> {
   }
   if (i.batteryLevel !== null) data.batteryLevel = String(i.batteryLevel);
   return data;
+}
+
+/**
+ * Familias ativas da pessoa, em ordem de nome (a primeira vai para sos_events.FamilyId).
+ *
+ * Um SOS e da PESSOA, nao de uma familia. CORRIGIDO 2026-12-26: o app mandava
+ * `families[0]` e so essa familia era avisada; com pais separados, um filho em duas
+ * familias pedia socorro a um lado so, sem ninguem saber. sos_events guarda UMA
+ * familia (schema congelado), entao quem ve e quem age e calculado pelas
+ * participacoes, e nao por essa coluna.
+ */
+async function activeFamiliesOf(userId: string): Promise<string[]> {
+  const rows = await prisma.family_members.findMany({
+    where: { UserId: userId, Status: MEMBER_ACTIVE },
+    select: { FamilyId: true, families: { select: { Name: true } } },
+  });
+  rows.sort((a, b) => a.families.Name.localeCompare(b.families.Name) || a.FamilyId.localeCompare(b.FamilyId));
+  return [...new Set(rows.map((m) => m.FamilyId))];
+}
+
+/** Realtime para todas as familias de quem acionou. Melhor esforco: o estado ja esta gravado. */
+async function emitToSosFamilies(
+  sos: { TriggeredByUserId: string; FamilyId: string | null },
+  event: string,
+  payload: (familyId: string) => unknown,
+): Promise<void> {
+  const ids = new Set(sos.FamilyId ? [sos.FamilyId] : []);
+  try {
+    for (const id of await activeFamiliesOf(sos.TriggeredByUserId)) ids.add(id);
+  } catch (err) {
+    console.error("[sos] falha ao listar as familias de quem acionou", err);
+  }
+  for (const id of ids) emitToFamily(id, event, payload(id));
 }
 
 /** Trajetos EM ANDAMENTO (ja comecaram, nao acabaram) de que a pessoa participa. */
@@ -355,20 +388,13 @@ export async function triggerSosForUser(
   auditExtra: Record<string, unknown> = {},
 ): Promise<TriggerSosOutcome> {
   const { latitude, longitude, sendLocation, batteryLevel: informedBattery } = input;
-  let familyId = input.familyId;
   const now = new Date();
 
-  // O familyId vem do cliente: sem checar, qualquer usuario autenticado podia
-  // disparar "SOS acionado" (push de alta prioridade + posicao) para uma
-  // familia ALHEIA so conhecendo o UUID. Se nao for membro ativo, o SOS e
-  // criado mesmo assim (nunca se recusa pedido de socorro), mas sem familia.
-  if (familyId) {
-    const souMembro = await prisma.family_members.findFirst({
-      where: { FamilyId: familyId, UserId: userId, Status: MEMBER_ACTIVE },
-      select: { Id: true },
-    });
-    if (!souMembro) familyId = undefined;
-  }
+  // Todas as familias ATIVAS de quem acionou. O familyId do cliente so escolhe qual
+  // delas fica gravada no SOS: nunca acrescenta uma, senao qualquer usuario
+  // autenticado dispararia "SOS acionado" para uma familia alheia com o UUID dela.
+  const familyIds = await activeFamiliesOf(userId);
+  const familyId = input.familyId && familyIds.includes(input.familyId) ? input.familyId : familyIds[0];
 
   // UMA emergencia, UM alerta. Se esta pessoa ja tem um SOS em aberto,
   // devolve o que existe em vez de criar outro.
@@ -468,38 +494,46 @@ export async function triggerSosForUser(
     triggeredAt: sos.TriggeredAt.toISOString(),
     batteryLevel: bateria,
   };
-  if (familyId) {
+  /** Everyone in those families, notified or not: the trip flow below must not alert them twice. */
+  const inFamilies = new Set<string>();
+  if (familyIds.length > 0) {
     // High-priority OS push/realtime to family members — gated by their
     // SosReceive preference, except for a non-silenceable floor: an
     // admin/guardian always hears about an SOS triggered by a member in a
     // managed dependent role (child/elder/dependent) in the same family,
     // regardless of the admin/guardian's own toggle. Their own notification
     // preference must not be able to blind them to a ward's emergency.
-    const [members] = await Promise.all([
-      prisma.family_members.findMany({
-        where: { FamilyId: familyId, Status: MEMBER_ACTIVE, UserId: { not: null } },
-        select: { UserId: true, Role: true },
-      }),
-    ]);
-    const candidateIds = members.map((m) => m.UserId!).filter((id) => id && id !== userId);
-    const optedIn = await whoReceivesFamilySos(candidateIds);
-    const { recipientIds, suppressedIds, flooredIds } = resolveFamilySosRecipients(
+    // The rule runs per family: the same person may be a child in one and an
+    // adult in another.
+    const members = await prisma.family_members.findMany({
+      where: { FamilyId: { in: familyIds }, Status: MEMBER_ACTIVE, UserId: { not: null } },
+      select: { FamilyId: true, UserId: true, Role: true },
+    });
+    for (const m of members) if (m.UserId !== userId) inFamilies.add(m.UserId!);
+    const optedIn = await whoReceivesFamilySos([...inFamilies]);
+    const { byFamily, recipientIds, suppressedIds, flooredIds } = resolveSosRecipients(
       userId,
-      members.map((m) => ({ userId: m.UserId!, role: m.Role })),
+      familyIds.map((id) => ({
+        familyId: id,
+        members: members.filter((m) => m.FamilyId === id).map((m) => ({ userId: m.UserId!, role: m.Role })),
+      })),
       optedIn,
     );
-    sosAuditMetadata = { ...sosAuditMetadata, recipientIds, suppressedIds, flooredIds };
+    sosAuditMetadata = { ...sosAuditMetadata, recipientIds, suppressedIds, flooredIds, familyIds };
     recipientCount += recipientIds.length;
 
     // Realtime keeps including the triggerer (their other devices/sessions
     // relied on the old family-room broadcast for this); push never did.
     emitToUsers([userId, ...recipientIds], "SosTriggered", buildSosRealtimePayload(received));
-    pushToUsers(recipientIds, {
-      key: "sos.triggered",
-      params: { name: quem?.FullName ?? word("aRelative") },
-      data: buildSosPushData(received),
-      highPriority: true,
-    });
+    for (const f of byFamily) {
+      if (f.recipientIds.length === 0) continue;
+      pushToUsers(f.recipientIds, {
+        key: "sos.triggered",
+        params: { name: quem?.FullName ?? word("aRelative") },
+        data: buildSosPushData({ ...received, familyId: f.familyId }),
+        highPriority: true,
+      });
+    }
   }
 
   // Travel companions: an SOS must also reach the active trips' members who
@@ -511,17 +545,7 @@ export async function triggerSosForUser(
       const companions = await tripSosCompanions(activeTrips.map((t) => t.Id), userId);
       if (companions.length > 0) {
         // Family recipients already got realtime+push above — don't double-alert.
-        const familyMemberIds = familyId
-          ? new Set(
-              (
-                await prisma.family_members.findMany({
-                  where: { FamilyId: familyId, Status: MEMBER_ACTIVE, UserId: { not: null } },
-                  select: { UserId: true },
-                })
-              ).map((m) => m.UserId!),
-            )
-          : new Set<string>();
-        const companionIds = companions.filter((id) => !familyMemberIds.has(id));
+        const companionIds = companions.filter((id) => !inFamilies.has(id));
         recipientCount += companionIds.length;
         if (companionIds.length > 0) {
           const tripName = activeTrips[0].Name;
@@ -602,23 +626,6 @@ const sosLocationSchema = z.object({
 });
 const antifurtoLocationSchema = sosLocationSchema.extend({ sosId: z.string().uuid() });
 
-/**
- * Familia do SOS disparado pelo nativo, que nao manda familyId. O app manda
- * `families[0]` de GET /families, que e a lista ordenada por NOME; o servidor
- * repete a regra, so que restrita a membership ATIVA (o app podia mandar uma
- * familia pendente e o POST /sos a descartava, deixando o SOS sem familia).
- */
-export async function resolveAntifurtoFamilyId(userId: string): Promise<string | undefined> {
-  const memberships = await prisma.family_members.findMany({
-    where: { UserId: userId, Status: MEMBER_ACTIVE },
-    select: { FamilyId: true, families: { select: { Name: true } } },
-  });
-  const sorted = memberships
-    .filter((m): m is typeof m & { FamilyId: string } => !!m.FamilyId)
-    .sort((a, b) => a.families.Name.localeCompare(b.families.Name));
-  return sorted[0]?.FamilyId;
-}
-
 /** Userid do token escopado ja verificado, por request (preHandler abaixo grava, a rota le). */
 const antifurtoUsers = new WeakMap<object, string>();
 
@@ -667,9 +674,8 @@ async function attachSosLocation(
   });
   // Reaproveita os eventos que o app ja escuta (useRealtimeSync), sem inventar
   // evento novo: LocationUpdated refaz o mapa (e SosUpdated, abaixo, as listas de SOS).
-  const alvo = { familyId: sos.FamilyId, userId };
-  if (sos.FamilyId) emitToFamily(sos.FamilyId, "LocationUpdated", alvo);
-  else emitToUser(userId, "LocationUpdated", alvo);
+  emitToUser(userId, "LocationUpdated", { familyId: sos.FamilyId, userId });
+  await emitToSosFamilies({ TriggeredByUserId: userId, FamilyId: sos.FamilyId }, "LocationUpdated", (familyId) => ({ familyId, userId }));
   await fillSosWithoutPosition(userId, loc.Id, now);
 }
 
@@ -699,7 +705,7 @@ export async function fillSosWithoutPosition(userId: string, locationEventId: st
     if (sos.Status !== SOS_ACTIVE) continue;
     const upd = { id: sos.Id, status: "active", locationUpdated: true };
     emitToUser(userId, "SosUpdated", upd);
-    if (sos.FamilyId) emitToFamily(sos.FamilyId, "SosUpdated", upd);
+    await emitToSosFamilies({ TriggeredByUserId: userId, FamilyId: sos.FamilyId }, "SosUpdated", () => upd);
     await emitToTripCompanions(userId, upd);
   }
 }
@@ -761,7 +767,6 @@ export async function registerSosRoutes(app: FastifyInstance) {
     const out = await triggerSosForUser(
       userId,
       {
-        familyId: await resolveAntifurtoFamilyId(userId),
         ...(temPosicao ? { latitude, longitude, accuracyMeters: typeof accuracy === "number" && accuracy >= 0 ? accuracy : undefined } : {}),
         sendLocation: temPosicao,
         batteryLevel: bateria,
@@ -819,18 +824,25 @@ export async function registerSosRoutes(app: FastifyInstance) {
   app.get("/incoming", { preHandler: app.authenticate }, async (request) => {
     await expireOverdueSos();
     const userId = request.user.sub;
-    const minhasFamilias = await prisma.family_members.findMany({
-      where: { UserId: userId, Status: MEMBER_ACTIVE },
-      select: { FamilyId: true },
-    });
-    const familyIds = minhasFamilias.map((m) => m.FamilyId).filter((id): id is string => !!id);
+    const familyIds = await activeFamiliesOf(userId);
+    // Pelas pessoas das minhas familias, e nao so por FamilyId: o SOS guarda uma
+    // familia, mas vale para todas as de quem acionou.
+    const parentes = familyIds.length
+      ? await prisma.family_members.findMany({
+          where: { FamilyId: { in: familyIds }, Status: MEMBER_ACTIVE, UserId: { not: null } },
+          select: { UserId: true },
+        })
+      : [];
+    const parentesIds = new Set(parentes.map((m) => m.UserId!));
+    const daFamilia = (e: { FamilyId: string | null; TriggeredByUserId: string }) =>
+      parentesIds.has(e.TriggeredByUserId) || (!!e.FamilyId && familyIds.includes(e.FamilyId));
     // Quem divide um trajeto em andamento tambem foi avisado (push "SOS no
     // trajeto"); sem isto o toque na notificacao abria a tela de SOS vazia.
     const companheiros = await tripMatesWhoAlertMe(userId);
     if (familyIds.length === 0 && companheiros.length === 0) return [];
     const eventos = await prisma.sos_events.findMany({
       where: {
-        OR: [{ FamilyId: { in: familyIds } }, { TriggeredByUserId: { in: companheiros } }],
+        OR: [{ FamilyId: { in: familyIds } }, { TriggeredByUserId: { in: [...parentesIds, ...companheiros] } }],
         TriggeredByUserId: { not: userId },
         Status: { in: [SOS_ACTIVE, SOS_ACKNOWLEDGED] },
       },
@@ -857,11 +869,11 @@ export async function registerSosRoutes(app: FastifyInstance) {
       triggeredByName: e.users_sos_events_TriggeredByUserIdTousers?.FullName ?? null,
       // Telefone so para a familia; companheiro de trajeto nao recebe contato.
       triggeredByPhone:
-        e.FamilyId && familyIds.includes(e.FamilyId)
+        daFamilia(e)
           ? e.users_sos_events_TriggeredByUserIdTousers?.PhoneNumber?.trim() || null
           : null,
       // Companheiro de trajeto responde "estou indo", mas so a familia encerra.
-      canClose: !!e.FamilyId && familyIds.includes(e.FamilyId),
+      canClose: daFamilia(e),
       batteryLevel: e.location_events?.BatteryLevel ?? baterias.get(e.TriggeredByUserId) ?? null,
       acknowledgedAt: e.AcknowledgedAt?.toISOString() ?? null,
       acknowledgedByUserId: e.AcknowledgedByUserId ?? null,
@@ -920,7 +932,7 @@ export async function registerSosRoutes(app: FastifyInstance) {
     const byName = quemRespondeu?.FullName ?? "Um familiar";
     const ackPayload = { id: updated.Id, status: "acknowledged", byUserId: request.user.sub, byName };
     emitToUser(updated.TriggeredByUserId, "SosUpdated", ackPayload);
-    if (updated.FamilyId) emitToFamily(updated.FamilyId, "SosUpdated", ackPayload);
+    await emitToSosFamilies(updated, "SosUpdated", () => ackPayload);
     await emitToTripCompanions(updated.TriggeredByUserId, ackPayload);
     // Push, e nao so realtime: quem acionou um SOS pode estar com o app
     // fechado, e saber que alguem esta vindo e justamente o que o recurso
@@ -956,7 +968,7 @@ export async function registerSosRoutes(app: FastifyInstance) {
       include: { location_events: { select: { Latitude: true, Longitude: true } } },
     });
     emitToUser(updated.TriggeredByUserId, "SosUpdated", { id: updated.Id, status: "closed" });
-    if (updated.FamilyId) emitToFamily(updated.FamilyId, "SosUpdated", { id: updated.Id, status: "closed" });
+    await emitToSosFamilies(updated, "SosUpdated", () => ({ id: updated.Id, status: "closed" }));
     await emitToTripCompanions(updated.TriggeredByUserId, { id: updated.Id, status: "closed" });
     // Encerrado por outra pessoa: quem pediu socorro precisa saber na hora -- se
     // ainda estiver em perigo, aciona de novo.
@@ -1006,7 +1018,7 @@ async function loadSos(sosId: string) {
 
 /**
  * Quem pode reconhecer/encerrar um SOS: quem o acionou, ou um membro ativo da
- * familia a que ele pertence.
+ * qualquer uma das familias de quem acionou.
  *
  * Isto NAO existia. `loadSos` acima busca so pelo Id, entao qualquer usuario
  * autenticado podia reconhecer ou encerrar o SOS de qualquer outra pessoa --
@@ -1023,9 +1035,11 @@ async function assertPodeAgirNoSos(
   opts: { companheiroDeTrajeto?: boolean } = {},
 ) {
   if (sos.TriggeredByUserId === userId) return;
-  if (sos.FamilyId) {
+  const familyIds = await activeFamiliesOf(sos.TriggeredByUserId);
+  if (sos.FamilyId && !familyIds.includes(sos.FamilyId)) familyIds.push(sos.FamilyId);
+  if (familyIds.length > 0) {
     const membro = await prisma.family_members.findFirst({
-      where: { FamilyId: sos.FamilyId, UserId: userId, Status: MEMBER_ACTIVE },
+      where: { FamilyId: { in: familyIds }, UserId: userId, Status: MEMBER_ACTIVE },
       select: { Id: true },
     });
     if (membro) return;
@@ -1080,4 +1094,33 @@ export function resolveFamilySosRecipients(
     return false;
   });
   return { recipientIds, suppressedIds, flooredIds };
+}
+
+/**
+ * [resolveFamilySosRecipients] over every family of the triggerer. Each person is
+ * listed once, under the first family that notifies them (no double siren), and
+ * counts as suppressed only when NO family notifies them.
+ */
+export function resolveSosRecipients(
+  triggererId: string,
+  families: { familyId: string; members: FamilySosMember[] }[],
+  optedInIds: Set<string>,
+) {
+  const notified = new Set<string>();
+  const suppressed = new Set<string>();
+  const floored = new Set<string>();
+  const byFamily = families.map(({ familyId, members }) => {
+    const r = resolveFamilySosRecipients(triggererId, members, optedInIds);
+    r.suppressedIds.forEach((id) => suppressed.add(id));
+    r.flooredIds.forEach((id) => floored.add(id));
+    const recipientIds = [...new Set(r.recipientIds)].filter((id) => !notified.has(id));
+    recipientIds.forEach((id) => notified.add(id));
+    return { familyId, recipientIds };
+  });
+  return {
+    byFamily,
+    recipientIds: [...notified],
+    suppressedIds: [...suppressed].filter((id) => !notified.has(id)),
+    flooredIds: [...floored],
+  };
 }
