@@ -245,6 +245,7 @@ class AppBlockAccessibilityService : AccessibilityService() {
     /** After a guard block, ignore scans this long: the Back/Home transition
      *  still shows the old window for a moment and must not trigger a second kick. */
     private const val GUARD_COOLDOWN_MS = 700L
+    private const val GUARD_AFTERMATH_MS = 2_500L
 
     /** Settings-like packages whose windows are scanned by the guard. The
      *  device's own Settings (resolved via ACTION_SETTINGS) is added at runtime. */
@@ -438,6 +439,12 @@ class AppBlockAccessibilityService : AccessibilityService() {
         event.eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED
       ) {
         if (checkSettingsGuard(packageName, kind = guardKind)) return
+        // The refused uninstall prompt keeps sending events while it closes. The
+        // installer is also a not-allowed app, so they replaced "Protected setting"
+        // with "Package installer isn't allowed. Ask to unlock".
+        if (guardKind == AppBlockSettingsGuard.KIND_INSTALLER &&
+          System.currentTimeMillis() - lastGuardBlockAt < GUARD_AFTERMATH_MS
+        ) return
       }
     }
 
@@ -796,23 +803,30 @@ class AppBlockAccessibilityService : AccessibilityService() {
       // Only the window that is really on top: never kick for a Settings window
       // that is merely in the background / in a split pane.
       if (root.packageName?.toString() != packageName) return false
-      // Cheap gate (one IPC): no mention of the app name -> not about us, and
-      // the tree is never walked. Covers almost all of Settings.
+      // Cheap gate (one IPC): does the window mention the app name?
       val named = try {
         root.findAccessibilityNodeInfosByText("WardYou")
       } catch (e: Exception) {
         null
       }
-      val mentionsApp = !named.isNullOrEmpty()
+      var mentionsApp = !named.isNullOrEmpty()
       named?.forEach { it.recycle() }
+      val texts = ArrayList<String>()
+      if (!mentionsApp) {
+        // "Not found" is not proof: on stock Android 14 App info is a Compose page
+        // (SpaActivity), whose nodes do not answer that search, so force stop and
+        // uninstall were wide open there (emulator, 2026-12-26). Read the window.
+        // Bounded (700 nodes) and throttled, and only in Settings / the installer.
+        collectTexts(root, 0, intArrayOf(700), texts)
+        mentionsApp = texts.any { it.contains("wardyou", ignoreCase = true) }
+      }
       // Trusted window (WardYou itself opened App info): the force-stop /
       // clear-data confirmation dialog does NOT carry the app name, so the
       // window is read even without it -- only for those ~60s, only Settings.
       val trusted = windowKind == AppBlockSettingsGuard.KIND_SETTINGS && isAppInfoTrusted(now)
       if (!mentionsApp && !trusted) return false
 
-      val texts = ArrayList<String>()
-      collectTexts(root, 0, intArrayOf(700), texts)
+      if (texts.isEmpty()) collectTexts(root, 0, intArrayOf(700), texts)
       val screen = AppBlockSettingsGuard.decide(
         texts,
         windowKind,
@@ -850,7 +864,10 @@ class AppBlockAccessibilityService : AccessibilityService() {
         return false
       }
 
-      lastGuardBlockAt = now
+      // Not `now`: that was taken before reading the window. When the read takes longer
+      // than the cooldown (slow phone, big page), the next queued event was past it
+      // already and kicked twice, 21 ms apart (emulator, 2026-12-26).
+      lastGuardBlockAt = System.currentTimeMillis()
       Log.i(LOG_TAG, "guarda pkg=$packageName tela=$screen confianca=$trusted acao=BLOQUEOU (Back+Home+painel)")
       performGlobalAction(GLOBAL_ACTION_BACK)
       showGuardOverlay(packageName) { performGlobalAction(GLOBAL_ACTION_HOME) }

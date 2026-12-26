@@ -49,6 +49,11 @@ object AppBlockSystemLabels {
     "app_manager_force_stop_dlg_text", "app_manager_clear_data_dlg_message", "storage_app_detail_clear_all_dialog_message",
   )
 
+  /** Google/OEM builds are renamed APKs: com.google.android.packageinstaller keeps its
+   *  texts under "com.android.packageinstaller" (seen on Android 12 and 14). */
+  private fun resourcePackages(pkg: String): List<String> =
+    listOf(pkg, if (pkg.contains("installer")) "com.android.packageinstaller" else "com.android.settings").distinct()
+
   @Volatile private var cached: Pair<String, AppBlockSettingsGuard.SystemLabels>? = null
 
   /** Cached per system language (changing it re-reads). Never throws. */
@@ -65,7 +70,7 @@ object AppBlockSystemLabels {
     fun read(names: List<String>): List<String> = resources.flatMap { (pkg, res) ->
       names.mapNotNull { name ->
         try {
-          val id = res.getIdentifier(name, "string", pkg)
+          val id = resourcePackages(pkg).firstNotNullOfOrNull { rp -> res.getIdentifier(name, "string", rp).takeIf { it != 0 } } ?: 0
           if (id == 0) null else res.getText(id).toString().takeIf { it.isNotBlank() }
         } catch (e: Exception) {
           null

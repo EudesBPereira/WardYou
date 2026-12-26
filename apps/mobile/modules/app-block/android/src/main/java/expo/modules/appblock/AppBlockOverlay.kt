@@ -63,6 +63,14 @@ object AppBlockOverlay {
   @Volatile private var currentIsGuard: Boolean = false
   @Volatile private var currentShownAt: Long = 0L
 
+  /** Panel already in the window manager but not measured yet, and the show() it belongs
+   *  to. Main thread only. FIXED 2026-12-26: a second show() inside that gap (the
+   *  uninstall prompt raises the guard AND the app block) knew nothing of the first
+   *  view; when both finished, one lost its reference and covered the phone until a
+   *  reboot -- no timer and no "Close" could reach it. */
+  private var pending: View? = null
+  private var showSeq = 0
+
   /** Package the panel on screen is blocking (null = no panel up). */
   fun currentPackage(): String? = currentPkg
 
@@ -144,6 +152,7 @@ object AppBlockOverlay {
         }
       }
       removeCurrent(service)
+      val seq = ++showSeq
       val wm = service.getSystemService(Context.WINDOW_SERVICE) as WindowManager
       // Preferido: application overlay (SYSTEM_ALERT_WINDOW) -- o caminho
       // testado em campo por milhoes de outros apps. Fallback: accessibility
@@ -196,11 +205,17 @@ object AppBlockOverlay {
             PixelFormat.TRANSLUCENT,
           )
           wm.addView(view, lp)
+          pending = view
           Log.i(LOG_TAG, "addView OK para $name pkg=$pkg -- verificando se realmente desenhou")
           var verificado = false
           val timeout = Runnable {
             if (verificado) return@Runnable
             verificado = true
+            if (seq != showSeq) { // replaced or hidden meanwhile: removeCurrent took the view
+              runBackstop()
+              return@Runnable
+            }
+            pending = null
             Log.w(LOG_TAG, "$name: post() nunca rodou em 400ms -- tratando como falha de render")
             try { wm.removeView(view) } catch (e: Exception) { /* ignore */ }
             tryType(index + 1, "$name: post nunca rodou")
@@ -210,6 +225,11 @@ object AppBlockOverlay {
             if (verificado) return@post
             verificado = true
             main.removeCallbacks(timeout)
+            if (seq != showSeq) {
+              runBackstop()
+              return@post
+            }
+            pending = null
             if (view.width > 0 && view.height > 0) {
               Log.i(LOG_TAG, "$name mediu ${view.width}x${view.height} pkg=$pkg -- declarando sucesso (ver limite documentado acima)")
               current = view
@@ -324,14 +344,16 @@ object AppBlockOverlay {
   private fun removeCurrent(service: AccessibilityService) {
     autoDismiss?.let { main.removeCallbacks(it) }
     autoDismiss = null
-    current?.let {
+    showSeq++ // whatever is still being measured is no longer wanted
+    for (v in listOfNotNull(current, pending)) {
       try {
-        (service.getSystemService(Context.WINDOW_SERVICE) as WindowManager).removeView(it)
+        (service.getSystemService(Context.WINDOW_SERVICE) as WindowManager).removeView(v)
       } catch (e: Exception) {
         // already gone
       }
     }
     current = null
+    pending = null
     currentPkg = null
     currentIsWebsite = false
     currentIsGuard = false
