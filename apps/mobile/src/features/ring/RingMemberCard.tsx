@@ -1,3 +1,4 @@
+import { usesHour12 } from "@/lib/deviceRegion";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Alert, View } from "react-native";
 import { useTranslation } from "react-i18next";
@@ -162,7 +163,7 @@ function clock(iso: string, lang: string): string {
     ...(sameDay ? {} : { day: "2-digit", month: "2-digit" }),
     hour: "2-digit",
     minute: "2-digit",
-    hour12: false,
+    hour12: usesHour12(),
   });
 }
 

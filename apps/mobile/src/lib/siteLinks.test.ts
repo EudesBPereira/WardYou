@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { siteUrl } from "./siteLinks.ts";
 
 test("links do site por idioma", () => {
+  assert.equal(siteUrl("home", "pt"), "https://wardyou.com/");
+  assert.equal(siteUrl("home", "ja"), "https://wardyou.com/en/");
   assert.equal(siteUrl("contact", "pt"), "https://wardyou.com/contato/");
   assert.equal(siteUrl("kids", "pt-BR"), "https://wardyou.com/criancas/");
   assert.equal(siteUrl("kids", "en"), "https://wardyou.com/en/kids/");

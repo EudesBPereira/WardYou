@@ -1,3 +1,4 @@
+import { clockLabel } from "@/lib/formatTime";
 import { useEffect, useState } from "react";
 import { View, Pressable, ActivityIndicator, Alert } from "react-native";
 import { router } from "expo-router";
@@ -86,7 +87,7 @@ export function ElderHome() {
               {t("elderHome.lateTitle", { count: lateMeds.length })}
             </Text>
             <Text variant="body" color="muted">
-              {t("elderHome.lateBody", { name: lateMeds[0].name, time: lateMeds[0].time })}
+              {t("elderHome.lateBody", { name: lateMeds[0].name, time: clockLabel(lateMeds[0].time) })}
             </Text>
           </View>
         </Card>
@@ -141,7 +142,7 @@ export function ElderHome() {
               <View className="flex-row items-center gap-3 py-4">
                 <View className={`h-14 min-w-[64px] items-center justify-center rounded-2xl px-2 ${med.taken ? "bg-safe-50" : med.late ? "bg-danger-50" : "bg-brand-50"}`}>
                   <Text variant="label" color={med.taken ? "safe" : med.late ? "danger" : "brand"}>
-                    {med.time}
+                    {clockLabel(med.time)}
                   </Text>
                 </View>
                 <View className="flex-1">

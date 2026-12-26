@@ -1,4 +1,8 @@
 {
+  "pushChannels": {
+    "general": "General",
+    "sos": "Alertas SOS"
+  },
   "errors": {
     "generic": "Algo salió mal. Inténtalo de nuevo.",
     "network": "Sin conexión con el servidor. Revisa tu internet e inténtalo de nuevo.",
@@ -764,7 +768,7 @@
     "add": "Nueva zona",
     "needFamily": "Crea una familia primero para definir zonas.",
     "needLocation": "No pudimos leer tu ubicación. Activa la ubicación del dispositivo y permite el acceso a WardYou para crear la zona.",
-    "radius": "{{m}} m de radio",
+    "radius": "{{distance}} de radio",
     "delete": "Eliminar",
     "deleteConfirm": "¿Seguro que quieres eliminar esta zona?",
     "create": {

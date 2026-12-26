@@ -5,12 +5,12 @@ export interface LatLng {
   longitude: number;
 }
 
-/** Centro do mapa quando ainda nao ha nenhuma posicao: Sao Paulo (mercado de lancamento). */
-export const DEFAULT_MAP_CENTER: LatLng = { latitude: -23.5505, longitude: -46.6333 };
+/** Pais desconhecido: o mundo, visto de longe (ver `defaultMapDelta`), e nao a cidade de um pais. */
+export const WORLD_CENTER: LatLng = { latitude: 20, longitude: 0 };
 
 // Uma cidade grande por pais (so um ponto de partida neutro no mapa).
 const CITY: Record<string, LatLng> = {
-  BR: DEFAULT_MAP_CENTER,
+  BR: { latitude: -23.5505, longitude: -46.6333 },
   PT: { latitude: 38.7223, longitude: -9.1393 },
   ES: { latitude: 40.4168, longitude: -3.7038 },
   FR: { latitude: 48.8566, longitude: 2.3522 },
@@ -38,8 +38,13 @@ const CITY: Record<string, LatLng> = {
   ZA: { latitude: -26.2041, longitude: 28.0473 },
 };
 
-/** Ponto inicial do mapa sem posicao conhecida: cidade do pais do aparelho, senao Sao Paulo. */
+/** Ponto inicial do mapa sem posicao conhecida: cidade do pais do aparelho, senao o mundo. */
 export function defaultMapCenter(regionCode: string | null | undefined): LatLng {
   const r = (regionCode ?? "").trim().toUpperCase();
-  return CITY[r] ?? DEFAULT_MAP_CENTER;
+  return CITY[r] ?? WORLD_CENTER;
+}
+
+/** Zoom que combina com `defaultMapCenter`: uma cidade de perto, o mundo de longe. */
+export function defaultMapDelta(regionCode: string | null | undefined): number {
+  return (regionCode ?? "").trim().toUpperCase() in CITY ? 0.09 : 90;
 }

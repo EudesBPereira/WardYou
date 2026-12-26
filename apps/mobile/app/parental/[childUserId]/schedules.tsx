@@ -1,3 +1,4 @@
+import { clockLabel } from "@/lib/formatTime";
 import { useState } from "react";
 import { View, ActivityIndicator, Pressable, TextInput } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
@@ -154,13 +155,13 @@ function SchedulesScreenImpl() {
               <TimeCard
                 label={t("parental.schedules.from")}
                 time={sleep.startTime}
-                a11y={t("parental.editor.timeCard", { label: t("parental.schedules.from"), time: sleep.startTime })}
+                a11y={t("parental.editor.timeCard", { label: t("parental.schedules.from"), time: clockLabel(sleep.startTime) })}
                 onPress={() => setPicker("sleepStart")}
               />
               <TimeCard
                 label={t("parental.schedules.to")}
                 time={sleep.endTime}
-                a11y={t("parental.editor.timeCard", { label: t("parental.schedules.to"), time: sleep.endTime })}
+                a11y={t("parental.editor.timeCard", { label: t("parental.schedules.to"), time: clockLabel(sleep.endTime) })}
                 onPress={() => setPicker("sleepEnd")}
               />
             </View>
@@ -211,13 +212,13 @@ function SchedulesScreenImpl() {
                 <TimeCard
                   label={t("parental.schedules.from")}
                   time={draft.startTime}
-                  a11y={t("parental.editor.timeCard", { label: t("parental.schedules.from"), time: draft.startTime })}
+                  a11y={t("parental.editor.timeCard", { label: t("parental.schedules.from"), time: clockLabel(draft.startTime) })}
                   onPress={() => setPicker("blockStart")}
                 />
                 <TimeCard
                   label={t("parental.schedules.to")}
                   time={draft.endTime}
-                  a11y={t("parental.editor.timeCard", { label: t("parental.schedules.to"), time: draft.endTime })}
+                  a11y={t("parental.editor.timeCard", { label: t("parental.schedules.to"), time: clockLabel(draft.endTime) })}
                   onPress={() => setPicker("blockEnd")}
                 />
               </View>
@@ -261,7 +262,7 @@ function SchedulesScreenImpl() {
                     icon="lock-closed"
                     iconTone="warning"
                     title={b.name}
-                    subtitle={`${b.startTime}–${b.endTime}`}
+                    subtitle={`${clockLabel(b.startTime)}–${clockLabel(b.endTime)}`}
                     onPress={() => openEdit(b)}
                     trailing={
                       <View className="flex-row items-center gap-2">
@@ -312,7 +313,7 @@ function TimeCard({ label, time, a11y, onPress }: { label: string; time: string;
       <Text variant="caption" color="muted">
         {label}
       </Text>
-      <Text variant="h2">{time}</Text>
+      <Text variant="h2">{clockLabel(time)}</Text>
     </Pressable>
   );
 }

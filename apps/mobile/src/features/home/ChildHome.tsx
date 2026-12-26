@@ -1,3 +1,4 @@
+import { clockLabel } from "@/lib/formatTime";
 import { useEffect, useState } from "react";
 import { View, Pressable, Modal, ActivityIndicator, Platform } from "react-native";
 import { router } from "expo-router";
@@ -335,7 +336,7 @@ export function ChildHome() {
           <View className="flex-1">
             <Text variant="title">{t("childHome.sleepTitle")}</Text>
             <Text variant="caption" color="muted">
-              {t("childHome.sleepBody", { from: status.sleep.startTime, to: status.sleep.endTime })}
+              {t("childHome.sleepBody", { from: clockLabel(status.sleep.startTime), to: clockLabel(status.sleep.endTime) })}
             </Text>
           </View>
         </Card>

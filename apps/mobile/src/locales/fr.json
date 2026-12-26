@@ -1,4 +1,8 @@
 {
+  "pushChannels": {
+    "general": "Général",
+    "sos": "Alertes SOS"
+  },
   "errors": {
     "generic": "Une erreur s'est produite. Réessayez.",
     "network": "Serveur injoignable. Vérifiez votre connexion et réessayez.",
@@ -764,7 +768,7 @@
     "add": "Nouvelle zone",
     "needFamily": "Créez d'abord une famille pour définir des zones.",
     "needLocation": "Impossible de lire votre position. Activez la localisation de l'appareil et autorisez WardYou à l'utiliser pour créer la zone.",
-    "radius": "rayon de {{m}} m",
+    "radius": "rayon de {{distance}}",
     "delete": "Supprimer",
     "deleteConfirm": "Voulez-vous vraiment supprimer cette zone ?",
     "create": {

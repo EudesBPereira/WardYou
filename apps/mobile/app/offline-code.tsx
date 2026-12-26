@@ -1,18 +1,14 @@
+import { formatClock } from "@/lib/formatTime";
 import { useEffect, useState } from "react";
 import { View, TextInput, Platform } from "react-native";
 import { router } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { Ionicons } from "@expo/vector-icons";
-import { ScreenContainer, ScreenHeader, Card, Text, Button, formatTime } from "@/components/ui";
+import { ScreenContainer, ScreenHeader, Card, Text, Button } from "@/components/ui";
 import { colors } from "@/theme";
 import { useSession } from "@/stores/session";
 import { normalizeOfflineCode } from "@/features/parental/offlineCode";
 import { offlineReleaseUntil, redeemOfflineCode, type RedeemResult } from "@/features/parental/offlineUnlock";
-
-function hhmm(ms: number) {
-  const d = new Date(ms);
-  return formatTime(d.getHours(), d.getMinutes());
-}
 
 /**
  * Child side of the offline release: the child types the code a guardian read
@@ -48,11 +44,11 @@ export default function OfflineCodeEntryScreen() {
   function message(r: RedeemResult): { text: string; good: boolean } {
     switch (r.status) {
       case "released":
-        return { text: t("offlineCode.released", { minutes: r.minutes, time: hhmm(r.untilMs) }), good: true };
+        return { text: t("offlineCode.released", { minutes: r.minutes, time: formatClock(r.untilMs) }), good: true };
       case "invalid":
         return { text: t("offlineCode.invalid", { count: r.triesLeft }), good: false };
       case "locked":
-        return { text: t("offlineCode.locked", { time: hhmm(r.untilMs) }), good: false };
+        return { text: t("offlineCode.locked", { time: formatClock(r.untilMs) }), good: false };
       case "used":
         return { text: t("offlineCode.used"), good: false };
       case "nokey":
@@ -72,7 +68,7 @@ export default function OfflineCodeEntryScreen() {
         <Card className="mt-2 flex-row items-center gap-3 border border-safe-500/30 bg-safe-50">
           <Ionicons name="lock-open" size={22} color={colors.safe[700]} />
           <Text variant="body-strong" className="flex-1 text-safe-700">
-            {t("offlineCode.activeUntil", { time: hhmm(activeUntil) })}
+            {t("offlineCode.activeUntil", { time: formatClock(activeUntil) })}
           </Text>
         </Card>
       ) : null}

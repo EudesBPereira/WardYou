@@ -1,3 +1,4 @@
+import { formatDistance } from "@/lib/formatTime";
 import { useState } from "react";
 import { View, ActivityIndicator, Pressable, Alert } from "react-native";
 import { router } from "expo-router";
@@ -90,7 +91,7 @@ export default function ZonesScreen() {
                 icon="location"
                 iconTone="safe"
                 title={z.name}
-                subtitle={`${t("zones.radius", { m: z.radiusMeters })}${z.memberUserIds.length > 0 ? ` · ${t("zones.membersCount", { count: z.memberUserIds.length })}` : ""}`}
+                subtitle={`${t("zones.radius", { distance: formatDistance(z.radiusMeters) })}${z.memberUserIds.length > 0 ? ` · ${t("zones.membersCount", { count: z.memberUserIds.length })}` : ""}`}
                 showChevron
                 onPress={() => router.navigate(`/zones/${z.id}` as never)}
               />

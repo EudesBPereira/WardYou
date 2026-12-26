@@ -256,7 +256,7 @@ object AppBlockOverlay {
         Log.w(LOG_TAG, "USE_FULL_SCREEN_INTENT NEGADA (Android 14+) -- ultimo recurso do painel nao funcionara")
       }
       if (Build.VERSION.SDK_INT >= 26) {
-        val ch = NotificationChannel(FSI_CHANNEL, "Bloqueio de apps", NotificationManager.IMPORTANCE_HIGH)
+        val ch = NotificationChannel(FSI_CHANNEL, AppBlockLang.text(context, R.string.app_block_blocked_channel), NotificationManager.IMPORTANCE_HIGH)
         nm.createNotificationChannel(ch)
       }
       val uri = android.net.Uri.parse(

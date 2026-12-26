@@ -1,4 +1,5 @@
 import { withoutRelock } from "@/stores/appLock";
+import i18next from "i18next";
 import { Platform } from "react-native";
 import { create } from "zustand";
 
@@ -44,7 +45,7 @@ export async function registerForPush({ prompt = true }: { prompt?: boolean } = 
 
     if (Platform.OS === "android") {
       await Notifications.setNotificationChannelAsync("default", {
-        name: "Geral",
+        name: i18next.t("pushChannels.general"),
         importance: Notifications.AndroidImportance?.DEFAULT ?? 3,
       });
       // SOS: max importance so it alerts even in Do-Not-Disturb-ish conditions.
@@ -52,7 +53,7 @@ export async function registerForPush({ prompt = true }: { prompt?: boolean } = 
       // Android channel settings are IMMUTABLE after creation, so the stronger
       // vibration required a brand-new channel id, not an edit to this one.
       await Notifications.setNotificationChannelAsync("wardyou_sos", {
-        name: "Alertas SOS",
+        name: i18next.t("pushChannels.sos"),
         importance: Notifications.AndroidImportance?.MAX ?? 5,
         sound: "default",
         vibrationPattern: [0, 250, 250, 250],
@@ -61,7 +62,7 @@ export async function registerForPush({ prompt = true }: { prompt?: boolean } = 
       // v2: long, insistent vibration (Uber-style) so a family SOS physically
       // grabs attention. The API sends SOS pushes to this channel id.
       await Notifications.setNotificationChannelAsync("wardyou_sos_v2", {
-        name: "Alertas SOS",
+        name: i18next.t("pushChannels.sos"),
         importance: Notifications.AndroidImportance?.MAX ?? 5,
         sound: "default",
         vibrationPattern: [0, 600, 250, 600, 250, 800, 250, 800],

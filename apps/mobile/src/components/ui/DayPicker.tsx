@@ -1,9 +1,11 @@
 import { View, Pressable } from "react-native";
 import { useTranslation } from "react-i18next";
 import { Text } from "./Text";
+import { weekStartsOn } from "@/lib/deviceRegion";
+import { weekOrder } from "@/lib/regional";
 
 // Bitmask: bit0 = Monday … bit6 = Sunday (matches the backend DaysOfWeek).
-const KEYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
+// Only the DISPLAY order follows the phone's region; the mask never changes.
 
 export interface DayPickerProps {
   value: number;
@@ -20,7 +22,7 @@ export function DayPicker({ value, onChange, labels, fullLabels, disabled }: Day
   const full = fullLabels ?? t("parental.weekdaysFull").split(",");
   return (
     <View className="flex-row justify-between">
-      {KEYS.map((_, i) => {
+      {weekOrder(weekStartsOn()).map((i) => {
         const bit = 1 << i;
         const on = (value & bit) !== 0;
         return (

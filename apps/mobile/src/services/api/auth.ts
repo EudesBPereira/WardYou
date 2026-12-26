@@ -1,6 +1,7 @@
 import * as AppBlock from "@modules/app-block";
 import * as WebBrowser from "expo-web-browser";
 import * as Linking from "expo-linking";
+import i18next from "i18next";
 import { apiClient, ApiError } from "./client";
 import { env, useMocks } from "@/lib/env";
 import { useSession } from "@/stores/session";
@@ -123,7 +124,7 @@ export const authApi = {
    *  emailed link opens. */
   async forgotPassword(email: string): Promise<void> {
     if (useMocks) return;
-    await apiClient.post("/api/v1/auth/forgot-password", { email }, false);
+    await apiClient.post("/api/v1/auth/forgot-password", { email, language: i18next.language }, false);
   },
 
   async logout(): Promise<void> {

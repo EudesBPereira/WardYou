@@ -1,3 +1,4 @@
+import { formatDayTime } from "@/lib/formatTime";
 import { useEffect, useState } from "react";
 import { View, ActivityIndicator, Pressable, Alert } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
@@ -107,22 +108,10 @@ export default function FamilyMemberDetailScreen() {
   // Achado de QA 2026-09-11: `[]` usa o idioma do SISTEMA, nao o do app — ver
   // formatDateTime em src/lib/formatTime.ts para o caso mais grave encontrado.
   const presenceLastSeen = member?.lastSeen
-    ? new Date(member.lastSeen).toLocaleString(dateLocale(i18n.language), {
-        day: "2-digit",
-        month: "2-digit",
-        hour: "2-digit",
-        minute: "2-digit",
-        hour12: false,
-      })
+    ? formatDayTime(member.lastSeen)
     : null;
   const locationSeenAt = member?.locationCapturedAt
-    ? new Date(member.locationCapturedAt).toLocaleString(dateLocale(i18n.language), {
-        day: "2-digit",
-        month: "2-digit",
-        hour: "2-digit",
-        minute: "2-digit",
-        hour12: false,
-      })
+    ? formatDayTime(member.locationCapturedAt)
     : null;
   // Pedido do fundador (2026-09-11), depois de confirmar por código que o
   // rastreamento de posição só existe em viagem ativa ou com o app aberto na

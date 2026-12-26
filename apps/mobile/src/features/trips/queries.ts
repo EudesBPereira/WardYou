@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMocks } from "@/lib/env";
 import { apiClient } from "@/services/api/client";
-import { formatDateTime } from "@/lib/formatTime";
+import { formatDateTime, formatDayTime } from "@/lib/formatTime";
 import { dateLocale } from "@/lib/dateLocale";
 import i18n from "@/i18n";
 import type {
@@ -17,13 +17,7 @@ import { mockTrips, mockMembers, mockMemberCoords, type MockTrip } from "@/lib/m
 
 function mapDto(dto: TripDto): MockTrip {
   const shortDateTime = (iso: string) =>
-    new Date(iso).toLocaleString(dateLocale(i18n.language), {
-      day: "2-digit",
-      month: "2-digit",
-      hour: "2-digit",
-      minute: "2-digit",
-      hour12: false,
-    });
+    formatDayTime(iso);
   return {
     id: dto.id,
     name: dto.name,

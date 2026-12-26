@@ -131,7 +131,7 @@ function WebsitesScreenImpl() {
         visible={addOpen}
         title={t("parental.websites.addTitle")}
         subtitle={t("parental.websites.addSubtitle")}
-        placeholder="exemplo.com"
+        placeholder="example.com"
         confirmLabel={t("parental.websites.add")}
         autoCapitalize="none"
         autoCorrect={false}

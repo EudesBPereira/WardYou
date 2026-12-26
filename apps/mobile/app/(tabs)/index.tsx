@@ -82,7 +82,7 @@ const iconHex: Record<Quick["tone"], string> = {
 };
 
 // Last-resort map center when no member has shared a position yet: a city of
-// the country set on the device (Sao Paulo when unknown).
+// the country set on the device (neutral when unknown).
 const FALLBACK_CENTER = deviceMapCenter();
 
 /** The home tab renders a different experience per app profile: children get

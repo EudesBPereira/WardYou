@@ -3,19 +3,17 @@
 
 const SITE = "https://wardyou.com";
 
-/** Pagina inicial publica (usada no "Compartilhar o WardYou"). */
-export const SITE_HOME = SITE;
-
 /** Caixa de contato -- a mesma que o formulario de /contato/ entrega (CONTACT_TO). */
 export const CONTACT_EMAIL = "contato@wardyou.com";
 
-type SitePage = "kids" | "contact" | "deleteAccount";
+/** "home" e o link do "Compartilhar o WardYou". */
+type SitePage = "home" | "kids" | "contact" | "deleteAccount";
 
 const PATHS: Record<string, Record<SitePage, string>> = {
-  pt: { kids: "/criancas/", contact: "/contato/", deleteAccount: "/excluir-conta/" },
-  en: { kids: "/en/kids/", contact: "/en/contact/", deleteAccount: "/en/delete-account/" },
-  es: { kids: "/es/ninos/", contact: "/es/contacto/", deleteAccount: "/es/eliminar-cuenta/" },
-  fr: { kids: "/fr/enfants/", contact: "/fr/contact/", deleteAccount: "/fr/supprimer-le-compte/" },
+  pt: { home: "/", kids: "/criancas/", contact: "/contato/", deleteAccount: "/excluir-conta/" },
+  en: { home: "/en/", kids: "/en/kids/", contact: "/en/contact/", deleteAccount: "/en/delete-account/" },
+  es: { home: "/es/", kids: "/es/ninos/", contact: "/es/contacto/", deleteAccount: "/es/eliminar-cuenta/" },
+  fr: { home: "/fr/", kids: "/fr/enfants/", contact: "/fr/contact/", deleteAccount: "/fr/supprimer-le-compte/" },
 };
 
 export function siteUrl(page: SitePage, language: string): string {

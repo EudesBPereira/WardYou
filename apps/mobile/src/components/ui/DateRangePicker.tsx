@@ -18,6 +18,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useTranslation } from "react-i18next";
 import { colors } from "@/theme";
 import { cn } from "@/lib/cn";
+import { weekStartsOn } from "@/lib/deviceRegion";
 import { Text } from "./Text";
 
 export interface DateRange {
@@ -35,34 +36,33 @@ export interface DateRangePickerProps {
   disabled?: boolean;
 }
 
-// Week starts on Monday to match the app's DayPicker convention.
-const WEEK_OPTS = { weekStartsOn: 1 as const };
-
 /** Month-grid range calendar built on primitives (no native module) so it runs
  *  identically on web and Android. Tap a day to set the start; tap a later day
  *  to set the end; tapping again (or an earlier day) restarts the range. */
 export function DateRangePicker({ value, onChange, locale, minDate, disabled }: DateRangePickerProps) {
   const { t } = useTranslation();
+  // The week starts where the phone's region starts it (Sunday in the US and Brazil).
+  const firstDay = weekStartsOn();
   const min = startOfDay(minDate ?? new Date());
   const [cursor, setCursor] = useState<Date>(startOfMonth(value.start ?? new Date()));
 
   const weeks = useMemo(() => {
-    const gridStart = startOfWeek(startOfMonth(cursor), WEEK_OPTS);
-    const gridEnd = endOfWeek(endOfMonth(cursor), WEEK_OPTS);
+    const gridStart = startOfWeek(startOfMonth(cursor), { weekStartsOn: firstDay });
+    const gridEnd = endOfWeek(endOfMonth(cursor), { weekStartsOn: firstDay });
     const days = eachDayOfInterval({ start: gridStart, end: gridEnd });
     const rows: Date[][] = [];
     for (let i = 0; i < days.length; i += 7) rows.push(days.slice(i, i + 7));
     return rows;
-  }, [cursor]);
+  }, [cursor, firstDay]);
 
   // Only the first letter: the `capitalize` class made it "Dezembro De 2026".
   const month = new Intl.DateTimeFormat(locale, { month: "long", year: "numeric" }).format(cursor);
   const monthLabel = month.charAt(0).toUpperCase() + month.slice(1);
   const weekdays = useMemo(() => {
-    const base = startOfWeek(new Date(), WEEK_OPTS);
+    const base = startOfWeek(new Date(), { weekStartsOn: firstDay });
     const fmt = new Intl.DateTimeFormat(locale, { weekday: "narrow" });
     return Array.from({ length: 7 }, (_, i) => fmt.format(addDays(base, i)));
-  }, [locale]);
+  }, [locale, firstDay]);
 
   function pick(day: Date) {
     if (disabled) return;

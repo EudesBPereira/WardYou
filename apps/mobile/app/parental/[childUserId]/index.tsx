@@ -1,3 +1,4 @@
+import { formatClock } from "@/lib/formatTime";
 import { useEffect, useState } from "react";
 import { View, ActivityIndicator, Pressable, Modal, TextInput, Alert, ScrollView, useWindowDimensions } from "react-native";
 import { useQueryClient } from "@tanstack/react-query";
@@ -387,7 +388,7 @@ export default function ChildDetailScreen() {
                   {policy.isRemotelyPaused
                     ? policy.pausedUntil
                       ? t("parental.remote.pausedUntil", {
-                          time: new Date(policy.pausedUntil).toLocaleTimeString(i18n.language, { hour: "2-digit", minute: "2-digit", hour12: false }),
+                          time: formatClock(policy.pausedUntil),
                         })
                       : t("parental.remote.paused")
                     : t("parental.remote.active")}

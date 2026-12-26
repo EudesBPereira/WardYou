@@ -26,7 +26,7 @@ import { authApi } from "@/services/api/auth";
 import { useMyProfile } from "@/features/profile/queries";
 import { ProfileButton } from "@/components/ProfileButton";
 import { legalUrl } from "@/lib/legal";
-import { siteUrl, SITE_HOME, CONTACT_EMAIL } from "@/lib/siteLinks";
+import { siteUrl, CONTACT_EMAIL } from "@/lib/siteLinks";
 import { appVersionLabel, collectDiagnostics } from "@/lib/appInfo";
 import { buildDiagnosticsLines, buildMailto } from "@/lib/reportMailto";
 
@@ -81,7 +81,7 @@ export default function SettingsScreen() {
   }
 
   function shareApp() {
-    Share.share({ message: `${t("settings.shareMessage")}\n${SITE_HOME}` }).catch(() => {});
+    Share.share({ message: `${t("settings.shareMessage")}\n${siteUrl("home", i18n.language)}` }).catch(() => {});
   }
 
   async function toggleAppLock(next: boolean) {

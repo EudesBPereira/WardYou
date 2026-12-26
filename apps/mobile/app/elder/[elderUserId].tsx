@@ -1,3 +1,4 @@
+import { formatDayTime, clockLabel } from "@/lib/formatTime";
 import { useState } from "react";
 import { View, ActivityIndicator, Pressable, TextInput, Alert } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
@@ -60,23 +61,11 @@ export default function ElderDetailScreen() {
 
   const elderInfo = elders.find((e) => e.userId === elderUserId);
   const lastSeen = elderInfo?.lastSeenAt
-    ? new Date(elderInfo.lastSeenAt).toLocaleString(dateLocale(i18n.language), {
-        day: "2-digit",
-        month: "2-digit",
-        hour: "2-digit",
-        minute: "2-digit",
-        hour12: false,
-      })
+    ? formatDayTime(elderInfo.lastSeenAt)
     : null;
 
   const lastCheckIn = checkIn?.lastCheckInAt
-    ? new Date(checkIn.lastCheckInAt).toLocaleString(dateLocale(i18n.language), {
-        day: "2-digit",
-        month: "2-digit",
-        hour: "2-digit",
-        minute: "2-digit",
-        hour12: false,
-      })
+    ? formatDayTime(checkIn.lastCheckInAt)
     : null;
 
   // Today's expected doses vs confirmed ones ("tomei") — quick adherence view.
@@ -85,14 +74,14 @@ export default function ElderDetailScreen() {
     .flatMap((m) =>
       m.times.map((time) => ({
         key: `${m.id}-${time}`,
-        label: `${time} ${m.name}`,
+        label: `${clockLabel(time)} ${m.name}`,
         time,
         createdAt: m.createdAt,
         taken: adherence.some((a) => a.medicationId === m.id && a.time === time),
       })),
     )
     .map((d) => ({ ...d, late: isDoseLate(d.time, d.taken, new Date(), d.createdAt) }))
-    .sort((a, b) => a.label.localeCompare(b.label));
+    .sort((a, b) => a.time.localeCompare(b.time) || a.label.localeCompare(b.label));
 
   // One entry per day, newest first (a day may have several check-ins).
   // Achado de QA 2026-09-11: `[]` (locale do SO) em vez do idioma do app —
@@ -287,12 +276,12 @@ export default function ElderDetailScreen() {
               <Pressable
                 key={tm}
                 accessibilityRole="button"
-                accessibilityLabel={t("elder.removeTime", { time: tm })}
+                accessibilityLabel={t("elder.removeTime", { time: clockLabel(tm) })}
                 hitSlop={8}
                 className="min-h-[44px] justify-center"
                 onPress={() => setForm({ ...form, times: form.times.filter((x) => x !== tm) })}
               >
-                <Badge label={`${tm}  ✕`} tone="brand" />
+                <Badge label={`${clockLabel(tm)}  ✕`} tone="brand" />
               </Pressable>
             ))}
             {form.times.length === 0 ? (
@@ -339,7 +328,7 @@ export default function ElderDetailScreen() {
                 icon="medkit"
                 iconTone="brand"
                 title={m.dosage ? `${m.name} · ${m.dosage}` : m.name}
-                subtitle={m.times.join(" · ") || t("elder.noTimes")}
+                subtitle={m.times.map(clockLabel).join(" · ") || t("elder.noTimes")}
                 onPress={() => openEdit(m, i)}
                 trailing={
                   <Pressable

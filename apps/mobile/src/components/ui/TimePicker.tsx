@@ -3,6 +3,9 @@ import { Modal, Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/cn";
+import { clockLabel } from "@/lib/formatTime";
+import { usesHour12 } from "@/lib/deviceRegion";
+import { hourText } from "@/lib/regional";
 import { Text } from "./Text";
 import { Button } from "./Button";
 
@@ -23,11 +26,14 @@ function Cell({
   label,
   a11yLabel,
   selected,
+  small,
   onPress,
 }: {
   label: string;
   a11yLabel: string;
   selected: boolean;
+  /** "12 AM" nao cabe no tamanho normal. */
+  small?: boolean;
   onPress: () => void;
 }) {
   return (
@@ -42,7 +48,7 @@ function Cell({
         selected ? "bg-brand-500" : "bg-surface-alt",
       )}
     >
-      <Text variant="body-strong" color={selected ? "inverse" : "default"}>
+      <Text variant={small ? "caption" : "body-strong"} numberOfLines={1} color={selected ? "inverse" : "default"}>
         {label}
       </Text>
     </Pressable>
@@ -66,6 +72,7 @@ export interface TimePickerProps {
 export function TimePicker({ value, onChange }: TimePickerProps) {
   const { t } = useTranslation();
   const [h, m] = parseTime(value) ?? [8, 0];
+  const hour12 = usesHour12();
 
   const minutes = useMemo(() => {
     const base = Array.from({ length: 60 / MINUTE_STEP }, (_, i) => i * MINUTE_STEP);
@@ -82,8 +89,9 @@ export function TimePicker({ value, onChange }: TimePickerProps) {
         {HOURS.map((hh) => (
           <Cell
             key={hh}
-            label={String(hh).padStart(2, "0")}
-            a11yLabel={t("parental.picker.hourValue", { n: hh })}
+            label={hourText(hh, hour12)}
+            small={hour12}
+            a11yLabel={t("parental.picker.hourValue", { n: hourText(hh, hour12) })}
             selected={hh === h}
             onPress={() => onChange(formatTime(hh, m))}
           />
@@ -138,8 +146,8 @@ export function TimePickerModal({ visible, title, value, confirmLabel, onConfirm
           <View className="mb-4 h-1 w-10 self-center rounded-full bg-border" />
           <View className="mb-4 flex-row items-baseline justify-between">
             <Text variant="h2">{title}</Text>
-            <Text variant="h2" color="brand" accessibilityLabel={draft}>
-              {draft}
+            <Text variant="h2" color="brand" accessibilityLabel={clockLabel(draft)}>
+              {clockLabel(draft)}
             </Text>
           </View>
           <TimePicker value={draft} onChange={setDraft} />

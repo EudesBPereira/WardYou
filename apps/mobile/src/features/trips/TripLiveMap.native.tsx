@@ -12,15 +12,11 @@ import type { TripMapMemberDto } from "@/services/api/types";
 import type { TripLiveMapProps } from "./TripLiveMap";
 import { formatSeenAt } from "@/lib/formatTime";
 import { isLocationStale } from "@/lib/staleness";
-import { deviceMapCenter } from "@/lib/deviceMapCenter";
+import { deviceMapRegion } from "@/lib/deviceMapCenter";
 
 // Neutral start before anyone has a fix: a city of the country set on the
-// device (Sao Paulo when unknown).
-const FALLBACK_REGION = {
-  ...deviceMapCenter(),
-  latitudeDelta: 0.09,
-  longitudeDelta: 0.09,
-};
+// device (the whole world when unknown).
+const FALLBACK_REGION = deviceMapRegion();
 const FIT_PADDING = { top: 120, right: 60, bottom: 240, left: 60 };
 
 // Bug de campo #5: a bare time-of-day read as an impossible future timestamp

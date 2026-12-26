@@ -1,3 +1,4 @@
+import { formatClock } from "@/lib/formatTime";
 import { useState } from "react";
 import { View, ActivityIndicator, Pressable, Modal } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
@@ -44,7 +45,7 @@ function tempActive(r: AppRuleDto): boolean {
 // Funcao de nivel de modulo (fora do componente), entao usa o `i18n`
 // singleton importado direto em vez do hook `useTranslation()`.
 function fmtUntil(iso: string): string {
-  return new Date(iso).toLocaleTimeString(i18n.language, { hour: "2-digit", minute: "2-digit", hour12: false });
+  return formatClock(iso);
 }
 
 const TEMP_HOURS = [1, 2, 4, 8];
@@ -250,7 +251,7 @@ function AppRulesScreenImpl() {
         visible={addOpen}
         title={t("parental.apps.addTitle")}
         subtitle={t("parental.apps.addSubtitle")}
-        placeholder="com.exemplo.app"
+        placeholder="com.example.app"
         confirmLabel={t("parental.apps.add")}
         autoCapitalize="none"
         loading={save.isPending}

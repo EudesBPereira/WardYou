@@ -1,3 +1,4 @@
+import { formatDistance } from "@/lib/formatTime";
 import { useState } from "react";
 import { View, ActivityIndicator, Pressable, Alert } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
@@ -144,7 +145,7 @@ export default function ZoneEditScreen() {
               >
                 <Ionicons name="remove" size={22} color={colors.ink} />
               </Pressable>
-              <Text variant="h2">{t("zones.radius", { m: zone.radiusMeters })}</Text>
+              <Text variant="h2">{t("zones.radius", { distance: formatDistance(zone.radiusMeters) })}</Text>
               <Pressable
                 accessibilityRole="button"
                 disabled={update.isPending || zone.radiusMeters >= RADIUS_MAX}
