@@ -7,6 +7,7 @@ import { accessTokenExpiresAt } from "../lib/tokens.js";
 import { issueExternalAuthCode, takeExternalAuthCode } from "../lib/externalAuthCodes.js";
 import { createResetToken, peekResetToken, consumeResetToken } from "../lib/passwordReset.js";
 import { sendEmail } from "../lib/mailer.js";
+import { pickLanguage } from "../lib/requestLanguage.js";
 import { resetPasswordEmail, resetPage, resetResultPage } from "../lib/resetTemplates.js";
 import * as authService from "../services/authService.js";
 import { writeAudit } from "../services/auditService.js";
@@ -193,7 +194,7 @@ export async function registerAuthRoutes(app: FastifyInstance) {
   });
 
   // --- Password reset (email a link to a self-served reset page) ---
-  const forgotSchema = z.object({ email: z.string().min(1) });
+  const forgotSchema = z.object({ email: z.string().min(1), language: z.string().max(35).optional() });
 
   function apiBase(request: { protocol: string; headers: { host?: string } }): string {
     return env.PUBLIC_API_URL?.replace(/\/$/, "") ?? `${request.protocol}://${request.headers.host}`;
@@ -210,9 +211,10 @@ export async function registerAuthRoutes(app: FastifyInstance) {
     forgotPasswordRequests.hit(forgotKey);
     const user = throttled ? null : await authService.findActiveUserByEmail(parsed.data.email);
     if (user) {
+      const lang = pickLanguage(parsed.data.language, request.headers["accept-language"]);
       const token = createResetToken(user.Id);
-      const link = `${apiBase(request)}/api/v1/auth/reset-password?token=${token}`;
-      await sendEmail({ to: user.Email, ...resetPasswordEmail(user.FullName, link) });
+      const link = `${apiBase(request)}/api/v1/auth/reset-password?token=${token}&lang=${lang}`;
+      await sendEmail({ to: user.Email, ...resetPasswordEmail(user.FullName, link, lang) });
       await writeAudit({ actorUserId: user.Id, action: "PasswordResetRequested", sourceType: "Auth", targetUserId: user.Id });
     }
     return reply.send({ message: "Se o e-mail existir, enviaremos um link de redefinição." });
@@ -220,12 +222,13 @@ export async function registerAuthRoutes(app: FastifyInstance) {
 
   // GET /reset-password?token= — the self-served page where the user sets a new
   // password (opened from the email link; works in any browser).
-  app.get<{ Querystring: { token?: string } }>("/reset-password", async (request, reply) => {
+  app.get<{ Querystring: { token?: string; lang?: string } }>("/reset-password", async (request, reply) => {
     const token = request.query.token ?? "";
     const valid = token && peekResetToken(token);
     reply.type("text/html");
-    if (!valid) return reply.send(resetResultPage("invalid"));
-    return reply.send(resetPage(token));
+    const lang = pickLanguage(request.query.lang, request.headers["accept-language"]);
+    if (!valid) return reply.send(resetResultPage("invalid", lang));
+    return reply.send(resetPage(token, lang));
   });
 
   // POST /reset-password — process the form (or JSON) and update the password.
@@ -233,13 +236,14 @@ export async function registerAuthRoutes(app: FastifyInstance) {
     const body = z
       .object({ token: z.string().min(1), password: z.string().min(8) })
       .safeParse(request.body);
+    const lang = pickLanguage((request.body as { lang?: unknown } | null)?.lang, request.headers["accept-language"]);
     reply.type("text/html");
-    if (!body.success) return reply.code(400).send(resetResultPage("error"));
+    if (!body.success) return reply.code(400).send(resetResultPage("error", lang));
     const userId = consumeResetToken(body.data.token);
-    if (!userId) return reply.code(400).send(resetResultPage("invalid"));
+    if (!userId) return reply.code(400).send(resetResultPage("invalid", lang));
     await authService.resetPassword(userId, body.data.password);
     await writeAudit({ actorUserId: userId, action: "PasswordReset", sourceType: "Auth", targetUserId: userId });
-    return reply.send(resetResultPage("success"));
+    return reply.send(resetResultPage("success", lang));
   });
 
   // --- Google Sign-In (server-side auth-code flow, ported from the .NET API) ---

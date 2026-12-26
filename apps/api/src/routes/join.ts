@@ -1,4 +1,14 @@
 import type { FastifyInstance } from "fastify";
+import type { PushLang } from "../lib/pushMessages.js";
+import { pickLanguage } from "../lib/requestLanguage.js";
+
+/** Quem abre o link ainda nao tem o app: o idioma vem do navegador. */
+const COPY: Record<PushLang, { title: string; h1: string; lead: string; label: string; open: string; help: string; path: string }> = {
+  pt: { title: "Convite WardYou", h1: "Convite para uma família no WardYou", lead: "Abra o app e entre com o código abaixo.", label: "Seu código", open: "Abrir no WardYou", help: "Não tem o app? Instale o WardYou e use o código acima em", path: "Família → Entrar por código" },
+  en: { title: "WardYou invitation", h1: "You're invited to a family on WardYou", lead: "Open the app and join with the code below.", label: "Your code", open: "Open in WardYou", help: "Don't have the app? Install WardYou and use the code above in", path: "Family → Join with a code" },
+  es: { title: "Invitación de WardYou", h1: "Te invitaron a una familia en WardYou", lead: "Abre la app y únete con este código.", label: "Tu código", open: "Abrir en WardYou", help: "¿No tienes la app? Instala WardYou y usa el código en", path: "Familia → Unirse con un código" },
+  fr: { title: "Invitation WardYou", h1: "Vous êtes invité dans une famille sur WardYou", lead: "Ouvrez l'app et rejoignez-la avec le code ci-dessous.", label: "Votre code", open: "Ouvrir dans WardYou", help: "Vous n'avez pas l'app ? Installez WardYou et utilisez le code dans", path: "Famille → Rejoindre avec un code" },
+};
 
 /**
  * Landing publica do convite de familia.
@@ -15,31 +25,33 @@ import type { FastifyInstance } from "fastify";
  */
 export async function registerJoinRoutes(app: FastifyInstance) {
   app.get("/join", async (request, reply) => {
-    const query = request.query as { familyInvite?: string; code?: string };
+    const query = request.query as { familyInvite?: string; code?: string; lang?: string };
     const raw = (query.familyInvite ?? query.code ?? "").trim().toUpperCase();
     // So o alfabeto usado na geracao (CODE_ALPHABET) — evita refletir HTML.
     const code = /^[A-Z0-9]{4,16}$/.test(raw) ? raw : "";
-    reply.type("text/html; charset=utf-8");
-    return page(code);
+    reply.type("text/html; charset=utf-8").header("vary", "accept-language");
+    return joinPage(code, pickLanguage(query.lang, request.headers["accept-language"]));
   });
 
   // Forma de caminho: /join/CODE
   app.get("/join/:code", async (request, reply) => {
     const { code: raw } = request.params as { code: string };
     const code = /^[A-Z0-9]{4,16}$/.test((raw ?? "").toUpperCase()) ? raw.toUpperCase() : "";
-    reply.type("text/html; charset=utf-8");
-    return page(code);
+    const { lang } = request.query as { lang?: string };
+    reply.type("text/html; charset=utf-8").header("vary", "accept-language");
+    return joinPage(code, pickLanguage(lang, request.headers["accept-language"]));
   });
 }
 
-function page(code: string): string {
+export function joinPage(code: string, lang: PushLang): string {
+  const c = COPY[lang];
   const deepLink = code ? `wardyou://join/${code}` : "wardyou://join";
   return `<!doctype html>
-<html lang="pt-BR">
+<html lang="${lang}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Convite WardYou</title>
+<title>${c.title}</title>
 <style>
   :root { color-scheme: light; }
   * { box-sizing: border-box; }
@@ -80,11 +92,11 @@ function page(code: string): string {
       <path d="M17 2 3 8v11c0 8.4 5.8 15 14 17V2Z" fill="#77CCDE"/>
       <path d="M11 15.5l4.2 6 7-9" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
     </svg>
-    <h1>Convite para uma fam&iacute;lia no WardYou</h1>
-    <p>Abra o app e entre com o c&oacute;digo abaixo.</p>
-    ${code ? `<div class="rotulo">Seu c&oacute;digo</div><div class="codigo">${code}</div>` : ""}
-    <a class="botao" href="${deepLink}">Abrir no WardYou</a>
-    <p class="ajuda">N&atilde;o tem o app? Instale o WardYou e use o c&oacute;digo acima em<br>Fam&iacute;lia &rarr; Entrar com c&oacute;digo.</p>
+    <h1>${c.h1}</h1>
+    <p>${c.lead}</p>
+    ${code ? `<div class="rotulo">${c.label}</div><div class="codigo">${code}</div>` : ""}
+    <a class="botao" href="${deepLink}">${c.open}</a>
+    <p class="ajuda">${c.help}<br>${c.path}</p>
   </div>
 </body>
 </html>`;

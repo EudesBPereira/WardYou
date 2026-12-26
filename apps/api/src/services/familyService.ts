@@ -193,7 +193,7 @@ export async function createFamily(userId: string, input: { name: string; descri
           Status: STATUS.active,
           LinkType: LINK_TYPE.accountLinked,
           DisplayName: user.FullName,
-          RelationshipLabel: "Administrador da família",
+          RelationshipLabel: null,
           JoinedAt: now,
           LastSeenAt: now,
         },
