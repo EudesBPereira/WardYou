@@ -17,7 +17,7 @@ na Play, DNS e e-mail.
 | Não testado | Existe no código e não foi exercitado |
 
 Baterias automáticas, todas passando no QA em 2026-12-26: crianças 93/93, lançamento 84/84, trajetos
-21/21, aprovação em tempo real 9/9, modos 98/98 (antifurto 37/37 em 2026-12-21). Testes unitários: app 301/301,
+21/21, aprovação em tempo real 9/9, modos 98/98, antifurto 37/37, pais separados 13/13. Testes unitários: app 304/304,
 servidor 270/270.
 
 ## Resumo
@@ -352,6 +352,7 @@ servidor 270/270.
 | Painel de bloqueio preso | Dois bloqueios quase juntos deixavam um painel cobrindo o telefone, e "Fechar" não tirava | `ad5db33` |
 | SOS só para uma das famílias | Quem estava em duas famílias (filho de pais separados) avisava só a primeira em ordem alfabética, sem ninguém saber. Agora chega às duas, e as duas podem responder e encerrar | `7936f6a` |
 | Zonas, convite e permissões de uma família só | Quem tem duas famílias não conseguia ver as zonas, convidar nem mudar permissões na segunda. Agora escolhe a família no topo da tela; conferido no emulador | `950378d` |
+| Pessoa repetida | Quem divide duas famílias com alguém via a pessoa (e a si mesmo) duas vezes na home, no mapa e na lista de crianças | `8fb344e` |
 | Horários de criança nova giravam para sempre | Aberta por link, a tela de uma criança sem regras nunca carregava | `96baf2c` |
 
 ## Não testado e limites conhecidos
