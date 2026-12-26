@@ -1,6 +1,6 @@
 # WardYou: recursos e testes
 
-Situação em 2026-12-22. Lista de tudo o que o sistema faz, com a marca do que foi testado e como.
+Situação em 2026-12-26. Lista de tudo o que o sistema faz, com a marca do que foi testado e como.
 
 O app Android está pronto para o teste fechado da Play: todos os modos (criança, responsável, idoso,
 viajante e dois adultos com consentimento) foram exercitados de ponta a ponta, e os defeitos achados
@@ -16,9 +16,9 @@ na Play, DNS e e-mail.
 | Teste automático | Coberto pelos testes de ponta a ponta contra o servidor de QA ou por testes unitários, sem tela |
 | Não testado | Existe no código e não foi exercitado |
 
-Baterias automáticas, todas passando no QA em 2026-12-22: crianças 91/91, lançamento 74/74, trajetos
-21/21, aprovação em tempo real 9/9, modos 95/95 (antifurto 37/37 em 2026-12-21). Testes unitários: app 285/285,
-servidor 261/261.
+Baterias automáticas, todas passando no QA em 2026-12-26: crianças 93/93, lançamento 76/76, trajetos
+21/21, aprovação em tempo real 9/9, modos 98/98 (antifurto 37/37 em 2026-12-21). Testes unitários: app 292/292,
+servidor 267/267.
 
 ## Resumo
 
@@ -41,10 +41,10 @@ servidor 261/261.
 | Privacidade e LGPD | 8 | 0 | 6 | 2 | 0 |
 | Notificações, ajustes e idiomas | 8 | 2 | 6 | 0 | 0 |
 | Sem internet | 7 | 3 | 4 | 0 | 0 |
-| Uso fora do Brasil | 10 | 1 | 3 | 6 | 0 |
+| Uso fora do Brasil | 10 | 1 | 7 | 2 | 0 |
 | Diagnóstico de proteção | 6 | 3 | 3 | 0 | 0 |
 | Servidor e operação | 6 | 0 | 0 | 6 | 0 |
-| **Total** | **165** | **76** | **72** | **15** | **2** |
+| **Total** | **165** | **76** | **76** | **11** | **2** |
 
 ## Conta e acesso
 
@@ -283,11 +283,11 @@ servidor 261/261.
 | Mapa no país do aparelho | Sem nenhuma posição, o mapa abre numa cidade do país em vez de São Paulo | Emulador | Em en-GB, viagem sem ninguém com posição: o mapa abriu em Londres. Na home o mapa só aparece com alguém posicionado |
 | Avisos no idioma do aparelho | Os 51 tipos de push do servidor saem em português, inglês, espanhol ou francês conforme o idioma do app de quem recebe | Aparelho real | 26/12: Redmi em português recebeu "Pedido recusado"; Android 14 em inglês recebeu "Request for more time" com o app fechado, em cerca de 1 s. Emulador em inglês e no fuso de Lisboa: o servidor gravou `en\|Europe/Lisbon` e o push chegou como "Release code used". Catálogo testado nos 4 idiomas |
 | Notificação fixa da viagem | O texto de reserva segue o idioma do app | Teste automático | Typecheck e testes; o texto normal já era traduzido |
-| Hora, distância e semana da região | 24 h ou AM/PM, metros ou pés, semana começando no domingo ou na segunda, conforme o telefone | Teste automático | `regional.test.ts`; falta ver na tela |
-| Fuso e idioma sem aceitar notificações | Quem recusa avisos também tem limites, tarefas e remédios no próprio fuso | Teste automático | Bateria de crianças |
-| Erros no idioma do app | Login, cadastro e tarefas mostram o erro traduzido, nunca o texto interno do servidor | Teste automático | `errorText.test.ts`; falta ver na tela |
+| Hora, distância e semana da região | 24 h ou AM/PM, metros ou pés, semana começando no domingo ou na segunda, conforme o telefone | Emulador | Em inglês dos EUA: 9:00 PM, seletor com AM/PM, semana no domingo, zona de "490 ft" e "2 mi" |
+| Fuso e idioma sem aceitar notificações | Quem recusa avisos também tem limites, tarefas e remédios no próprio fuso | Emulador | Sem permissão de notificação, o servidor recebeu idioma e fuso, com um só aparelho. No QA, remédio das 04:19 em Tóquio avisou às 04:19 de lá |
+| Erros no idioma do app | Login, cadastro e tarefas mostram o erro traduzido, nunca o texto interno do servidor | Emulador | Senha errada: "Incorrect email or password."; sem rede: "Can't reach the server…" |
 | E-mail, página de senha e convite em 4 idiomas | Seguem o idioma do app ou do navegador | Teste automático | `requestLanguage.test.ts` |
-| Guarda dos Ajustes em qualquer idioma | Lê do próprio telefone como ele escreve "Forçar parada", "Desinstalar" etc. | Teste automático | Alemão e japonês nos testes; falta ver na tela |
+| Guarda dos Ajustes em qualquer idioma | Lê do próprio telefone como ele escreve "Forçar parada", "Desinstalar" etc. | Emulador | Android 14 em alemão: info do app, desinstalar e acessibilidade do WardYou barrados com painel; info do Chrome, lista de apps, lista de acessibilidade e Wi-Fi livres. Info do app, desinstalar, Chrome, lista de apps e Wi-Fi repetidos no Redmi em português |
 
 ## Diagnóstico de proteção
 
@@ -347,6 +347,10 @@ servidor 261/261.
 | Painel do responsável mentia com o app da criança fechado | Mostrava a criança "desconectada desde ontem" e a acessibilidade LIGADA, enquanto o mapa a via online e a proteção estava parada (Redmi, 23/12: o MIUI matou o serviço e recusou religar). Agora a ficha segue o relato que chega com a localização; conferido no QA | `b61cf8b` |
 | Aviso fixo mentia no celular da criança | Dizia "Proteção WardYou ativa — apps, sites" com o bloqueio parado havia três dias (Redmi). Agora diz "Proteção parada" e pede para religar; a troca foi conferida no emulador pelo log | `02ae2b6` |
 | Alarme de roubo ao largar no sofá | Um impacto com quiques passava por arranque e tocava a sirene; agora só dispara se o movimento forte continuar | `5fa0c18` |
+| Info do app sem proteção no Android 14 puro | A criança podia forçar a parada ou desinstalar o WardYou pela tela de informações do app; o Redmi não tinha esse furo | `ad5db33` |
+| Desinstalar passava em outros idiomas | Com o telefone em alemão, o instalador do Google não era reconhecido | `ad5db33` |
+| Painel de bloqueio preso | Dois bloqueios quase juntos deixavam um painel cobrindo o telefone, e "Fechar" não tirava | `ad5db33` |
+| Horários de criança nova giravam para sempre | Aberta por link, a tela de uma criança sem regras nunca carregava | `96baf2c` |
 
 ## Não testado e limites conhecidos
 
@@ -366,7 +370,6 @@ Limites conhecidos:
 - Dois celulares de criança com o mesmo nome contam como um.
 - O organizador não remove um participante do trajeto.
 - O pai vê nomes de pacote em alguns apps sem rótulo.
-- Senha mínima de 6 caracteres no cadastro.
 - Links de convite usam `wardyou://` até existirem o DNS e o `assetlinks.json` de `app.wardyou.com`.
 - O filtro adulto começa desligado para uma criança nova.
 - Aba anônima e navegadores dentro de outros apps não passam pelo bloqueio de sites; o Chrome mostra só o domínio na barra.

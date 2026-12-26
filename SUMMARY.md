@@ -33,6 +33,11 @@ números". Um agente fez a auditoria (22 itens). O padrão está em [docs/PADRAO
   fechamento", e o desinstalador `com.miui.global.packageinstaller` não era vigiado.
 - **Horário de verão**: "ontem" era "24 horas a menos"; agora é pelo calendário.
 - **Site**: en/es/fr sem LGPD/ANPD como lei do leitor e sem 190/192.
+- **Conferido em tela** (emulador em inglês dos EUA e em alemão, Android 14). Apareceram e foram corrigidos
+  (`ad5db33`): a info do app do Android 14 puro é Compose e não responde a
+  `findAccessibilityNodeInfosByText`, então ficava sem guarda; o instalador do Google guarda os textos sob
+  `com.android.packageinstaller`; dois painéis pedidos juntos deixavam um preso na tela; a pausa após o bloqueio
+  contava do início da leitura e bloqueava duas vezes. Sem regressão no Redmi.
 - **Aberto**: textos legais, idade de consentimento por país, novos idiomas (ver o fim do padrão).
 - **Backlog, por último** (decisão do fundador): sirenes de acordo com o país, geradas no ElevenLabs.
 
