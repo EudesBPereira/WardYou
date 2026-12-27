@@ -361,7 +361,8 @@ Não testado:
 
 - Detecção de arranque nova com movimentos reais (sofá, mesa, bolso, andar, arranque com corrida ou moto).
 - Cancelar o alarme do Modo Guarda nos 5 s com PIN (a janela real é de cerca de 2,5 s depois da trava).
-- Antifurto com a tela apagada por 30 min num telefone real, e o gasto de bateria disso (no emulador passou em 26/12).
+- Um disparo do antifurto depois de 30 min de tela apagada num telefone real (no emulador passou em 26/12). O serviço já ficou de pé no Android 14 do responsável em 26/12: 2 h 50 min armado, 1 h 39 min com a tela apagada, sem cair, até a bateria do telefone acabar. Falta provar que o sensor seguiu lendo nesse tempo.
+- Volta sozinho do Modo Guarda depois de reiniciar, no Android 14 do responsável.
 - Login com Google (escondido) e o e-mail de troca de senha (o QA não tem serviço de e-mail).
 - iPhone: nada foi testado; o plano é Android primeiro. O antifurto dele passou a usar a mesma regra do Android (antes um único impacto tocava a sirene), conferida só por teste automático.
 - O pacote separado de compartilhar do Android 14 no celular da criança.
@@ -369,6 +370,7 @@ Não testado:
 
 Limites conhecidos:
 
+- Em telefones sem acelerômetro que acorda o processador (o Android 14 do responsável é um deles), o Modo Guarda mantém o processador acordado. Gasto estimado pelo Android em 26/12: 53 mAh em 2 h 50 min, cerca de 1,3% da bateria, dos quais 15 mAh foram tela do app aberto. É estimativa do sistema, não medição de corrente.
 - O antifurto não detecta um roubo de quem já está correndo, e sair correndo de repente ainda pode disparar (há 5 s para cancelar).
 - Dois celulares de criança com o mesmo nome contam como um.
 - O organizador não remove um participante do trajeto.
