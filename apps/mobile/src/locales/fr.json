@@ -221,21 +221,13 @@
     "notSaved": "Rien n'a été modifié. Vérifiez votre connexion et réessayez.",
     "genericError": "Une erreur s'est produite. Réessayez.",
     "back": "Retour",
-    "comingSoon": "Bientôt disponible",
-    "comingSoonBody": "Cette fonctionnalité sera bientôt disponible.",
     "save": "Enregistrer",
     "cancel": "Annuler",
-    "ok": "OK",
     "notNow": "Pas maintenant",
     "approve": "Approuver",
     "reject": "Rejeter",
     "delete": "Supprimer",
     "add": "Ajouter",
-    "tagline": "La sécurité pour la famille, les amis et les trajets",
-    "online": "En ligne",
-    "offline": "Hors ligne",
-    "needsAttention": "Attention requise",
-    "seeAll": "Tout voir",
     "loadError": "Chargement impossible. Vérifiez votre connexion.",
     "retry": "Réessayer",
     "previousMonth": "Mois précédent",
@@ -267,10 +259,6 @@
     "dependent": "Personne à charge"
   },
   "home": {
-    "subtitle": "Tous en sécurité, au même endroit.",
-    "statusTitle": "Tout le monde est en sécurité",
-    "statusSubtitle_one": "{{count}} membre partage sa position",
-    "statusSubtitle_other": "{{count}} membres partagent leur position",
     "hero": {
       "someone": "Quelqu'un",
       "sosNamed": "{{name}} a déclenché le SOS",
@@ -367,7 +355,6 @@
     },
     "title": "Famille",
     "subtitle": "Votre réseau familial",
-    "add": "Ajouter un membre",
     "responsibles": "Responsables",
     "members": "Membres",
     "dependents": "Enfants et aînés",
@@ -395,7 +382,6 @@
       "review": "Examiner"
     },
     "empty": {
-      "title": "Pas encore de famille",
       "body": "Créez une famille ou rejoignez-en une avec une invitation pour commencer.",
       "action": "Créer une famille"
     },
@@ -487,7 +473,6 @@
       "subtitle": "Donnez un nom au trajet.",
       "placeholder": "Ex. : Retour à la maison",
       "name": "Nom du trajet",
-      "type": "Type",
       "duration": "Durée",
       "period": "Dates",
       "pickStart": "Touchez le calendrier pour choisir les dates",
@@ -551,7 +536,6 @@
   "sos": {
     "title": "SOS",
     "subtitle": "Maintenez pour envoyer une alerte d'urgence.",
-    "emergencyAlert": "Alerte d'urgence SOS",
     "holdButton": "Maintenir pour SOS",
     "holdingButton": "Continuez à maintenir…",
     "sentButton": "Envoyé",
@@ -571,7 +555,6 @@
     "incomingTitle": "Un proche a déclenché un SOS",
     "incomingTitleNamed": "{{name}} a déclenché un SOS",
     "incomingBody": "Un proche demande de l’aide. Confirmez que vous l’avez vu pour lui indiquer que vous arrivez.",
-    "incomingAcknowledged": "Vous avez confirmé. La personne a été prévenue.",
     "onMyWay": "J’arrive",
     "incomingWhen": "{{ago}} · {{time}}",
     "incomingBattery": "Batterie {{n}} %",
@@ -639,22 +622,16 @@
   },
   "settings": {
     "elderCare": "Aide aux aînés",
-    "devices": "Mes appareils",
     "notifications": "Notifications",
     "privacy": "Confidentialité et données",
     "title": "Réglages",
     "subtitle": "Gérez votre compte et vos préférences",
     "profile": "Votre profil",
     "profileAction": "Voir et modifier le profil",
-    "account": "Compte",
     "language": "Langue",
-    "languageDescription": "Choisir la langue de l'application",
-    "languageChanged": "Langue mise à jour.",
     "safetyZones": "Zones de sécurité",
     "usageRestrictions": "Restrictions d'usage",
     "locationSharing": "Partage de position",
-    "premium": "WardYou Premium",
-    "seePlans": "Voir les forfaits",
     "logout": "Se déconnecter",
     "confirmLogout": "Authentifiez-vous pour vous déconnecter",
     "helpSection": "Aide et à propos",
@@ -782,7 +759,6 @@
     "subtitle": "Protégez vos enfants",
     "empty": "Aucun enfant à gérer.",
     "children": "Enfants",
-    "connected": "Connecté",
     "disconnected": "Déconnecté",
     "pending": "Approbations en attente",
     "extraTime": "+{{n}} min de temps supplémentaire",
@@ -856,8 +832,7 @@
       "days": "Jours de la semaine",
       "sameTime": "Le début et la fin ne peuvent pas être identiques.",
       "noDays": "Choisissez au moins un jour.",
-      "timeCard": "{{label}} : {{time}}. Touchez pour modifier.",
-      "editHint": "Touchez pour modifier"
+      "timeCard": "{{label}} : {{time}}. Touchez pour modifier."
     },
     "essentials": {
       "title": "Que peut utiliser {{name}} dès maintenant ?",
@@ -911,9 +886,7 @@
       "offlineCode": "Débloquer sans internet"
     },
     "apps": {
-      "subtitle": "Bloquez des applis précises",
       "firewallSubtitle": "Tout bloqué par défaut — n'autorisez que ce que vous voulez",
-      "empty": "Aucune appli pour le moment.",
       "firewallEmpty": "Les applis apparaissent ici dès que l'appareil de l'enfant ouvre WardYou. Autorisez celles que vous voulez et fixez le temps de chacune.",
       "blocked": "Bloquée",
       "allowed": "Autorisée",
@@ -941,13 +914,6 @@
       "todayOfLimit": "Aujourd’hui : {{used}} sur {{limit}}",
       "todayTotal": "Aujourd’hui : {{used}} d’utilisation"
     },
-    "category": {
-      "Games": "Jeux",
-      "Social": "Social",
-      "Video": "Vidéo",
-      "Education": "Éducation",
-      "Other": "Autres"
-    },
     "schedules": {
       "subtitle": "Sommeil et blocages horaires",
       "sleep": "Horaire de sommeil",
@@ -957,10 +923,8 @@
       "to": "À",
       "blocks": "Blocages horaires",
       "addBlock": "Nouveau blocage",
-      "addBlockBody": "Créé de 08:00 à 12:00, tous les jours.",
       "blockName": "Nom (ex. : École)",
-      "blocksEmpty": "Aucun blocage pour le moment.",
-      "editTime": "Modifier l'heure"
+      "blocksEmpty": "Aucun blocage pour le moment."
     },
     "usage": {
       "subtitle": "Temps d'écran et applis",
@@ -1042,8 +1006,6 @@
     "subtitle": "Prenez soin de ceux qui comptent",
     "empty": "Aucun aîné à gérer.",
     "medications": "Médicaments",
-    "addMedication": "Ajouter",
-    "addSubtitle": "Ajoute un rappel quotidien à 08:00.",
     "namePlaceholder": "Nom du médicament",
     "noMeds": "Aucun médicament pour le moment.",
     "noTimes": "Aucun horaire",
@@ -1085,22 +1047,7 @@
     }
   },
   "devices": {
-    "push": {
-      "title": "Notifications",
-      "subtitle": "Recevez les alertes sur l'appareil",
-      "enabled": "Notifications activées !",
-      "denied": "Autorisation de notification refusée.",
-      "webUnsupported": "Les notifications push ne fonctionnent pas dans le navigateur."
-    },
-    "title": "Mes appareils",
-    "subtitle": "Appareils liés à votre compte",
-    "empty": "Aucun appareil enregistré.",
-    "register": "Enregistrer cet appareil",
-    "thisDevice": "(celui-ci)",
-    "precise": "Position précise",
-    "rename": "Renommer l'appareil",
-    "remove": "Retirer",
-    "removeConfirm": "Retirer cet appareil de votre compte ?"
+    "thisDevice": "(celui-ci)"
   },
   "privacy": {
     "title": "Confidentialité et données",
@@ -1124,8 +1071,6 @@
     "noActivity": "Aucune activité enregistrée.",
     "delete": "Supprimer mon compte",
     "deleteConfirm": "Demander la suppression de votre compte ? Notre équipe traitera la demande.",
-    "deleteDone": "Demande de suppression enregistrée.",
-    "deleteNote": "La suppression est traitée manuellement conformément à la loi sur la protection des données.",
     "deleteSection": "Supprimer le compte",
     "deleteWhatTitle": "Ce qui sera effacé",
     "deleteWhatBody": "Votre profil, vos positions, consentements, zones, trajets, tâches, médicaments et les appareils liés au compte. Vous quittez toutes les familles.",
@@ -1194,10 +1139,6 @@
   "childHome": {
     "pausedTitle": "Pause activée",
     "pausedBody": "Tes responsables ont mis l'écran en pause. Parle-leur si besoin.",
-    "enableAccessibilityTitle": "Active la protection complète",
-    "enableAccessibilityBody": "Touche pour permettre à WardYou d'appliquer les limites d'usage sur cet appareil.",
-    "enableUsageTitle": "Active le suivi d'utilisation",
-    "enableUsageBody": "Touche pour que WardYou compte le temps d'écran et applique la limite quotidienne.",
     "noPolicyTitle": "Tout est libre pour l'instant",
     "noPolicyBody": "Tes responsables n'ont pas encore défini de limites.",
     "timeTitle": "Temps restant aujourd'hui",
@@ -1215,9 +1156,7 @@
     "sosTitle": "SOS",
     "sosBody": "Besoin d'aide ? Alerte ta famille.",
     "shieldCareTitle": "Renforcer la protection",
-    "shieldCareBody": "Cet appareil peut désactiver la protection tout seul. Touche pour la renforcer.",
-    "protectionActiveTitle": "Protection activée",
-    "protectionActiveBody": "Cet appareil est protégé par ta famille."
+    "shieldCareBody": "Cet appareil peut désactiver la protection tout seul. Touche pour la renforcer."
   },
   "ringDevice": {
     "title": "Faire sonner le téléphone",
@@ -1286,7 +1225,6 @@
   },
   "elderHome": {
     "sosTitle": "J'ai besoin d'aide",
-    "sosBody": "Touchez pour alerter votre famille",
     "checkInTitle": "Je vais bien aujourd'hui",
     "checkInBody": "Touchez pour prévenir la personne qui s'occupe de vous",
     "checkInDone": "Check-in fait aujourd'hui",
@@ -1363,9 +1301,6 @@
   },
   "profile": {
     "title": "Mon profil",
-    "account": "Compte",
-    "email": "E-mail",
-    "appMode": "Mode de l'app",
     "families": "Familles",
     "noFamilies": "Vous ne faites pas encore partie d'une famille.",
     "changePhoto": "Changer la photo",

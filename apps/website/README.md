@@ -72,8 +72,7 @@ API_BASE=https://api.wardyou.com PLAY_STORE_STATUS=live npm run build
   3. marca a página `noindex` e a tira do `sitemap.xml`.
   Nas versões en/es/fr, as páginas legais mostram o texto em português com o aviso
   "a versão oficial está em português".
-- **Logo**: `Image/wardyou-logo.png` ainda tem o texto **"wityu"** e um xadrez de
-  "transparência" desenhado nos pixels (o PNG é RGB, sem alfa) — **não foi usado**. A marca do
+- **Logo**: A marca do
   site vem de `apps/mobile/assets/android-icon-foreground.png` (alfa real), e o nome é texto em
   Sora. Quando houver um logotipo WardYou vetorial, troque `src/assets/img/mark-*.png`.
 

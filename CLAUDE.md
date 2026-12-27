@@ -9,8 +9,6 @@ parental controls, elder care). This repo is a **from-scratch React Native rebui
 MAUI client — the MAUI app is discarded, but the **existing Azure PostgreSQL database is kept as-is**
 (schema owned by old EF Core migrations; never recreated or migrated from this repo).
 
-- Domain audit of the legacy app: [SCAN_MAUI.md](SCAN_MAUI.md) (entities, enums, rules, endpoints, auth, i18n).
-- Original migration plan: [PROMPT_Migracao_Wityu_MAUI_para_ReactNative.md](PROMPT_Migracao_Wityu_MAUI_para_ReactNative.md).
 - **Live status/roadmap, ground truth for "what's done"**: [SUMMARY.md](SUMMARY.md) — update it whenever
   finishing a unit of work; it tracks phase status, what's wired end-to-end, and what's still open
   (deploy, Maps keys, push FCM, payments, legal review).
@@ -47,8 +45,7 @@ prefs nativas `wityu_app_block_prefs` -> `wardyou_app_block_prefs` · action do 
 **Mantido em `wityu` de proposito:** o comentario `Wityu.Contracts.Auth.AuthResponse` em
 `routes/auth.ts` (referencia historica a um tipo do .NET legado, que nunca se chamou WardYou).
 
-Auditoria original dos residuos e estrategia de convivencia (hoje so valor historico):
-[docs/RENAME-WITYU-WARDYOU.md](docs/RENAME-WITYU-WARDYOU.md).
+A auditoria original dos residuos foi apagada em 2026-12-27 (esta no historico do git).
 
 npm workspaces monorepo:
 - `apps/mobile` — Expo (SDK 56) client: Expo Router, TypeScript strict, NativeWind v4, Reanimated 4,
@@ -293,14 +290,12 @@ ha BOM; um travessao ou acento dentro de string corrompe o parser dali em diante
 ### Environment
 
 - `apps/mobile/.env` (copy from `.env.example`): `EXPO_PUBLIC_API_BASE_URL`, Maps/OAuth keys,
-  `EXPO_PUBLIC_USE_MOCKS`. Currently points at the **deployed Azure API**
-  (`https://wityu-api-96164.azurewebsites.net`); local Node (`http://localhost:3000`) is a commented
-  fallback. When `apiBaseUrl` is empty or `USE_MOCKS=true`, the mobile app falls back to mock data
+  `EXPO_PUBLIC_USE_MOCKS`. Points at the **QA API** (URL in "Deployed API — QA" above). When `apiBaseUrl` is empty or `USE_MOCKS=true`, the mobile app falls back to mock data
   (`src/lib/mockData.ts`) instead of calling the API — check `src/lib/env.ts` (`hasApi`/`useMocks`) before
   assuming a screen is hitting the real backend.
-- `apps/api/.env` (copy from `.env.example`): `DATABASE_URL` (Azure Postgres `safefamily` @
-  `mvp-sf-pg-96164`), `JWT_SECRET`/`JWT_ISSUER`/`JWT_AUDIENCE`, `CORS_ORIGIN`. The dev API currently talks
-  directly to the **production** database — be careful with writes; see SUMMARY.md's security/infra section.
+- `apps/api/.env` (copy from `.env.example`): `DATABASE_URL`, `JWT_SECRET`/`JWT_ISSUER`/`JWT_AUDIENCE`, `CORS_ORIGIN`.
+  On this machine the real files are `.env.qa` (QA database) and `.env.local` (local Postgres). There is no
+  production database.
 
 ## Architecture
 

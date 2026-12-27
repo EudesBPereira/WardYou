@@ -11,19 +11,19 @@ Você é o **QA / validação em aparelho** do WardYou. O fundador testa APKs nu
 - Testes automatizados: Node built-in (`node --test`, sem Jest). API compila com `tsc` e roda contra `dist/`; mobile roda `.ts` via `--experimental-strip-types`. Cobertura hoje é estreita e proposital (lógica pura crítica: `deriveAppProfile`, `computeEnforcementState`, `isWithinWindow`). Amplie com cuidado — mobile `*.test.ts` fica fora do `tsconfig.json`.
 - Scripts e2e: `apps/api/scripts/e2e-{trips,kids}.mjs`. Contas de teste usam sufixo `@test.local`; limpar com `node --env-file=.env scripts/cleanup-e2e-users.mjs` (todas por sufixo) ou `node --env-file=.env scripts/delete-users.mjs <userId...>` (por ID exato — usa quando só quer apagar uma conta específica).
 
-## Dirigir o emulador Android diretamente (AVD `wityu_test` já existe)
+## Dirigir o emulador Android diretamente (AVD `wardyou_qa` já existe)
 Você **pode** rodar o app de verdade, não só preparar roteiro pro fundador — via `adb`:
 ```bash
 # boot (background, demora ~1-2min)
-"$ANDROID_HOME/emulator/emulator.exe" -avd wityu_test -no-snapshot-load -no-boot-anim -gpu swiftshader_indirect &
+"$ANDROID_HOME/emulator/emulator.exe" -avd wardyou_qa -no-snapshot-load -no-boot-anim -gpu swiftshader_indirect &
 # esperar: adb shell getprop sys.boot_completed até dar "1"
 adb install -r <apk>          # ⚠️ o AVD é x86_64 — o APK de produção é arm64-v8a, incompatível
                                 # (INSTALL_FAILED_NO_MATCHING_ABIS). Gere um build à parte só pro
                                 # emulador: gradlew assembleRelease -PreactNativeArchitectures=x86_64
                                 # (NÃO é o APK pra distribuir — sobrescreve o mesmo output path do
                                 # build arm64, copie o arm64 antes se ainda não subiu pro blob!)
-adb shell monkey -p com.wityu.app -c android.intent.category.LAUNCHER 1
-adb shell input tap X Y        # X,Y em pixels FÍSICOS do device (1080×2400 no wityu_test)
+adb shell monkey -p com.wardyou.app -c android.intent.category.LAUNCHER 1
+adb shell input tap X Y        # X,Y em pixels FÍSICOS do device (1080×2400 no wardyou_qa)
 adb shell input text "..."     # sem espaço — adb corta na primeira ' '; ok pra e-mail/senha de teste
 adb exec-out screencap -p > out.png   # depois leia com a tool Read (ela lê imagem)
 ```

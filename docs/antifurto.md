@@ -122,7 +122,7 @@ Sem código nativo. Entrega valor real e é 100% no nosso stack.
 - **Detecção de movimento**: `expo-sensors` `Accelerometer` — disparar quando a
   magnitude da aceleração ultrapassa um limiar (arrancada) e/ou movimento
   sustentado (corrida). Limiar configurável (reaproveitar a ideia de sensibilidade
-  do legado .NET, ver SCAN_MAUI).
+  do legado .NET).
 - **Tela de alarme (dissuasor)** ao disparar:
   - Overlay em **tela cheia**, vermelho, não-dispensável (bloqueia o back).
   - **Mantém a tela ligada** (`expo-keep-awake`).

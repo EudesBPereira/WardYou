@@ -37,5 +37,5 @@ publicar na Play Store:
 
 `app.wardyou.com` esta na tabela de identificadores congelados do `CLAUDE.md`. Migrar exige trocar,
 no mesmo commit: `INVITE_BASE_URL` (`familyService.ts`), `associatedDomains` + `intentFilters[].data.host`
-(`app.config.ts`), `CORS_ORIGIN` na Azure, `DEPLOY.md` — e rebuild do APK (o host fica no manifest).
+(`app.config.ts`), `CORS_ORIGIN` na Azure — e rebuild do APK (o host fica no manifest).
 Como nada foi distribuido com o dominio antigo funcionando, nao ha links legados a preservar.

@@ -947,7 +947,7 @@ i18n: `common.loadError` + `common.retry` nos 4 locales (paridade 611 × 4). Typ
 ## 🏷️ Auditoria final do rename Wityu → WardYou (2026-09-08) — sobrou 1 item, e ele é P0
 
 Varredura completa (`git grep -i wityu`): **~180 ocorrências em 51 arquivos**, classificadas em
-[docs/RENAME-WITYU-WARDYOU.md](docs/RENAME-WITYU-WARDYOU.md). Resultado:
+`docs/RENAME-WITYU-WARDYOU.md` (apagado em 2026-12-27, está no histórico do git). Resultado:
 
 - 🔴 **Único resíduo funcional:** os `strings.xml` do módulo nativo `app-block` (4 locales × 5 strings)
   nunca foram renomeados. São os textos que **o Android** mostra em Ajustes → Acessibilidade, na
@@ -1769,7 +1769,7 @@ Reconstrução do **WardYou** (segurança/proteção familiar) em **React Native
 MAUI e **mantendo o Postgres de produção no Azure** (schema introspectado, a API **não roda migrations**).
 Monorepo npm workspaces: `apps/mobile` (Expo SDK 56) + `apps/api` (Node/Fastify/Prisma — "Caminho B").
 API em produção: **`https://wityu-api-96164.azurewebsites.net`**. Gate automatizado: `tsc` + `node --test`
-(CI em `.github/workflows/ci.yml`). Detalhes de arquitetura no `CLAUDE.md`; domínio auditado no `SCAN_MAUI.md`.
+(CI em `.github/workflows/ci.yml`). Detalhes de arquitetura no `CLAUDE.md`.
 
 O que está **pronto e validado** (não mexer sem motivo): auth (PBKDF2 compatível com .NET), família/convites/
 aprovação, consentimentos + gating do mapa, localização/mapa, zonas, **controle parental** (policy/apps/

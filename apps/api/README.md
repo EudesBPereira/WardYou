@@ -3,12 +3,6 @@
 Fastify + Prisma API that serves the React Native app over the **existing Azure
 PostgreSQL** database (kept from the legacy .NET stack — never recreated).
 
-## Status
-
-Skeleton. Routes are stubbed (`501 Not implemented`) with TODOs pointing at the
-.NET service they mirror. The domain reference is in
-[`../../SCAN_MAUI.md`](../../SCAN_MAUI.md) (§2 entities, §3 enums, §5 endpoints).
-
 ## Bring it up (when DB credentials are available)
 
 ```bash

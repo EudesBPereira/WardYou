@@ -6,7 +6,7 @@
 > Última revisão: 2026-07-10.
 >
 > Ligado a: [SUMMARY.md](../SUMMARY.md) (o que está feito), [CLAUDE.md](../CLAUDE.md) (como o código
-> funciona), [SCAN_MAUI.md](../SCAN_MAUI.md) (domínio herdado). Os agentes vivem em `.claude/agents/`.
+> funciona). Os agentes vivem em `.claude/agents/`.
 
 ---
 

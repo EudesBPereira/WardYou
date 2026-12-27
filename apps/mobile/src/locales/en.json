@@ -221,21 +221,13 @@
     "notSaved": "Nothing was changed. Check your connection and try again.",
     "genericError": "Something went wrong. Please try again.",
     "back": "Back",
-    "comingSoon": "Coming soon",
-    "comingSoonBody": "This feature will be available soon.",
     "save": "Save",
     "cancel": "Cancel",
-    "ok": "OK",
     "notNow": "Not now",
     "approve": "Approve",
     "reject": "Reject",
     "delete": "Delete",
     "add": "Add",
-    "tagline": "Safety for family, friends and trips",
-    "online": "Online",
-    "offline": "Offline",
-    "needsAttention": "Needs attention",
-    "seeAll": "See all",
     "loadError": "Couldn't load. Check your connection.",
     "retry": "Try again",
     "previousMonth": "Previous month",
@@ -267,10 +259,6 @@
     "dependent": "Dependent"
   },
   "home": {
-    "subtitle": "Everyone safe, in one place.",
-    "statusTitle": "Everyone's safe",
-    "statusSubtitle_one": "{{count}} member sharing location",
-    "statusSubtitle_other": "{{count}} members sharing location",
     "hero": {
       "someone": "Someone",
       "sosNamed": "{{name}} triggered SOS",
@@ -367,7 +355,6 @@
     },
     "title": "Family",
     "subtitle": "Your family network",
-    "add": "Add member",
     "responsibles": "Responsibles",
     "members": "Members",
     "dependents": "Children & elders",
@@ -395,7 +382,6 @@
       "review": "Review"
     },
     "empty": {
-      "title": "No family yet",
       "body": "Create a family or join one with an invite to get started.",
       "action": "Create family"
     },
@@ -487,7 +473,6 @@
       "subtitle": "Give the trip a name.",
       "placeholder": "e.g. Walk home",
       "name": "Trip name",
-      "type": "Type",
       "duration": "Duration",
       "period": "Dates",
       "pickStart": "Tap the calendar to choose your dates",
@@ -551,7 +536,6 @@
   "sos": {
     "title": "SOS",
     "subtitle": "Hold to send an emergency alert.",
-    "emergencyAlert": "Emergency SOS alert",
     "holdButton": "Hold for SOS",
     "holdingButton": "Keep holding…",
     "sentButton": "Sent",
@@ -571,7 +555,6 @@
     "incomingTitle": "Someone in your family triggered an SOS",
     "incomingTitleNamed": "{{name}} triggered an SOS",
     "incomingBody": "A family member asked for help. Confirm you have seen it so they know you are on the way.",
-    "incomingAcknowledged": "You confirmed you saw it. They have been told.",
     "onMyWay": "On my way",
     "incomingWhen": "{{ago}} · {{time}}",
     "incomingBattery": "Battery {{n}}%",
@@ -639,22 +622,16 @@
   },
   "settings": {
     "elderCare": "Elder care",
-    "devices": "My devices",
     "notifications": "Notifications",
     "privacy": "Privacy & data",
     "title": "Settings",
     "subtitle": "Manage your account and preferences",
     "profile": "Your profile",
     "profileAction": "View and edit profile",
-    "account": "Account",
     "language": "Language",
-    "languageDescription": "Choose the app language",
-    "languageChanged": "Language updated.",
     "safetyZones": "Safety zones",
     "usageRestrictions": "Usage restrictions",
     "locationSharing": "Location sharing",
-    "premium": "WardYou Premium",
-    "seePlans": "See plans",
     "logout": "Sign out",
     "confirmLogout": "Authenticate to sign out",
     "helpSection": "Help and about",
@@ -782,7 +759,6 @@
     "subtitle": "Protect your children",
     "empty": "No children to manage.",
     "children": "Children",
-    "connected": "Connected",
     "disconnected": "Disconnected",
     "pending": "Pending approvals",
     "extraTime": "+{{n}} min extra time",
@@ -856,8 +832,7 @@
       "days": "Days of the week",
       "sameTime": "Start and end can't be the same.",
       "noDays": "Pick at least one day.",
-      "timeCard": "{{label}}: {{time}}. Tap to change.",
-      "editHint": "Tap to edit"
+      "timeCard": "{{label}}: {{time}}. Tap to change."
     },
     "essentials": {
       "title": "What can {{name}} use right away?",
@@ -911,9 +886,7 @@
       "offlineCode": "Release without internet"
     },
     "apps": {
-      "subtitle": "Block specific apps",
       "firewallSubtitle": "Everything blocked by default — allow only what you want",
-      "empty": "No apps yet.",
       "firewallEmpty": "Apps show up here once the child's device opens WardYou. Allow the ones you want and set each one's time.",
       "blocked": "Blocked",
       "allowed": "Allowed",
@@ -941,13 +914,6 @@
       "todayOfLimit": "Today: {{used}} of {{limit}}",
       "todayTotal": "Today: {{used}} used"
     },
-    "category": {
-      "Games": "Games",
-      "Social": "Social",
-      "Video": "Video",
-      "Education": "Education",
-      "Other": "Other"
-    },
     "schedules": {
       "subtitle": "Sleep and time-based blocks",
       "sleep": "Sleep schedule",
@@ -957,10 +923,8 @@
       "to": "To",
       "blocks": "Time-based blocks",
       "addBlock": "New block",
-      "addBlockBody": "Created 08:00–12:00, every day.",
       "blockName": "Name (e.g. School)",
-      "blocksEmpty": "No blocks yet.",
-      "editTime": "Edit time"
+      "blocksEmpty": "No blocks yet."
     },
     "usage": {
       "subtitle": "Screen time and apps",
@@ -1042,8 +1006,6 @@
     "subtitle": "Care for who matters",
     "empty": "No elders to manage.",
     "medications": "Medications",
-    "addMedication": "Add",
-    "addSubtitle": "Adds a daily reminder at 08:00.",
     "namePlaceholder": "Medication name",
     "noMeds": "No medications yet.",
     "noTimes": "No time set",
@@ -1085,22 +1047,7 @@
     }
   },
   "devices": {
-    "push": {
-      "title": "Notifications",
-      "subtitle": "Get alerts on this device",
-      "enabled": "Notifications enabled!",
-      "denied": "Notification permission denied.",
-      "webUnsupported": "Push notifications don't work in the browser."
-    },
-    "title": "My devices",
-    "subtitle": "Devices linked to your account",
-    "empty": "No devices registered.",
-    "register": "Register this device",
-    "thisDevice": "(this one)",
-    "precise": "Precise location",
-    "rename": "Rename device",
-    "remove": "Remove",
-    "removeConfirm": "Remove this device from your account?"
+    "thisDevice": "(this one)"
   },
   "privacy": {
     "title": "Privacy & data",
@@ -1124,8 +1071,6 @@
     "noActivity": "No activity recorded.",
     "delete": "Delete my account",
     "deleteConfirm": "Request deletion of your account? Our team will process the request.",
-    "deleteDone": "Deletion request recorded.",
-    "deleteNote": "Deletion is processed manually per data-protection law.",
     "deleteSection": "Delete account",
     "deleteWhatTitle": "What will be erased",
     "deleteWhatBody": "Your profile, locations, consents, zones, trips, tasks, medications and the devices linked to the account. You leave every family.",
@@ -1194,10 +1139,6 @@
   "childHome": {
     "pausedTitle": "Pause is on",
     "pausedBody": "Your guardians paused the screen. Talk to them if you need it.",
-    "enableAccessibilityTitle": "Turn on full protection",
-    "enableAccessibilityBody": "Tap to let WardYou enforce the usage limits on this device.",
-    "enableUsageTitle": "Turn on usage tracking",
-    "enableUsageBody": "Tap so WardYou can count screen time and apply the daily limit.",
     "noPolicyTitle": "All free for now",
     "noPolicyBody": "Your guardians haven't set usage limits yet.",
     "timeTitle": "Time left today",
@@ -1215,9 +1156,7 @@
     "sosTitle": "SOS",
     "sosBody": "Need help? Alert your family.",
     "shieldCareTitle": "Harden the protection",
-    "shieldCareBody": "This device may switch the protection off by itself. Tap to harden it.",
-    "protectionActiveTitle": "Protection active",
-    "protectionActiveBody": "This device is protected by your family."
+    "shieldCareBody": "This device may switch the protection off by itself. Tap to harden it."
   },
   "ringDevice": {
     "title": "Ring the phone",
@@ -1286,7 +1225,6 @@
   },
   "elderHome": {
     "sosTitle": "I need help",
-    "sosBody": "Tap to alert your family",
     "checkInTitle": "I'm okay today",
     "checkInBody": "Tap to let your caregiver know",
     "checkInDone": "Checked in today",
@@ -1363,9 +1301,6 @@
   },
   "profile": {
     "title": "My profile",
-    "account": "Account",
-    "email": "Email",
-    "appMode": "App mode",
     "families": "Families",
     "noFamilies": "You're not part of a family yet.",
     "changePhoto": "Change photo",

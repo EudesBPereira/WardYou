@@ -1,6 +1,6 @@
 # WardYou API — production container.
 # Build context must be the monorepo root (workspaces hoist node_modules):
-#   docker build -f apps/api/Dockerfile -t wityu-api .
+#   docker build -f apps/api/Dockerfile -t wardyou-api .
 FROM node:22-alpine AS build
 WORKDIR /app
 
