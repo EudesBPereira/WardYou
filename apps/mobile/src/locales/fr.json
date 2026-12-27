@@ -1397,7 +1397,6 @@
     "settingTitle": "Verrouillage de l'app",
     "settingBody": "Demander votre empreinte, votre visage ou le code du téléphone pour ouvrir WardYou.",
     "title": "WardYou verrouillé",
-    "body": "Utilisez votre empreinte, votre visage ou le code du téléphone pour ouvrir.",
     "unlock": "Déverrouiller",
     "prompt": "Déverrouillez WardYou",
     "confirm": "Confirmez pour modifier le verrouillage"

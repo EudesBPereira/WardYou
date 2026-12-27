@@ -1397,7 +1397,6 @@
     "settingTitle": "App lock",
     "settingBody": "Ask for your fingerprint, face or phone PIN to open WardYou.",
     "title": "WardYou locked",
-    "body": "Use your fingerprint, face or phone PIN to open.",
     "unlock": "Unlock",
     "prompt": "Unlock WardYou",
     "confirm": "Confirm to change the lock"

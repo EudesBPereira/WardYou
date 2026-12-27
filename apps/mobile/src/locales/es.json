@@ -1397,7 +1397,6 @@
     "settingTitle": "Bloqueo de la app",
     "settingBody": "Pedir tu huella, tu rostro o el PIN del teléfono para abrir WardYou.",
     "title": "WardYou bloqueado",
-    "body": "Usa tu huella, tu rostro o el PIN del teléfono para abrir.",
     "unlock": "Desbloquear",
     "prompt": "Desbloquea WardYou",
     "confirm": "Confirma para cambiar el bloqueo"

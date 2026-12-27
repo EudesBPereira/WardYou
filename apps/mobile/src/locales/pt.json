@@ -1397,7 +1397,6 @@
     "settingTitle": "Bloqueio do app",
     "settingBody": "Pedir sua digital, seu rosto ou o PIN do celular para abrir o WardYou.",
     "title": "WardYou bloqueado",
-    "body": "Use sua digital, seu rosto ou o PIN do celular para abrir.",
     "unlock": "Desbloquear",
     "prompt": "Desbloqueie o WardYou",
     "confirm": "Confirme para alterar o bloqueio"

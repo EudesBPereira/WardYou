@@ -189,30 +189,40 @@ export function AppLockGate({ children }: { children: React.ReactNode }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active, locked, alarmOpen]);
 
+  // A tela de bloqueio e clara: a aba SOS (fundo escuro) por baixo precisa largar
+  // os icones claros da barra de status enquanto esta coberta. Ver ScreenContainer.
+  const covered = decidingLock || (active && locked);
+  useEffect(() => {
+    useAppLock.setState({ covered });
+  }, [covered]);
+
   if (decidingLock) {
     return (
-      <View style={{ flex: 1 }} className="items-center justify-center bg-night-500">
-        <ActivityIndicator color="#FFFFFF" />
+      <View style={{ flex: 1 }} className="items-center justify-center bg-background">
+        <ActivityIndicator color={colors.brand[500]} />
       </View>
     );
   }
 
   return (
     <View style={{ flex: 1 }}>
-      {children}
+      {/* Coberto nao basta: o leitor de tela lia (e acionava) a familia por tras do
+          bloqueio. O alarme do antifurto autentica sozinho e fica de fora. */}
+      <View
+        style={{ flex: 1 }}
+        importantForAccessibility={covered && !alarmOpen ? "no-hide-descendants" : "auto"}
+        accessibilityElementsHidden={covered && !alarmOpen}
+      >
+        {children}
+      </View>
       {active && locked ? (
-        <View className="absolute inset-0 items-center justify-center gap-6 bg-night-500 px-8">
-          <View className="h-24 w-24 items-center justify-center rounded-full bg-white/10">
-            <Ionicons name="finger-print" size={52} color="#FFFFFF" />
-          </View>
-          <View className="items-center gap-2">
-            <Text variant="h2" color="inverse" className="text-center">
-              {t("appLock.title")}
-            </Text>
-            <Text variant="body" color="inverse" className="text-center opacity-80">
-              {t("appLock.body")}
-            </Text>
-          </View>
+        // Limpa de proposito (pedido do fundador, 2026-12-26, exemplo do WhatsApp):
+        // cadeado, titulo e um botao. O prompt do sistema ja explica digital/PIN.
+        <View className="absolute inset-0 items-center justify-center bg-background px-8">
+          <Ionicons name="lock-closed" size={64} color={colors.brand[500]} />
+          <Text variant="h2" className="mb-6 mt-8 text-center">
+            {t("appLock.title")}
+          </Text>
           {/* Sem `loading={prompting}` DE PROPOSITO. O Button desabilita quando
               loading e true (isDisabled = disabled || loading), e este e o
               UNICO caminho de volta para dentro do app: se o prompt do SO nao
@@ -222,16 +232,13 @@ export function AppLockGate({ children }: { children: React.ReactNode }) {
               BiometricPrompt no logcat. O feedback visual aqui e o proprio
               prompt do sistema; a guarda `prompting` dentro de promptUnlock ja
               evita prompt duplicado. */}
-          {/* O View encolhe ao tamanho do botao e e centralizado pelo pai; sozinho, o
-              Button sem fullWidth usa self-start e ia para a esquerda. */}
-          <View>
-            <Button
-              label={t("appLock.unlock")}
-              icon="finger-print"
-              onPress={() => void promptUnlock("usuario")}
-              fullWidth={false}
-            />
-          </View>
+          <Button
+            label={t("appLock.unlock")}
+            variant="ghost"
+            className="border border-border"
+            style={{ borderRadius: 999 }}
+            onPress={() => void promptUnlock("usuario")}
+          />
         </View>
       ) : null}
     </View>

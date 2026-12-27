@@ -4,6 +4,7 @@ import { SafeAreaView, useSafeAreaInsets, type Edge } from "react-native-safe-ar
 import { useFocusEffect } from "expo-router";
 import { setStatusBarStyle } from "expo-status-bar";
 import { cn } from "@/lib/cn";
+import { useAppLock } from "@/stores/appLock";
 
 type Tone = "background" | "surface" | "night";
 
@@ -52,12 +53,14 @@ export function ScreenContainer({
   // escuro (visto no Redmi em 2026-12-20). Por foco, nao por montagem: as abas
   // ficam montadas, entao um <StatusBar> aqui vazaria o claro para as outras.
   const night = tone === "night";
+  // Coberta pela tela de bloqueio (clara), a aba escura devolve os icones escuros.
+  const covered = useAppLock((s) => s.covered);
   useFocusEffect(
     useCallback(() => {
-      if (!night) return;
+      if (!night || covered) return;
       setStatusBarStyle("light");
       return () => setStatusBarStyle("dark");
-    }, [night]),
+    }, [night, covered]),
   );
 
   return (

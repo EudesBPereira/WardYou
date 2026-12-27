@@ -15,6 +15,9 @@ interface AppLockState {
    *  made the owner authenticate up to three times in a row). */
   alarmOpen: boolean;
   setAlarmOpen: (open: boolean) => void;
+  /** The lock screen (light) is really on top of the app now. `locked` alone does
+   *  not say it: it stays true where the gate is off (the child app). */
+  covered: boolean;
   hydrate: () => Promise<void>;
   setEnabled: (enabled: boolean) => Promise<void>;
   lock: () => void;
@@ -95,6 +98,7 @@ export const useAppLock = create<AppLockState>((set) => ({
   // before any authenticated screen is painted.
   locked: true,
   alarmOpen: false,
+  covered: false,
   setAlarmOpen: (alarmOpen) => set({ alarmOpen }),
 
   hydrate: async () => {
