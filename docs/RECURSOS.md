@@ -54,7 +54,7 @@ servidor 270/270.
 | Login e saída | E-mail e senha; sair pede o PIN quando o Modo Guarda está armado | Aparelho real | Telefones de QA; saída com PIN no emulador |
 | Escolha do tipo de aparelho | "Este aparelho é de uma criança", "de um idoso" ou "Sou viajante" leva à tela certa | Emulador | Os três caminhos percorridos |
 | Esqueci a senha | Pede o e-mail; sem internet mostra erro em vez de dizer que enviou | Emulador | Tela e erro sem rede. O e-mail não sai: o QA não tem serviço de e-mail |
-| Trava do app | Pede digital, rosto ou PIN do telefone ao abrir; ligada por padrão; aparece também em telefone só com PIN | Emulador | Abre com PIN; desligar pede o PIN |
+| Trava do app | Pede digital, rosto ou PIN do telefone ao abrir; ligada por padrão; aparece também em telefone só com PIN | Emulador | Abre com PIN; desligar pede o PIN. Tela limpa desde 26/12 (cadeado, título e um botão); bloqueado, o leitor de tela não vê o app por trás |
 | Aceite de Termos registrado no servidor | Guarda a versão aceita e a divulgação de permissões | Emulador | Cadastro pela tela: sem marcar a caixa o botão fica desligado; marcada, o servidor grava a versão 2026-12-06. A tela de reaceite ("One last step") também foi usada |
 | Login com Google | Botão escondido até o consentimento do Google ser publicado | Não testado | Decisão de lançamento (D14) |
 | Renovação de sessão | Token vence e renova sozinho; tempo real reconecta com o token novo | Aparelho real | Uso contínuo de horas nos telefones |
@@ -362,7 +362,7 @@ Não testado:
 - Detecção de arranque nova com movimentos reais (sofá, mesa, bolso, andar, arranque com corrida ou moto).
 - Cancelar o alarme do Modo Guarda nos 5 s com PIN (a janela real é de cerca de 2,5 s depois da trava).
 - Um disparo do antifurto depois de 30 min de tela apagada num telefone real (no emulador passou em 26/12). O serviço já ficou de pé no Android 14 do responsável em 26/12: 2 h 50 min armado, 1 h 39 min com a tela apagada, sem cair, até a bateria do telefone acabar. Falta provar que o sensor seguiu lendo nesse tempo.
-- Volta sozinho do Modo Guarda depois de reiniciar, no Android 14 do responsável.
+- Volta sozinha do Modo Guarda depois de reiniciar, no Android 14 do responsável. Já conferido nele em 26/12: voltou em 3 s quando a limpeza de apps da Xiaomi matou o WardYou, e em menos de 30 s depois de uma atualização, sem abrir o app.
 - Login com Google (escondido) e o e-mail de troca de senha (o QA não tem serviço de e-mail).
 - iPhone: nada foi testado; o plano é Android primeiro. O antifurto dele passou a usar a mesma regra do Android (antes um único impacto tocava a sirene), conferida só por teste automático.
 - O pacote separado de compartilhar do Android 14 no celular da criança.
